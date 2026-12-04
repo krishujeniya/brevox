@@ -214,7 +214,7 @@ impl Daemon {
             match cmd_rx.recv().await {
                 Some(Command::Start) => self.run_session(&mut cmd_rx).await,
                 Some(Command::Stop) | Some(Command::Cancel) => {} // nothing recording
-                None => break,                                     // daemon dropped
+                None => break,                                    // daemon dropped
             }
         }
     }
@@ -258,9 +258,7 @@ impl Daemon {
         let parts = audio::split_capture(capture);
         let result = self.session_loop(&mut session, parts, cmd_rx).await;
         let outcome = match result {
-            SessionOutcome::Finalized(transcript) => {
-                self.finish_pipeline(transcript).await
-            }
+            SessionOutcome::Finalized(transcript) => self.finish_pipeline(transcript).await,
             SessionOutcome::Cancelled => Ok(()),
             SessionOutcome::Failed(msg) => Err(msg),
         };
@@ -373,12 +371,16 @@ impl Daemon {
     /// Stage 2 (mode-dependent) -> paste -> history.
     async fn finish_pipeline(&self, transcript: String) -> Result<(), String> {
         self.set_phase(Phase::Processing, None);
+        // Hard rule: credential-shaped strings are masked BEFORE Stage 2
+        // and again before paste/history — dictated secrets never leave
+        // the machine in cleartext.
+        let transcript = scrub_secrets(&transcript);
         let (mode_slug, cfg) = {
             let inner = self.inner.lock().unwrap();
             (inner.mode_slug.clone(), inner.config.clone())
         };
-        let mode = modes::get_mode(&mode_slug)
-            .ok_or_else(|| format!("unknown mode '{mode_slug}'"))?;
+        let mode =
+            modes::get_mode(&mode_slug).ok_or_else(|| format!("unknown mode '{mode_slug}'"))?;
 
         let prompt = if mode.uses_stage2 {
             let api_key = storage::get_api_key().ok_or("API key removed mid-session")?;
@@ -402,19 +404,25 @@ impl Daemon {
             transcript
         };
 
+        let prompt = scrub_secrets(&prompt);
         if prompt.trim().is_empty() {
             return Err("empty result".into());
         }
 
         if cfg.auto_paste() {
-            let win = platform::active_window(&terminal_overrides(&cfg))
-                .unwrap_or_else(|| ActiveWindow {
+            let win = platform::active_window(&terminal_overrides(&cfg)).unwrap_or_else(|| {
+                ActiveWindow {
                     app_name: "unknown".into(),
                     title: None,
                     is_terminal: false,
-                });
+                }
+            });
             let backend = input::select_backend();
-            let shortcut = input::decide_paste_shortcut(&win, &terminal_overrides(&cfg), cfg!(target_os = "macos"));
+            let shortcut = input::decide_paste_shortcut(
+                &win,
+                &terminal_overrides(&cfg),
+                cfg!(target_os = "macos"),
+            );
             platform::paste_text(&prompt, shortcut, backend, cfg.clipboard_restore())
                 .map_err(|e| e.to_string())?;
         }
@@ -434,6 +442,154 @@ enum SessionOutcome {
     Finalized(String),
     Cancelled,
     Failed(String),
+}
+
+// ---------- secrets scrubber (AGENTS hard rule 6) ----------
+
+/// Mask credential-shaped strings in dictated text. Token-wise scan that
+/// preserves all whitespace; PEM blocks are masked span-wise first.
+pub fn scrub_secrets(text: &str) -> String {
+    let text = mask_pem_blocks(text);
+    let mut out = String::with_capacity(text.len());
+    let mut start = 0usize;
+    let mut mask_next = false;
+    for (i, c) in text.char_indices() {
+        if c.is_whitespace() {
+            if start < i {
+                let tok = &text[start..i];
+                if mask_next {
+                    out.push_str("[REDACTED]");
+                    mask_next = false;
+                } else {
+                    push_token(&mut out, tok);
+                    // "api_key:" / "password:" labels mask the NEXT token.
+                    if is_sensitive_label(tok) {
+                        mask_next = true;
+                    }
+                }
+            }
+            out.push(c);
+            start = i + c.len_utf8();
+        }
+    }
+    if start < text.len() {
+        let tok = &text[start..];
+        if mask_next {
+            out.push_str("[REDACTED]");
+        } else {
+            push_token(&mut out, tok);
+        }
+    }
+    out
+}
+
+/// Is this token a sensitive-field label ending in ':' or '='?
+/// Matches explicit field names only — bare "key"/"monkey" won't trip it.
+fn is_sensitive_label(tok: &str) -> bool {
+    if !(tok.ends_with(':') || tok.ends_with('=')) {
+        return false;
+    }
+    let t = tok.trim_end_matches([':', '=']).to_lowercase();
+    const LABELS: &[&str] = &[
+        "api_key",
+        "apikey",
+        "secret",
+        "password",
+        "passwd",
+        "token",
+        "access_key",
+        "private_key",
+        "credential",
+        "session_key",
+    ];
+    LABELS.iter().any(|l| t.contains(l))
+}
+
+fn push_token(out: &mut String, tok: &str) {
+    if is_secret_token(tok) {
+        out.push_str("[REDACTED]");
+    } else {
+        out.push_str(tok);
+    }
+}
+
+/// Replace `-----BEGIN ... PRIVATE KEY----- ... -----END ...-----` spans.
+fn mask_pem_blocks(text: &str) -> String {
+    let mut out = String::with_capacity(text.len());
+    let mut rest = text;
+    while let Some(b) = rest.find("-----BEGIN") {
+        out.push_str(&rest[..b]);
+        if let Some(e) = rest[b..].find("-----END") {
+            // END marker is `-----END <type> PRIVATE KEY-----`; find the
+            // closing dashes AFTER the "END" prefix.
+            let close = rest[b + e + 5..]
+                .find("-----")
+                .map(|i| b + e + 5 + i + 5)
+                .unwrap_or(rest.len());
+            out.push_str("[REDACTED-PRIVATE-KEY]");
+            rest = &rest[close..];
+        } else {
+            out.push_str("[REDACTED]");
+            rest = "";
+            break;
+        }
+    }
+    out.push_str(rest);
+    out
+}
+
+fn is_secret_token(tok: &str) -> bool {
+    let t = tok.trim_matches(|c: char| {
+        matches!(
+            c,
+            '"' | '\'' | '(' | ')' | '[' | ']' | '{' | '}' | ',' | ';' | ':'
+        )
+    });
+    if t.len() < 12 {
+        return false;
+    }
+    const PREFIXES: &[&str] = &[
+        "sk-",
+        "ghp_",
+        "gho_",
+        "ghu_",
+        "ghs_",
+        "ghr_",
+        "github_pat_",
+        "glpat-",
+        "xoxb-",
+        "xoxp-",
+        "xoxa-",
+        "xoxr-",
+        "xoxs-",
+        "AKIA",
+        "AIza",
+        "ya29.",
+    ];
+    if PREFIXES.iter().any(|p| t.starts_with(p)) {
+        return true;
+    }
+    // key=value / key: value shapes embedded in a token.
+    for sep in ['=', ':'] {
+        if let Some((k, v)) = t.split_once(sep) {
+            let kl = k.to_lowercase();
+            let sensitive = [
+                "key",
+                "token",
+                "secret",
+                "password",
+                "passwd",
+                "auth",
+                "credential",
+            ]
+            .iter()
+            .any(|w| kl.contains(w));
+            if sensitive && v.trim().len() >= 12 {
+                return true;
+            }
+        }
+    }
+    false
 }
 
 fn terminal_overrides(cfg: &Config) -> Vec<String> {
@@ -501,5 +657,53 @@ mod tests {
         assert_eq!(Phase::Recording.as_str(), "recording");
         assert_eq!(Phase::Processing.as_str(), "processing");
         assert_eq!(Phase::Error.as_str(), "error");
+    }
+
+    // --- secrets scrubber ---
+
+    #[test]
+    fn scrub_masks_gemini_style_key() {
+        let key = "AIzaSyDUMMYKEY1234567890abcdefghijklmnop";
+        let out = scrub_secrets(&format!("use key {key} here"));
+        assert!(!out.contains(key));
+        assert!(out.contains("[REDACTED]"));
+    }
+
+    #[test]
+    fn scrub_preserves_normal_text_and_newlines() {
+        let text = "refactor the auth module\nadd retry loop\nrun tests";
+        assert_eq!(scrub_secrets(text), text);
+    }
+
+    #[test]
+    fn scrub_masks_key_value_shapes() {
+        let out = scrub_secrets("set api_key=supersecretvalue12345 now");
+        assert!(!out.contains("supersecretvalue12345"));
+        let out2 = scrub_secrets("token: abcdef1234567890xyz");
+        assert!(out2.contains("[REDACTED]"));
+    }
+
+    #[test]
+    fn scrub_masks_pem_block_span() {
+        let pem = "before\n-----BEGIN RSA PRIVATE KEY-----\nMIIabc123\n-----END RSA PRIVATE KEY-----\nafter";
+        let out = scrub_secrets(pem);
+        assert!(!out.contains("MIIabc123"));
+        assert!(out.contains("[REDACTED-PRIVATE-KEY]"));
+        assert!(out.starts_with("before"));
+        assert!(out.ends_with("after"));
+    }
+
+    #[test]
+    fn scrub_ignores_short_or_normal_tokens() {
+        assert_eq!(scrub_secrets("sk-short ok"), "sk-short ok");
+        assert_eq!(
+            scrub_secrets("use reqwest and tokio"),
+            "use reqwest and tokio"
+        );
+        // "author:"/"key:" prose labels must not mask following words.
+        assert_eq!(
+            scrub_secrets("author: Jane key: is fine"),
+            "author: Jane key: is fine"
+        );
     }
 }

@@ -34,7 +34,10 @@ fn settings_view(daemon: &Daemon, with_diagnose: bool) -> SettingsView {
         has_api_key: storage::get_api_key().is_some(),
         modes: modes::builtin_modes()
             .into_iter()
-            .map(|m| ModeView { slug: m.slug, name: m.name })
+            .map(|m| ModeView {
+                slug: m.slug,
+                name: m.name,
+            })
             .collect(),
         history: if daemon.config().history_enabled() {
             storage::load_history()
@@ -60,10 +63,7 @@ pub fn get_settings(daemon: State<'_, Arc<Daemon>>) -> SettingsView {
 }
 
 #[tauri::command]
-pub fn save_settings(
-    daemon: State<'_, Arc<Daemon>>,
-    config: Config,
-) -> Result<(), String> {
+pub fn save_settings(daemon: State<'_, Arc<Daemon>>, config: Config) -> Result<(), String> {
     daemon.update_config(config)
 }
 
@@ -88,7 +88,10 @@ pub fn validate_api_key(key: String) -> Result<bool, String> {
     if key.is_empty() {
         return Ok(false);
     }
-    let url = format!("{}/v1beta/models?key={key}&pageSize=1", crate::gemini::API_BASE);
+    let url = format!(
+        "{}/v1beta/models?key={key}&pageSize=1",
+        crate::gemini::API_BASE
+    );
     let rt = tokio::runtime::Builder::new_current_thread()
         .enable_all()
         .build()

@@ -62,12 +62,30 @@ pub struct IpcResponse {
 impl IpcRequest {
     pub fn from_command(cmd: &IpcCommand) -> Self {
         match cmd {
-            IpcCommand::Toggle => Self { cmd: "toggle".into(), arg: None },
-            IpcCommand::SetMode(m) => Self { cmd: "set_mode".into(), arg: Some(m.clone()) },
-            IpcCommand::Status => Self { cmd: "status".into(), arg: None },
-            IpcCommand::Diagnose => Self { cmd: "diagnose".into(), arg: None },
-            IpcCommand::Help => Self { cmd: "help".into(), arg: None },
-            IpcCommand::Version => Self { cmd: "version".into(), arg: None },
+            IpcCommand::Toggle => Self {
+                cmd: "toggle".into(),
+                arg: None,
+            },
+            IpcCommand::SetMode(m) => Self {
+                cmd: "set_mode".into(),
+                arg: Some(m.clone()),
+            },
+            IpcCommand::Status => Self {
+                cmd: "status".into(),
+                arg: None,
+            },
+            IpcCommand::Diagnose => Self {
+                cmd: "diagnose".into(),
+                arg: None,
+            },
+            IpcCommand::Help => Self {
+                cmd: "help".into(),
+                arg: None,
+            },
+            IpcCommand::Version => Self {
+                cmd: "version".into(),
+                arg: None,
+            },
         }
     }
 }
@@ -85,7 +103,9 @@ pub fn socket_path() -> PathBuf {
 
 #[cfg(target_os = "linux")]
 fn dirs_fallback() -> PathBuf {
-    std::env::var("HOME").map(PathBuf::from).unwrap_or_else(|_| PathBuf::from("/tmp"))
+    std::env::var("HOME")
+        .map(PathBuf::from)
+        .unwrap_or_else(|_| PathBuf::from("/tmp"))
 }
 
 #[cfg(not(target_os = "linux"))]
@@ -164,7 +184,10 @@ mod tests {
 
     #[test]
     fn parses_diagnose_status_version() {
-        assert_eq!(parse_cli(&["--diagnose".into()]), Some(IpcCommand::Diagnose));
+        assert_eq!(
+            parse_cli(&["--diagnose".into()]),
+            Some(IpcCommand::Diagnose)
+        );
         assert_eq!(parse_cli(&["--status".into()]), Some(IpcCommand::Status));
         assert_eq!(parse_cli(&["--version".into()]), Some(IpcCommand::Version));
     }
@@ -198,13 +221,18 @@ mod tests {
             reader.read_line(&mut line).unwrap();
             let req: IpcRequest = serde_json::from_str(line.trim()).unwrap();
             assert_eq!(req.cmd, "status");
-            let resp = IpcResponse { ok: true, result: Some(serde_json::json!({"state":"idle"})), error: None };
+            let resp = IpcResponse {
+                ok: true,
+                result: Some(serde_json::json!({"state":"idle"})),
+                error: None,
+            };
             writeln!(stream, "{}", serde_json::to_string(&resp).unwrap()).unwrap();
         });
         // Exercise the same framing the client uses, against this socket.
         use std::io::Write as _;
         let mut stream = std::os::unix::net::UnixStream::connect(&sock).unwrap();
-        let line = serde_json::to_string(&IpcRequest::from_command(&IpcCommand::Status)).unwrap() + "\n";
+        let line =
+            serde_json::to_string(&IpcRequest::from_command(&IpcCommand::Status)).unwrap() + "\n";
         stream.write_all(line.as_bytes()).unwrap();
         stream.shutdown(std::net::Shutdown::Write).unwrap();
         let mut reader = BufReader::new(stream);

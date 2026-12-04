@@ -76,15 +76,12 @@ pub fn run_diagnose(gemini_check: bool) -> DiagnoseReport {
     let portal_present = command_exists_pub("xdg-desktop-portal")
         || std::path::Path::new("/usr/libexec/xdg-desktop-portal").exists()
         || std::path::Path::new("/usr/lib/xdg-desktop-portal").exists();
-    let gs_likely = portal_present && matches!(info.desktop.as_str(), d if d.contains("gnome") || d.contains("kde"));
+    let gs_likely = portal_present
+        && matches!(info.desktop.as_str(), d if d.contains("gnome") || d.contains("kde"));
 
     let mic = probe_microphone();
 
-    let gemini_reachable = if gemini_check {
-        probe_gemini()
-    } else {
-        false
-    };
+    let gemini_reachable = if gemini_check { probe_gemini() } else { false };
 
     DiagnoseReport {
         session_type: info.session_type,
@@ -133,7 +130,9 @@ fn probe_gemini() -> bool {
     // TCP+TLS reachability only; no API key is sent.
     let addr = "generativelanguage.googleapis.com:443";
     std::net::TcpStream::connect_timeout(
-        &addr.parse().unwrap_or_else(|_| "0.0.0.0:1".parse().unwrap()),
+        &addr
+            .parse()
+            .unwrap_or_else(|_| "0.0.0.0:1".parse().unwrap()),
         Duration::from_secs(3),
     )
     .is_ok()

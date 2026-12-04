@@ -52,7 +52,10 @@ pub fn cli_main() -> ExitCode {
                     }
                     ExitCode::SUCCESS
                 } else {
-                    eprintln!("brevox: {}", resp.error.unwrap_or_else(|| "ipc error".into()));
+                    eprintln!(
+                        "brevox: {}",
+                        resp.error.unwrap_or_else(|| "ipc error".into())
+                    );
                     ExitCode::from(1)
                 }
             }
@@ -155,14 +158,13 @@ fn spawn_ipc_server(daemon: Arc<Daemon>) {
                                     if reader.read_line(&mut line).is_err() {
                                         return;
                                     }
-                                    let resp =
-                                        serde_json::from_str::<ipc::IpcRequest>(line.trim())
-                                            .map(|req| handle_ipc_request(&daemon, &req))
-                                            .unwrap_or(ipc::IpcResponse {
-                                                ok: false,
-                                                result: None,
-                                                error: Some("malformed ipc request".into()),
-                                            });
+                                    let resp = serde_json::from_str::<ipc::IpcRequest>(line.trim())
+                                        .map(|req| handle_ipc_request(&daemon, &req))
+                                        .unwrap_or(ipc::IpcResponse {
+                                            ok: false,
+                                            result: None,
+                                            error: Some("malformed ipc request".into()),
+                                        });
                                     let _ = writeln!(
                                         stream,
                                         "{}",
@@ -285,7 +287,14 @@ fn run() -> ExitCode {
 mod tests {
     #[test]
     fn cli_flags_cover_contract() {
-        for flag in ["--toggle", "--mode", "--status", "--diagnose", "--version", "--help"] {
+        for flag in [
+            "--toggle",
+            "--mode",
+            "--status",
+            "--diagnose",
+            "--version",
+            "--help",
+        ] {
             assert!(flag.starts_with("--"));
         }
     }

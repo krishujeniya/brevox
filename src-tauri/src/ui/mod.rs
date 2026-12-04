@@ -36,7 +36,7 @@ pub const EVENT_STATE: &str = "brevox://state";
 /// 32x32 RGBA icon tinted per daemon phase (no asset pipeline needed).
 fn phase_icon(phase: &str) -> Image<'static> {
     let (r, g, b) = match phase {
-        "recording" => (0x34, 0xc7, 0x59), // green
+        "recording" => (0x34, 0xc7, 0x59),  // green
         "processing" => (0xf5, 0xa6, 0x23), // amber
         "error" => (0xff, 0x5b, 0x5b),      // red
         _ => (0x5b, 0x8c, 0xff),            // idle blue
@@ -74,21 +74,17 @@ pub fn create_pill(app: &AppHandle) -> tauri::Result<()> {
         x = area.position.x as f64 + (area.size.width as f64 - w) / 2.0;
         y = area.position.y as f64 + area.size.height as f64 - h - 24.0;
     }
-    let pill = WebviewWindowBuilder::new(
-        app,
-        WINDOW_PILL,
-        WebviewUrl::App("index.html".into()),
-    )
-    .title("Brevox")
-    .inner_size(w, h)
-    .position(x, y)
-    .decorations(false)
-    .always_on_top(true)
-    .skip_taskbar(true)
-    .resizable(false)
-    .visible(true)
-    .focused(false)
-    .build()?;
+    let pill = WebviewWindowBuilder::new(app, WINDOW_PILL, WebviewUrl::App("index.html".into()))
+        .title("Brevox")
+        .inner_size(w, h)
+        .position(x, y)
+        .decorations(false)
+        .always_on_top(true)
+        .skip_taskbar(true)
+        .resizable(false)
+        .visible(true)
+        .focused(false)
+        .build()?;
     let _ = pill.set_focusable(false);
     Ok(())
 }
@@ -101,16 +97,12 @@ pub fn open_settings(app: &AppHandle) -> tauri::Result<()> {
         let _ = w.set_focus();
         return Ok(());
     }
-    WebviewWindowBuilder::new(
-        app,
-        WINDOW_SETTINGS,
-        WebviewUrl::App("index.html".into()),
-    )
-    .title("Brevox Settings")
-    .inner_size(520.0, 640.0)
-    .min_inner_size(420.0, 480.0)
-    .center()
-    .build()?;
+    WebviewWindowBuilder::new(app, WINDOW_SETTINGS, WebviewUrl::App("index.html".into()))
+        .title("Brevox Settings")
+        .inner_size(520.0, 640.0)
+        .min_inner_size(420.0, 480.0)
+        .center()
+        .build()?;
     Ok(())
 }
 
@@ -121,16 +113,12 @@ pub fn open_wizard(app: &AppHandle) -> tauri::Result<()> {
         let _ = w.set_focus();
         return Ok(());
     }
-    WebviewWindowBuilder::new(
-        app,
-        WINDOW_WIZARD,
-        WebviewUrl::App("index.html".into()),
-    )
-    .title("Welcome to Brevox")
-    .inner_size(480.0, 560.0)
-    .min_inner_size(400.0, 480.0)
-    .center()
-    .build()?;
+    WebviewWindowBuilder::new(app, WINDOW_WIZARD, WebviewUrl::App("index.html".into()))
+        .title("Welcome to Brevox")
+        .inner_size(480.0, 560.0)
+        .min_inner_size(400.0, 480.0)
+        .center()
+        .build()?;
     Ok(())
 }
 
@@ -159,7 +147,10 @@ pub fn build_tray(app: &AppHandle, daemon: &std::sync::Arc<Daemon>) -> tauri::Re
             }
             "diagnose" => {
                 let report = crate::platform::run_diagnose(true);
-                tracing::info!("diagnose: {}", serde_json::to_string(&report).unwrap_or_default());
+                tracing::info!(
+                    "diagnose: {}",
+                    serde_json::to_string(&report).unwrap_or_default()
+                );
                 let _ = app_handle.emit("brevox://diagnose", &report);
             }
             "quit" => app.exit(0),
@@ -176,7 +167,10 @@ pub fn update_tray(app: &AppHandle, snapshot: &DaemonSnapshot) {
         let tip = match snapshot.phase.as_str() {
             "recording" => format!("Brevox — recording ({})", snapshot.mode),
             "processing" => "Brevox — processing…".into(),
-            "error" => format!("Brevox — error: {}", snapshot.error.as_deref().unwrap_or("unknown")),
+            "error" => format!(
+                "Brevox — error: {}",
+                snapshot.error.as_deref().unwrap_or("unknown")
+            ),
             _ => "Brevox — voice to prompt".into(),
         };
         let _ = tray.set_tooltip(Some(tip));

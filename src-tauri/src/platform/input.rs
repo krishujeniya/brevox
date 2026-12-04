@@ -97,7 +97,8 @@ pub fn decide_paste_shortcut(
 fn paste_via_enigo(shortcut: PasteShortcut) -> Result<(), PasteError> {
     use enigo::{Direction, Enigo, Key, Keyboard, Settings};
 
-    let mut enigo = Enigo::new(&Settings::default()).map_err(|e| PasteError::Input(e.to_string()))?;
+    let mut enigo =
+        Enigo::new(&Settings::default()).map_err(|e| PasteError::Input(e.to_string()))?;
     let (mods, key): (&[Key], Key) = match shortcut {
         PasteShortcut::CtrlShiftV => (&[Key::Control, Key::Shift], Key::Unicode('v')),
         PasteShortcut::CtrlV => (&[Key::Control], Key::Unicode('v')),
@@ -162,7 +163,8 @@ pub fn paste_text(
     backend: InputBackend,
     restore_clipboard: bool,
 ) -> Result<(), PasteError> {
-    let mut clipboard = arboard::Clipboard::new().map_err(|e| PasteError::Clipboard(e.to_string()))?;
+    let mut clipboard =
+        arboard::Clipboard::new().map_err(|e| PasteError::Clipboard(e.to_string()))?;
     let saved = clipboard.get_text().ok();
 
     clipboard
@@ -204,7 +206,10 @@ mod tests {
     fn backend_selection_is_total() {
         // Whatever the session, a backend is always returned.
         let b = select_backend();
-        assert!(matches!(b, InputBackend::Enigo | InputBackend::Wtype | InputBackend::Ydotool));
+        assert!(matches!(
+            b,
+            InputBackend::Enigo | InputBackend::Wtype | InputBackend::Ydotool
+        ));
     }
 
     #[test]

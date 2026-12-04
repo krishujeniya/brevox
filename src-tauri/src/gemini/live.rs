@@ -62,7 +62,12 @@ pub fn build_setup_message(cfg: &LiveConfig) -> serde_json::Value {
         "mode": if cfg.smart { "smart" } else { "verbatim" },
     });
     // Docs recommend ~100 prioritized terms; API accepts up to 1,000.
-    let vocab: Vec<&str> = cfg.custom_vocabulary.iter().take(1000).map(String::as_str).collect();
+    let vocab: Vec<&str> = cfg
+        .custom_vocabulary
+        .iter()
+        .take(1000)
+        .map(String::as_str)
+        .collect();
     if !vocab.is_empty() {
         transcription["customVocabulary"] = serde_json::json!(vocab);
     }
@@ -142,7 +147,11 @@ struct ServerError {
 #[derive(Debug, PartialEq, Eq)]
 pub enum ParsedFrame {
     SetupComplete,
-    Transcript { cumulative: String, turn_complete: bool, interrupted: bool },
+    Transcript {
+        cumulative: String,
+        turn_complete: bool,
+        interrupted: bool,
+    },
     Ignored,
     Error(String),
 }
@@ -193,7 +202,12 @@ impl TranscriptTracker {
     }
 
     /// Apply a parsed transcript frame. Returns the event to emit.
-    pub fn apply(&mut self, cumulative: &str, turn_complete: bool, interrupted: bool) -> Option<LiveEvent> {
+    pub fn apply(
+        &mut self,
+        cumulative: &str,
+        turn_complete: bool,
+        interrupted: bool,
+    ) -> Option<LiveEvent> {
         if interrupted {
             // Interrupted turn: keep what was said, mark final.
             let done = std::mem::take(&mut self.current);
@@ -295,9 +309,8 @@ pub fn failure_action(ws_failures: u32, batch_attempted: bool) -> FailureAction 
 
 // ---------- Live WebSocket client ----------
 
-type WsStream = tokio_tungstenite::WebSocketStream<
-    tokio_tungstenite::MaybeTlsStream<tokio::net::TcpStream>,
->;
+type WsStream =
+    tokio_tungstenite::WebSocketStream<tokio_tungstenite::MaybeTlsStream<tokio::net::TcpStream>>;
 
 /// An active live transcription session.
 pub struct LiveSession {
@@ -333,8 +346,11 @@ impl LiveSession {
         // Wait for setupComplete (bounded).
         let deadline = Instant::now() + Duration::from_secs(10);
         loop {
-            match tokio::time::timeout_at(tokio::time::Instant::from_std(deadline), session.ws.next())
-                .await
+            match tokio::time::timeout_at(
+                tokio::time::Instant::from_std(deadline),
+                session.ws.next(),
+            )
+            .await
             {
                 Ok(Some(Ok(Message::Text(t)))) => {
                     if let ParsedFrame::SetupComplete = parse_server_frame(&t) {
@@ -508,9 +524,8 @@ pub fn parse_batch_response(body: &serde_json::Value) -> Result<String, BatchErr
 pub async fn batch_transcribe(api_key: &str, pcm: &[u8]) -> Result<String, BatchError> {
     use crate::gemini::MODEL_TRANSCRIBE_BATCH;
 
-    let url = format!(
-        "{API_BASE}/v1beta/models/{MODEL_TRANSCRIBE_BATCH}:generateContent?key={api_key}"
-    );
+    let url =
+        format!("{API_BASE}/v1beta/models/{MODEL_TRANSCRIBE_BATCH}:generateContent?key={api_key}");
     let client = reqwest::Client::builder()
         .timeout(Duration::from_secs(60))
         .build()
@@ -556,7 +571,10 @@ mod tests {
         };
         let v = build_setup_message(&cfg);
         assert_eq!(v["setup"]["model"], "models/gemini-3.5-transcribe-live");
-        assert_eq!(v["setup"]["generationConfig"]["inputAudioTranscription"]["mode"], "smart");
+        assert_eq!(
+            v["setup"]["generationConfig"]["inputAudioTranscription"]["mode"],
+            "smart"
+        );
         assert_eq!(
             v["setup"]["generationConfig"]["inputAudioTranscription"]["customVocabulary"][0],
             "tokio"
@@ -568,7 +586,10 @@ mod tests {
         let v = build_audio_message(&[0u8; CHUNK_BYTES]);
         let mime = v["realtimeInput"]["audio"]["mimeType"].as_str().unwrap();
         assert_eq!(mime, "audio/pcm;rate=16000");
-        assert!(!v["realtimeInput"]["audio"]["data"].as_str().unwrap().is_empty());
+        assert!(!v["realtimeInput"]["audio"]["data"]
+            .as_str()
+            .unwrap()
+            .is_empty());
     }
 
     #[test]
@@ -589,20 +610,30 @@ mod tests {
 
         match parse_server_frame(f1) {
             ParsedFrame::Transcript { cumulative, .. } => {
-                assert!(matches!(t.apply(&cumulative, false, false), Some(LiveEvent::Partial(p)) if p == "add a"));
+                assert!(
+                    matches!(t.apply(&cumulative, false, false), Some(LiveEvent::Partial(p)) if p == "add a")
+                );
             }
             other => panic!("unexpected {other:?}"),
         }
         match parse_server_frame(f2) {
             ParsedFrame::Transcript { cumulative, .. } => {
-                assert!(matches!(t.apply(&cumulative, false, false), Some(LiveEvent::Partial(p)) if p == "add a retry"));
+                assert!(
+                    matches!(t.apply(&cumulative, false, false), Some(LiveEvent::Partial(p)) if p == "add a retry")
+                );
             }
             other => panic!("unexpected {other:?}"),
         }
         match parse_server_frame(f3) {
-            ParsedFrame::Transcript { cumulative, turn_complete, interrupted } => {
+            ParsedFrame::Transcript {
+                cumulative,
+                turn_complete,
+                interrupted,
+            } => {
                 assert!(turn_complete && !interrupted);
-                assert!(matches!(t.apply(&cumulative, true, false), Some(LiveEvent::Final(p)) if p == "add a retry loop"));
+                assert!(
+                    matches!(t.apply(&cumulative, true, false), Some(LiveEvent::Final(p)) if p == "add a retry loop")
+                );
             }
             other => panic!("unexpected {other:?}"),
         }
@@ -612,10 +643,7 @@ mod tests {
     #[test]
     fn multi_turn_transcript_joins_with_space() {
         let mut t = TranscriptTracker::new();
-        let frames = [
-            ("hello", true),
-            ("world", true),
-        ];
+        let frames = [("hello", true), ("world", true)];
         for (text, done) in frames {
             let _ = t.apply(text, done, false);
         }
@@ -632,7 +660,10 @@ mod tests {
 
     #[test]
     fn parse_ignores_non_transcript_frames() {
-        assert_eq!(parse_server_frame(r#"{"toolCall":{}}"#), ParsedFrame::Ignored);
+        assert_eq!(
+            parse_server_frame(r#"{"toolCall":{}}"#),
+            ParsedFrame::Ignored
+        );
         assert_eq!(
             parse_server_frame(r#"{"setupComplete":{}}"#),
             ParsedFrame::SetupComplete

@@ -307,7 +307,9 @@ pub fn start_capture(device_name: Option<&str>) -> Result<CaptureHandle, Capture
             .map_err(CaptureError::Device)?
             .find(|d| d.name().map(|n| n.contains(name)).unwrap_or(false))
             .ok_or_else(|| CaptureError::DeviceNotFound(name.to_string()))?,
-        None => host.default_input_device().ok_or(CaptureError::NoInputDevice)?,
+        None => host
+            .default_input_device()
+            .ok_or(CaptureError::NoInputDevice)?,
     };
 
     let supported = device
@@ -359,7 +361,10 @@ pub fn start_capture(device_name: Option<&str>) -> Result<CaptureHandle, Capture
                         let mono: Vec<f32> = data
                             .chunks(channels)
                             .map(|frame| {
-                                frame.iter().map(|s| *s as f32 / i16::MAX as f32).sum::<f32>()
+                                frame
+                                    .iter()
+                                    .map(|s| *s as f32 / i16::MAX as f32)
+                                    .sum::<f32>()
                                     / channels as f32
                             })
                             .collect();

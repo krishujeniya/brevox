@@ -140,7 +140,10 @@ impl ArchitectClient {
     }
 
     /// Structure a transcript according to the active mode.
-    pub async fn structure(&mut self, req: &StructureRequest) -> Result<StructureResponse, ArchitectError> {
+    pub async fn structure(
+        &mut self,
+        req: &StructureRequest,
+    ) -> Result<StructureResponse, ArchitectError> {
         if req.transcript.split_whitespace().count() < 2 {
             // Refusal path: fragments bypass Stage 2 entirely.
             return Ok(StructureResponse {
@@ -165,7 +168,10 @@ impl ArchitectClient {
         if !resp.status().is_success() {
             let status = resp.status();
             let detail = resp.text().await.unwrap_or_default();
-            return Err(ArchitectError::Http(format!("HTTP {status}: {}", truncate(&detail, 200))));
+            return Err(ArchitectError::Http(format!(
+                "HTTP {status}: {}",
+                truncate(&detail, 200)
+            )));
         }
         let v: serde_json::Value = resp
             .json()
@@ -193,7 +199,10 @@ struct ModelEntry {
 /// Build the generateContent request body. Pure — unit-tested for the
 /// deprecated-params contract (no temperature/top_p/top_k) and the 400
 /// token cap.
-pub fn build_request_body(req: &StructureRequest, cached_prefix: Option<&str>) -> serde_json::Value {
+pub fn build_request_body(
+    req: &StructureRequest,
+    cached_prefix: Option<&str>,
+) -> serde_json::Value {
     let mut user_text = format!("Mode: {}\n\nTranscript:\n{}", req.mode.slug, req.transcript);
     if let Some(app) = &req.app_name {
         user_text.push_str(&format!("\n\nActive app: {app}"));
@@ -278,7 +287,10 @@ mod tests {
     fn request_body_caps_output_at_400_and_minimal_thinking() {
         let body = build_request_body(&req(), None);
         assert_eq!(body["generationConfig"]["maxOutputTokens"], 400);
-        assert_eq!(body["generationConfig"]["thinkingConfig"]["thinkingLevel"], "minimal");
+        assert_eq!(
+            body["generationConfig"]["thinkingConfig"]["thinkingLevel"],
+            "minimal"
+        );
     }
 
     #[test]
@@ -318,7 +330,10 @@ mod tests {
         let v = serde_json::json!({
             "candidates": [{"content": {"parts": [{"text": "## Objective\n"}, {"text": "do thing"}]}}]
         });
-        assert_eq!(parse_generate_response(&v).unwrap(), "## Objective\ndo thing");
+        assert_eq!(
+            parse_generate_response(&v).unwrap(),
+            "## Objective\ndo thing"
+        );
     }
 
     #[test]
@@ -332,7 +347,12 @@ mod tests {
     fn models_response_parses_names() {
         let v = serde_json::json!({"models":[{"name":"models/gemini-3.5-flash-lite"},{"name":"models/x"}]});
         let r: ModelsResponse = serde_json::from_value(v).unwrap();
-        let names: Vec<String> = r.models.unwrap().into_iter().filter_map(|m| m.name).collect();
+        let names: Vec<String> = r
+            .models
+            .unwrap()
+            .into_iter()
+            .filter_map(|m| m.name)
+            .collect();
         assert_eq!(names, vec!["models/gemini-3.5-flash-lite", "models/x"]);
     }
 }
