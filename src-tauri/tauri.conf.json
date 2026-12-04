@@ -14,10 +14,28 @@
       "csp": "default-src 'self'; style-src 'self' 'unsafe-inline'"
     }
   },
+  "plugins": {
+    "updater": {
+      "pubkey": "",
+      "endpoints": [
+        "https://github.com/krishujeniya/brevox/releases/latest/download/latest.json"
+      ],
+      "windows": { "installMode": "passive" }
+    }
+  },
   "bundle": {
     "active": true,
     "targets": "all",
-    "icon": [],
+    "createUpdaterArtifacts": true,
+    "icon": [
+      "icons/icon-32.png",
+      "icons/icon-128.png",
+      "icons/icon-256.png",
+      "icons/icon-512.png",
+      "icons/icon.png",
+      "icons/icon.ico",
+      "icons/icon.icns"
+    ],
     "category": "Utility",
     "shortDescription": "Voice-to-prompt daemon",
     "longDescription": "Hold a hotkey, speak, get a structured prompt pasted into the focused app. BYOK Google Gemini, audio in RAM only."

@@ -33,6 +33,15 @@ pub fn cli_main() -> ExitCode {
             println!("brevox {}", env!("CARGO_PKG_VERSION"));
             ExitCode::SUCCESS
         }
+        Some(ipc::IpcCommand::Diagnose) => {
+            // Environment report needs no daemon — run it locally.
+            let report = platform::run_diagnose(true);
+            println!(
+                "{}",
+                serde_json::to_string_pretty(&report).unwrap_or_default()
+            );
+            ExitCode::SUCCESS
+        }
         Some(cmd) => match ipc::send_command(&cmd) {
             Ok(resp) => {
                 if resp.ok {
