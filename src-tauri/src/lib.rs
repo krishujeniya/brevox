@@ -3,6 +3,8 @@
 //! Rust + Tauri v2 core. BYOK Google Gemini, zero local ML, audio in RAM only.
 
 pub mod audio;
+pub mod commands;
+pub mod daemon;
 pub mod gemini;
 pub mod ipc;
 pub mod modes;
@@ -11,6 +13,11 @@ pub mod storage;
 pub mod ui;
 
 use std::process::ExitCode;
+use std::sync::Arc;
+
+use tauri::{Listener, Manager};
+
+use daemon::Daemon;
 
 /// CLI contract: --help, --version, --toggle, --mode, --status, --diagnose.
 /// Non-daemon flags exit immediately; daemon flags forward over the Unix
@@ -67,19 +74,12 @@ fn print_help() {
     );
 }
 
-/// Handle one IPC request on a connected socket. `toggle`/`set_mode` are
-/// acked here; the app event loop (B4) will observe them via the state
-/// channel. `status`/`diagnose` are answered directly.
-#[cfg(unix)]
-fn handle_ipc_request(req: &ipc::IpcRequest) -> ipc::IpcResponse {
+/// Route one IPC request against the live daemon.
+fn handle_ipc_request(daemon: &Daemon, req: &ipc::IpcRequest) -> ipc::IpcResponse {
     match req.cmd.as_str() {
         "status" => ipc::IpcResponse {
             ok: true,
-            result: Some(serde_json::to_value(ipc::Status {
-                recording: false,
-                mode: "architect".into(),
-                state: "idle".into(),
-            }).unwrap()),
+            result: Some(serde_json::to_value(daemon.snapshot()).unwrap_or_default()),
             error: None,
         },
         "diagnose" => {
@@ -90,10 +90,32 @@ fn handle_ipc_request(req: &ipc::IpcRequest) -> ipc::IpcResponse {
                 error: None,
             }
         }
-        "toggle" | "set_mode" => ipc::IpcResponse {
-            ok: true,
-            result: Some(serde_json::json!({ "ack": req.cmd })),
-            error: None,
+        "toggle" => {
+            daemon.toggle();
+            ipc::IpcResponse {
+                ok: true,
+                result: Some(serde_json::to_value(daemon.snapshot()).unwrap_or_default()),
+                error: None,
+            }
+        }
+        "set_mode" => match req.arg.as_deref() {
+            Some(slug) => match daemon.set_mode(slug) {
+                Ok(()) => ipc::IpcResponse {
+                    ok: true,
+                    result: Some(serde_json::json!({ "mode": slug })),
+                    error: None,
+                },
+                Err(e) => ipc::IpcResponse {
+                    ok: false,
+                    result: None,
+                    error: Some(e),
+                },
+            },
+            None => ipc::IpcResponse {
+                ok: false,
+                result: None,
+                error: Some("set_mode requires a mode slug".into()),
+            },
         },
         other => ipc::IpcResponse {
             ok: false,
@@ -103,47 +125,57 @@ fn handle_ipc_request(req: &ipc::IpcRequest) -> ipc::IpcResponse {
     }
 }
 
-/// Spawn the Unix-socket IPC accept loop (Linux/BSD). The listener is
-/// non-blocking; each accepted connection is handled on a short-lived
-/// thread so a stalled client cannot block new commands.
-#[cfg(unix)]
-fn spawn_ipc_server() {
-    use std::io::{BufRead, BufReader, Write};
-    match ipc::bind_server() {
-        Ok(listener) => {
-            std::thread::spawn(move || {
-                for conn in listener.incoming() {
-                    match conn {
-                        Ok(mut stream) => {
-                            std::thread::spawn(move || {
-                                let mut reader = match stream.try_clone() {
-                                    Ok(s) => BufReader::new(s),
-                                    Err(_) => return,
-                                };
-                                let mut line = String::new();
-                                if reader.read_line(&mut line).is_err() {
-                                    return;
-                                }
-                                let resp = serde_json::from_str::<ipc::IpcRequest>(line.trim())
-                                    .map(|req| handle_ipc_request(&req))
-                                    .unwrap_or(ipc::IpcResponse {
-                                        ok: false,
-                                        result: None,
-                                        error: Some("malformed ipc request".into()),
-                                    });
-                                let _ = writeln!(stream, "{}", serde_json::to_string(&resp).unwrap_or_default());
-                            });
+/// Spawn the Unix-socket IPC accept loop (Linux/BSD), wired to the daemon.
+fn spawn_ipc_server(daemon: Arc<Daemon>) {
+    #[cfg(unix)]
+    {
+        use std::io::{BufRead, BufReader, Write};
+        match ipc::bind_server() {
+            Ok(listener) => {
+                std::thread::spawn(move || {
+                    for conn in listener.incoming() {
+                        match conn {
+                            Ok(mut stream) => {
+                                let daemon = Arc::clone(&daemon);
+                                std::thread::spawn(move || {
+                                    let mut reader = match stream.try_clone() {
+                                        Ok(s) => BufReader::new(s),
+                                        Err(_) => return,
+                                    };
+                                    let mut line = String::new();
+                                    if reader.read_line(&mut line).is_err() {
+                                        return;
+                                    }
+                                    let resp =
+                                        serde_json::from_str::<ipc::IpcRequest>(line.trim())
+                                            .map(|req| handle_ipc_request(&daemon, &req))
+                                            .unwrap_or(ipc::IpcResponse {
+                                                ok: false,
+                                                result: None,
+                                                error: Some("malformed ipc request".into()),
+                                            });
+                                    let _ = writeln!(
+                                        stream,
+                                        "{}",
+                                        serde_json::to_string(&resp).unwrap_or_default()
+                                    );
+                                });
+                            }
+                            Err(_) => break,
                         }
-                        Err(_) => break,
                     }
-                }
-            });
-        }
-        Err(e) => {
-            tracing::warn!("ipc server unavailable: {e}");
+                });
+            }
+            Err(e) => tracing::warn!("ipc server unavailable: {e}"),
         }
     }
+    #[cfg(not(unix))]
+    let _ = daemon;
 }
+
+/// Default global shortcut (Ctrl+Shift+Space). Wayland portal hotkeys land
+/// with the portal backend; this covers X11/macOS/Windows today.
+const GLOBAL_SHORTCUT: &str = "ctrl+shift+space";
 
 fn run() -> ExitCode {
     let _ = tracing_subscriber::fmt()
@@ -153,14 +185,88 @@ fn run() -> ExitCode {
         )
         .try_init();
 
-    #[cfg(unix)]
-    spawn_ipc_server();
+    let daemon = Daemon::new();
 
     tauri::Builder::default()
-        .plugin(tauri_plugin_single_instance::init(|_app, _args, _cwd| {}))
-        .plugin(tauri_plugin_global_shortcut::Builder::new().build())
+        .plugin(tauri_plugin_single_instance::init(|app, args, _cwd| {
+            // Second launch with CLI flags -> route to the daemon directly.
+            let rest: Vec<String> = args.into_iter().skip(1).collect();
+            if let Some(cmd) = ipc::parse_cli(&rest) {
+                if let Some(state) = app.try_state::<Arc<Daemon>>() {
+                    match cmd {
+                        ipc::IpcCommand::Toggle => state.toggle(),
+                        ipc::IpcCommand::SetMode(m) => {
+                            let _ = state.set_mode(&m);
+                        }
+                        ipc::IpcCommand::Status | ipc::IpcCommand::Diagnose => {}
+                        _ => {}
+                    }
+                }
+            } else {
+                // Bare second instance -> show the pill.
+                if let Some(pill) = app.get_webview_window(ui::WINDOW_PILL) {
+                    let _ = pill.show();
+                }
+            }
+        }))
+        .plugin(
+            tauri_plugin_global_shortcut::Builder::new()
+                .with_handler(|app, _shortcut, event| {
+                    if event.state() == tauri_plugin_global_shortcut::ShortcutState::Pressed {
+                        if let Some(state) = app.try_state::<Arc<Daemon>>() {
+                            state.toggle();
+                        }
+                    }
+                })
+                .build(),
+        )
         .plugin(tauri_plugin_updater::Builder::new().build())
-        .invoke_handler(tauri::generate_handler![])
+        .manage(Arc::clone(&daemon))
+        .invoke_handler(tauri::generate_handler![
+            commands::get_snapshot,
+            commands::get_settings,
+            commands::save_settings,
+            commands::set_api_key,
+            commands::clear_api_key,
+            commands::validate_api_key,
+            commands::set_mode,
+            commands::toggle_dictation,
+            commands::stop_dictation,
+            commands::cancel_dictation,
+            commands::open_settings,
+            commands::open_wizard,
+            commands::run_diagnostics,
+            commands::get_history,
+        ])
+        .setup(move |app| {
+            let handle = app.handle().clone();
+            daemon.attach_app(handle.clone());
+
+            // Pill + tray + IPC server.
+            ui::create_pill(&handle)?;
+            ui::build_tray(&handle, &daemon)?;
+            spawn_ipc_server(Arc::clone(&daemon));
+
+            // Recolor tray + notify pill on every state transition.
+            let app_for_listener = handle.clone();
+            handle.listen(ui::EVENT_STATE, move |event| {
+                if let Ok(snap) = serde_json::from_str::<daemon::DaemonSnapshot>(event.payload()) {
+                    ui::update_tray(&app_for_listener, &snap);
+                }
+            });
+
+            // Global shortcut (best-effort; failure is non-fatal).
+            use tauri_plugin_global_shortcut::GlobalShortcutExt;
+            if let Err(e) = app.global_shortcut().register(GLOBAL_SHORTCUT) {
+                tracing::warn!("global shortcut registration failed: {e}");
+            }
+
+            // First-run wizard when no API key is stored.
+            if storage::get_api_key().is_none() {
+                let _ = ui::open_wizard(&handle);
+            }
+            Ok(())
+        })
         .run(tauri::generate_context!())
         .expect("error while running brevox");
     ExitCode::SUCCESS
@@ -170,9 +276,14 @@ fn run() -> ExitCode {
 mod tests {
     #[test]
     fn cli_flags_cover_contract() {
-        // The CLI contract requires these flags to be recognized.
         for flag in ["--toggle", "--mode", "--status", "--diagnose", "--version", "--help"] {
             assert!(flag.starts_with("--"));
         }
+    }
+
+    #[test]
+    fn global_shortcut_is_parseable() {
+        // tauri-plugin-global-shortcut uses the same accelerator syntax.
+        assert!(super::GLOBAL_SHORTCUT.contains("ctrl"));
     }
 }

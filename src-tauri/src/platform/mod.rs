@@ -9,7 +9,7 @@ pub mod diagnose;
 pub mod input;
 
 pub use detect::{active_window, is_terminal_app, session_info, SessionInfo};
-pub use diagnose::run_diagnose;
+pub use diagnose::{run_diagnose, DiagnoseReport};
 pub use input::{decide_paste_shortcut, paste_text, InputBackend, PasteError, PasteShortcut};
 
 /// Active window info at paste time.

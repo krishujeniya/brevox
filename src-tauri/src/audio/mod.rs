@@ -238,6 +238,24 @@ pub fn resample_to_target(input: &[f32], input_rate: u32) -> Vec<f32> {
     out
 }
 
+/// Split a capture handle into its parts so the orchestrator can own the
+/// chunk receiver, ring buffer, and stream independently.
+pub fn split_capture(handle: CaptureHandle) -> CaptureParts {
+    CaptureParts {
+        chunks_rx: handle.chunks_rx,
+        ring: handle.ring,
+        stream: handle._stream,
+    }
+}
+
+/// Owned pieces of a capture session. Dropping `stream` stops capture.
+pub struct CaptureParts {
+    pub chunks_rx: mpsc::Receiver<Vec<u8>>,
+    pub ring: Arc<Mutex<AudioRingBuffer>>,
+    /// Kept alive for the session; dropping it stops the mic stream.
+    pub stream: cpal::Stream,
+}
+
 /// Handle to a live capture stream. Dropping stops the stream and frees
 /// the ring buffer.
 pub struct CaptureHandle {

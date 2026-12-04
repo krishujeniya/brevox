@@ -1,0 +1,505 @@
+//! Daemon orchestrator: owns config, history, the recording pipeline
+//! (capture -> Gemini Live -> Stage 2 -> paste), and emits UI events.
+//!
+//! The pipeline runs on a dedicated thread with its own tokio runtime so
+//! the Tauri main loop is never blocked. Control flows through a tokio
+//! unbounded channel: Start / Stop / Cancel.
+
+use std::sync::{Arc, Mutex};
+use std::time::Duration;
+
+use serde::{Deserialize, Serialize};
+use tauri::{AppHandle, Emitter};
+use tokio::sync::mpsc;
+
+use crate::audio;
+use crate::gemini::architect::{ArchitectClient, StructureRequest};
+use crate::gemini::live::{batch_transcribe, LiveConfig, LiveEvent, LiveSession};
+use crate::modes;
+use crate::platform::{self, input, ActiveWindow};
+use crate::storage::{self, Config, HistoryEntry};
+
+/// Frontend-facing daemon state (emitted on every transition).
+#[derive(Debug, Clone, Serialize, Deserialize, PartialEq, Eq)]
+pub struct DaemonSnapshot {
+    pub phase: String, // idle | recording | processing | error
+    pub mode: String,
+    pub partial: String,
+    pub error: Option<String>,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+enum Phase {
+    Idle,
+    Recording,
+    Processing,
+    Error,
+}
+
+impl Phase {
+    fn as_str(self) -> &'static str {
+        match self {
+            Phase::Idle => "idle",
+            Phase::Recording => "recording",
+            Phase::Processing => "processing",
+            Phase::Error => "error",
+        }
+    }
+}
+
+/// Control messages to the pipeline worker.
+#[derive(Debug)]
+enum Command {
+    Start,
+    Stop,
+    Cancel,
+}
+
+/// Shared daemon state handle (managed by Tauri, cloned into IPC server).
+pub struct Daemon {
+    inner: Mutex<Inner>,
+    cmd_tx: mpsc::UnboundedSender<Command>,
+    app: Mutex<Option<AppHandle>>,
+}
+
+struct Inner {
+    phase: Phase,
+    mode_slug: String,
+    partial: String,
+    error: Option<String>,
+    config: Config,
+}
+
+/// How often the session loop polls for transcript events.
+const EVENT_POLL: Duration = Duration::from_millis(50);
+
+impl Daemon {
+    /// Create the daemon: load config, spawn the pipeline worker thread.
+    pub fn new() -> Arc<Self> {
+        let config = storage::load_config();
+        let mode_slug = config
+            .active_mode
+            .clone()
+            .unwrap_or_else(|| modes::MODE_ARCHITECT.into());
+        let (cmd_tx, cmd_rx) = mpsc::unbounded_channel::<Command>();
+        let daemon = Arc::new(Self {
+            inner: Mutex::new(Inner {
+                phase: Phase::Idle,
+                mode_slug,
+                partial: String::new(),
+                error: None,
+                config,
+            }),
+            cmd_tx,
+            app: Mutex::new(None),
+        });
+        let worker = Arc::clone(&daemon);
+        std::thread::Builder::new()
+            .name("brevox-pipeline".into())
+            .spawn(move || worker.run(cmd_rx))
+            .expect("failed to spawn pipeline worker");
+        daemon
+    }
+
+    /// Attach the Tauri app handle (called once in setup).
+    pub fn attach_app(&self, app: AppHandle) {
+        *self.app.lock().unwrap() = Some(app);
+    }
+
+    fn emit_state(&self) {
+        let snap = self.snapshot();
+        if let Some(app) = self.app.lock().unwrap().as_ref() {
+            let _ = app.emit("brevox://state", &snap);
+        }
+    }
+
+    fn set_phase(&self, phase: Phase, error: Option<String>) {
+        {
+            let mut inner = self.inner.lock().unwrap();
+            inner.phase = phase;
+            inner.error = error;
+            if phase != Phase::Recording {
+                inner.partial.clear();
+            }
+        }
+        self.emit_state();
+    }
+
+    fn set_partial(&self, text: &str) {
+        {
+            let mut inner = self.inner.lock().unwrap();
+            inner.partial = text.to_string();
+        }
+        self.emit_state();
+    }
+
+    /// Current snapshot for IPC --status.
+    pub fn snapshot(&self) -> DaemonSnapshot {
+        let inner = self.inner.lock().unwrap();
+        DaemonSnapshot {
+            phase: inner.phase.as_str().into(),
+            mode: inner.mode_slug.clone(),
+            partial: inner.partial.clone(),
+            error: inner.error.clone(),
+        }
+    }
+
+    pub fn config(&self) -> Config {
+        self.inner.lock().unwrap().config.clone()
+    }
+
+    /// Toggle recording (hotkey / tray / IPC).
+    pub fn toggle(&self) {
+        let phase = self.inner.lock().unwrap().phase;
+        let cmd = match phase {
+            Phase::Idle | Phase::Error => Command::Start,
+            Phase::Recording | Phase::Processing => Command::Stop,
+        };
+        let _ = self.cmd_tx.send(cmd);
+    }
+
+    pub fn stop(&self) {
+        let _ = self.cmd_tx.send(Command::Stop);
+    }
+
+    pub fn cancel(&self) {
+        let _ = self.cmd_tx.send(Command::Cancel);
+    }
+
+    /// Switch active mode (validated against builtins + customs later).
+    pub fn set_mode(&self, slug: &str) -> Result<(), String> {
+        if modes::get_mode(slug).is_none() {
+            return Err(format!("unknown mode '{slug}'"));
+        }
+        {
+            let mut inner = self.inner.lock().unwrap();
+            inner.mode_slug = slug.to_string();
+            inner.config.active_mode = Some(slug.to_string());
+        }
+        let _ = storage::save_config(&self.config());
+        self.emit_state();
+        Ok(())
+    }
+
+    /// Persist a new config (settings window).
+    pub fn update_config(&self, cfg: Config) -> Result<(), String> {
+        storage::save_config(&cfg)?;
+        {
+            let mut inner = self.inner.lock().unwrap();
+            inner.config = cfg;
+        }
+        self.emit_state();
+        Ok(())
+    }
+
+    // ---------- pipeline worker ----------
+
+    fn run(self: Arc<Self>, cmd_rx: mpsc::UnboundedReceiver<Command>) {
+        let rt = match tokio::runtime::Builder::new_current_thread()
+            .enable_all()
+            .build()
+        {
+            Ok(rt) => rt,
+            Err(e) => {
+                tracing::error!("pipeline runtime init failed: {e}");
+                return;
+            }
+        };
+        rt.block_on(self.pipeline_loop(cmd_rx));
+    }
+
+    /// Idle loop: wait for Start, run one session, repeat.
+    async fn pipeline_loop(self: Arc<Self>, mut cmd_rx: mpsc::UnboundedReceiver<Command>) {
+        loop {
+            match cmd_rx.recv().await {
+                Some(Command::Start) => self.run_session(&mut cmd_rx).await,
+                Some(Command::Stop) | Some(Command::Cancel) => {} // nothing recording
+                None => break,                                     // daemon dropped
+            }
+        }
+    }
+
+    /// One dictation session: capture -> live transcribe -> finalize.
+    /// Stop ends capture gracefully; Cancel aborts with no output.
+    async fn run_session(self: &Arc<Self>, cmd_rx: &mut mpsc::UnboundedReceiver<Command>) {
+        // 1. API key gate — missing key surfaces a fix-it, never a crash.
+        let api_key = match storage::get_api_key() {
+            Some(k) => k,
+            None => {
+                self.set_phase(
+                    Phase::Error,
+                    Some("no Gemini API key — open Settings or run the setup wizard".into()),
+                );
+                return;
+            }
+        };
+
+        // 2. Start mic capture.
+        let device = None; // default input; device picker lands in settings
+        let capture = match audio::start_capture(device) {
+            Ok(c) => c,
+            Err(e) => {
+                self.set_phase(Phase::Error, Some(format!("microphone: {e}")));
+                return;
+            }
+        };
+
+        // 3. Connect Live WS.
+        let cfg = self.live_config(&api_key);
+        let mut session = match LiveSession::connect(cfg).await {
+            Ok(s) => s,
+            Err(e) => {
+                self.set_phase(Phase::Error, Some(format!("Gemini Live: {e}")));
+                return;
+            }
+        };
+
+        self.set_phase(Phase::Recording, None);
+        let parts = audio::split_capture(capture);
+        let result = self.session_loop(&mut session, parts, cmd_rx).await;
+        let outcome = match result {
+            SessionOutcome::Finalized(transcript) => {
+                self.finish_pipeline(transcript).await
+            }
+            SessionOutcome::Cancelled => Ok(()),
+            SessionOutcome::Failed(msg) => Err(msg),
+        };
+        match outcome {
+            Ok(()) => self.set_phase(Phase::Idle, None),
+            Err(e) => self.set_phase(Phase::Error, Some(e)),
+        }
+    }
+
+    fn live_config(&self, api_key: &str) -> LiveConfig {
+        let cfg = self.config();
+        LiveConfig {
+            api_key: api_key.to_string(),
+            custom_vocabulary: cfg.custom_vocabulary.clone(),
+            smart: true,
+            hybrid_vad: true,
+            session_label: None,
+        }
+    }
+
+    /// Pump audio chunks + poll transcript events until Stop/Cancel.
+    /// Returns the finalized transcript on Stop, or an outcome marker.
+    async fn session_loop(
+        self: &Arc<Self>,
+        session: &mut LiveSession,
+        parts: audio::CaptureParts,
+        cmd_rx: &mut mpsc::UnboundedReceiver<Command>,
+    ) -> SessionOutcome {
+        let audio::CaptureParts {
+            chunks_rx,
+            ring,
+            stream,
+        } = parts;
+        // Bridge std-mpsc audio chunks into the async loop.
+        let (chunk_tx, mut chunk_rx) = mpsc::unbounded_channel::<Vec<u8>>();
+        std::thread::spawn(move || {
+            while let Ok(chunk) = chunks_rx.recv() {
+                if chunk_tx.send(chunk).is_err() {
+                    break;
+                }
+            }
+        });
+
+        loop {
+            tokio::select! {
+                cmd = cmd_rx.recv() => {
+                    match cmd {
+                        Some(Command::Stop) => break,
+                        Some(Command::Cancel) => return SessionOutcome::Cancelled,
+                        Some(Command::Start) | None => {}
+                    }
+                }
+                chunk = chunk_rx.recv() => {
+                    match chunk {
+                        Some(c) => {
+                            if session.send_audio(&c).await.is_err() {
+                                // WS died mid-utterance: fall back to batch.
+                                return self.batch_fallback(&ring).await;
+                            }
+                        }
+                        None => break, // capture ended unexpectedly
+                    }
+                }
+                _ = tokio::time::sleep(EVENT_POLL) => {
+                    match tokio::time::timeout(EVENT_POLL, session.next_event()).await {
+                        Ok(Ok(LiveEvent::Partial(t))) => self.set_partial(&t),
+                        Ok(Ok(LiveEvent::Final(t))) => {
+                            // Turn finalized; keep latest for end-of-session join.
+                            self.set_partial(&t);
+                        }
+                        Ok(Ok(LiveEvent::Drained)) | Ok(Ok(LiveEvent::Warning(_))) => {}
+                        Ok(Err(_)) => return self.batch_fallback(&ring).await,
+                        Err(_) => {}
+                    }
+                }
+            }
+        }
+        // Hybrid VAD: signal stream end, drain for final transcript.
+        let _ = session.send_stream_end().await;
+        let _ = session.drain().await;
+        let transcript = session.transcript();
+        drop(stream); // stops mic stream, frees ring buffer
+        if transcript.trim().is_empty() {
+            return SessionOutcome::Failed("no speech detected".into());
+        }
+        SessionOutcome::Finalized(transcript)
+    }
+
+    /// Batch fallback: drain the RAM ring buffer -> gemini-3.5-transcribe
+    /// -> transcript. Audio never touches disk.
+    async fn batch_fallback(
+        &self,
+        ring: &std::sync::Arc<Mutex<audio::AudioRingBuffer>>,
+    ) -> SessionOutcome {
+        let pcm = ring.lock().map(|mut r| r.drain()).unwrap_or_default();
+        if pcm.len() < audio::CHUNK_BYTES {
+            return SessionOutcome::Failed("audio buffer empty for batch fallback".into());
+        }
+        let api_key = match storage::get_api_key() {
+            Some(k) => k,
+            None => return SessionOutcome::Failed("API key unavailable for batch fallback".into()),
+        };
+        match batch_transcribe(&api_key, &pcm).await {
+            Ok(text) if !text.trim().is_empty() => SessionOutcome::Finalized(text),
+            Ok(_) => SessionOutcome::Failed("batch fallback returned empty transcript".into()),
+            Err(e) => SessionOutcome::Failed(format!("batch fallback failed: {e}")),
+        }
+    }
+
+    /// Stage 2 (mode-dependent) -> paste -> history.
+    async fn finish_pipeline(&self, transcript: String) -> Result<(), String> {
+        self.set_phase(Phase::Processing, None);
+        let (mode_slug, cfg) = {
+            let inner = self.inner.lock().unwrap();
+            (inner.mode_slug.clone(), inner.config.clone())
+        };
+        let mode = modes::get_mode(&mode_slug)
+            .ok_or_else(|| format!("unknown mode '{mode_slug}'"))?;
+
+        let prompt = if mode.uses_stage2 {
+            let api_key = storage::get_api_key().ok_or("API key removed mid-session")?;
+            let mut client = ArchitectClient::connect(api_key)
+                .await
+                .map_err(|e| e.to_string())?;
+            let win = platform::active_window(&terminal_overrides(&cfg));
+            let req = StructureRequest {
+                transcript,
+                mode,
+                app_name: win.as_ref().map(|w| w.app_name.clone()),
+                window_title: win.and_then(|w| w.title),
+            };
+            client
+                .structure(&req)
+                .await
+                .map_err(|e| e.to_string())?
+                .prompt
+        } else {
+            // Clean Dictation: SMART transcript is final.
+            transcript
+        };
+
+        if prompt.trim().is_empty() {
+            return Err("empty result".into());
+        }
+
+        if cfg.auto_paste() {
+            let win = platform::active_window(&terminal_overrides(&cfg))
+                .unwrap_or_else(|| ActiveWindow {
+                    app_name: "unknown".into(),
+                    title: None,
+                    is_terminal: false,
+                });
+            let backend = input::select_backend();
+            let shortcut = input::decide_paste_shortcut(&win, &terminal_overrides(&cfg), cfg!(target_os = "macos"));
+            platform::paste_text(&prompt, shortcut, backend, cfg.clipboard_restore())
+                .map_err(|e| e.to_string())?;
+        }
+
+        if cfg.history_enabled() {
+            storage::push_history(HistoryEntry {
+                timestamp: chrono_free_timestamp(),
+                mode: mode_slug,
+                text: prompt.clone(),
+            });
+        }
+        Ok(())
+    }
+}
+
+enum SessionOutcome {
+    Finalized(String),
+    Cancelled,
+    Failed(String),
+}
+
+fn terminal_overrides(cfg: &Config) -> Vec<String> {
+    // per_app_overrides maps app -> paste-behavior hint; treat value "terminal"
+    // (or any non-"default") as forcing terminal paste.
+    cfg.per_app_overrides
+        .iter()
+        .filter(|(_, v)| v.as_str() != "default")
+        .map(|(k, _)| k.clone())
+        .collect()
+}
+
+/// RFC-3339-ish UTC timestamp without pulling chrono (keeps deps lean).
+fn chrono_free_timestamp() -> String {
+    // seconds since epoch -> ISO-8601 via civil-from-days algorithm
+    let secs = std::time::SystemTime::now()
+        .duration_since(std::time::UNIX_EPOCH)
+        .map(|d| d.as_secs())
+        .unwrap_or(0);
+    let days = secs / 86_400;
+    let rem = secs % 86_400;
+    let (h, m, s) = (rem / 3600, (rem % 3600) / 60, rem % 60);
+    // civil calendar from days (Howard Hinnant's algorithm)
+    let z = days as i64 + 719_468;
+    let era = if z >= 0 { z } else { z - 146_096 } / 146_097;
+    let doe = (z - era * 146_097) as u64;
+    let yoe = (doe - doe / 1460 + doe / 36_524 - doe / 146_096) / 365;
+    let y = yoe as i64 + era * 400;
+    let doy = doe - (365 * yoe + yoe / 4 - yoe / 100);
+    let mp = (5 * doy + 2) / 153;
+    let d = doy - (153 * mp + 2) / 5 + 1;
+    let mo = if mp < 10 { mp + 3 } else { mp - 9 };
+    let yr = if mo <= 2 { y + 1 } else { y };
+    format!("{yr:04}-{mo:02}-{d:02}T{h:02}:{m:02}:{s:02}Z")
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn snapshot_shape_serializes() {
+        let snap = DaemonSnapshot {
+            phase: "idle".into(),
+            mode: "architect".into(),
+            partial: String::new(),
+            error: None,
+        };
+        let v = serde_json::to_value(&snap).unwrap();
+        assert_eq!(v["phase"], "idle");
+        assert_eq!(v["mode"], "architect");
+    }
+
+    #[test]
+    fn timestamp_is_iso8601_utc() {
+        let ts = chrono_free_timestamp();
+        assert!(ts.ends_with('Z'));
+        assert_eq!(ts.len(), 20);
+        assert!(ts.contains('T'));
+    }
+
+    #[test]
+    fn phase_strings_cover_lifecycle() {
+        assert_eq!(Phase::Idle.as_str(), "idle");
+        assert_eq!(Phase::Recording.as_str(), "recording");
+        assert_eq!(Phase::Processing.as_str(), "processing");
+        assert_eq!(Phase::Error.as_str(), "error");
+    }
+}

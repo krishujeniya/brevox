@@ -2,7 +2,7 @@
   "$schema": "../gen/schemas/desktop-schema.json",
   "identifier": "default",
   "description": "Default capability set",
-  "windows": ["main", "pill", "settings"],
+  "windows": ["main", "pill", "settings", "wizard"],
   "permissions": [
     "core:default",
     "core:window:allow-set-focus",
