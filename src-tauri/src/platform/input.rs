@@ -1,0 +1,230 @@
+//! Paste engine + input backends.
+//!
+//! Clipboard save -> write prompt -> simulate paste -> ~100 ms -> restore.
+//! Wayland: wtype first, then ydotool (needs /dev/uinput write). Never
+//! enigo's experimental Wayland backends. X11/macOS/Windows: enigo.
+
+use std::process::Command;
+use std::time::Duration;
+
+use super::{detect, ActiveWindow};
+
+/// Paste keystroke chosen for the focused app.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum PasteShortcut {
+    CtrlShiftV,
+    CmdV,
+    CtrlV,
+}
+
+/// Input simulation backend selected for this session.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum InputBackend {
+    /// enigo on X11, macOS, Windows.
+    Enigo,
+    /// wtype — wlroots compositors (Sway, Hyprland, niri, river, labwc, COSMIC).
+    Wtype,
+    /// ydotool — compositor-agnostic via /dev/uinput (needs ydotoold or perms).
+    Ydotool,
+}
+
+/// Choose the input backend for the current session.
+pub fn select_backend() -> InputBackend {
+    let info = detect::session_info();
+    match info.session_type.as_str() {
+        "wayland" => {
+            if command_exists("wtype") {
+                InputBackend::Wtype
+            } else if command_exists("ydotool") && uinput_writable() {
+                InputBackend::Ydotool
+            } else {
+                // Last resort: enigo may still work on some compositors, but
+                // callers should surface the diagnose warning.
+                InputBackend::Enigo
+            }
+        }
+        _ => InputBackend::Enigo,
+    }
+}
+
+pub(crate) fn command_exists_pub(cmd: &str) -> bool {
+    command_exists(cmd)
+}
+
+pub(crate) fn uinput_writable_pub() -> bool {
+    uinput_writable()
+}
+
+fn command_exists(cmd: &str) -> bool {
+    Command::new("sh")
+        .args(["-c", &format!("command -v {cmd}")])
+        .output()
+        .map(|o| o.status.success())
+        .unwrap_or(false)
+}
+
+fn uinput_writable() -> bool {
+    std::fs::metadata("/dev/uinput")
+        .map(|m| {
+            use std::os::unix::fs::PermissionsExt;
+            m.permissions().mode() & 0o200 != 0 // owner write; group/other approximated below
+                || std::fs::OpenOptions::new()
+                    .write(true)
+                    .open("/dev/uinput")
+                    .is_ok()
+        })
+        .unwrap_or(false)
+}
+
+/// Decide the paste keystroke. `terminal_overrides` is the user-managed
+/// per-app list; the built-in DEFAULT_TERMINALS always applies.
+pub fn decide_paste_shortcut(
+    window: &ActiveWindow,
+    terminal_overrides: &[String],
+    is_macos: bool,
+) -> PasteShortcut {
+    if is_macos {
+        return PasteShortcut::CmdV;
+    }
+    if window.is_terminal || detect::is_terminal_app(&window.app_name, terminal_overrides) {
+        PasteShortcut::CtrlShiftV
+    } else {
+        PasteShortcut::CtrlV
+    }
+}
+
+/// Simulate the chosen paste keystroke via enigo (X11/macOS/Windows).
+fn paste_via_enigo(shortcut: PasteShortcut) -> Result<(), PasteError> {
+    use enigo::{Direction, Enigo, Key, Keyboard, Settings};
+
+    let mut enigo = Enigo::new(&Settings::default()).map_err(|e| PasteError::Input(e.to_string()))?;
+    let (mods, key): (&[Key], Key) = match shortcut {
+        PasteShortcut::CtrlShiftV => (&[Key::Control, Key::Shift], Key::Unicode('v')),
+        PasteShortcut::CtrlV => (&[Key::Control], Key::Unicode('v')),
+        PasteShortcut::CmdV => (&[Key::Meta], Key::Unicode('v')),
+    };
+    for m in mods {
+        enigo
+            .key(*m, Direction::Press)
+            .map_err(|e| PasteError::Input(e.to_string()))?;
+    }
+    enigo
+        .key(key, Direction::Click)
+        .map_err(|e| PasteError::Input(e.to_string()))?;
+    for m in mods.iter().rev() {
+        enigo
+            .key(*m, Direction::Release)
+            .map_err(|e| PasteError::Input(e.to_string()))?;
+    }
+    Ok(())
+}
+
+/// Paste via wtype (Wayland wlroots): types the text literally.
+fn paste_via_wtype(text: &str) -> Result<(), PasteError> {
+    let out = Command::new("wtype")
+        .arg("--")
+        .arg(text)
+        .output()
+        .map_err(|e| PasteError::Input(format!("wtype spawn failed: {e}")))?;
+    if out.status.success() {
+        Ok(())
+    } else {
+        Err(PasteError::Input(format!(
+            "wtype exited {}: {}",
+            out.status,
+            String::from_utf8_lossy(&out.stderr).trim()
+        )))
+    }
+}
+
+/// Paste via ydotool type (Wayland, compositor-agnostic).
+fn paste_via_ydotool(text: &str) -> Result<(), PasteError> {
+    let out = Command::new("ydotool")
+        .args(["type", "--", text])
+        .output()
+        .map_err(|e| PasteError::Input(format!("ydotool spawn failed: {e}")))?;
+    if out.status.success() {
+        Ok(())
+    } else {
+        Err(PasteError::Input(format!(
+            "ydotool exited {}: {}",
+            out.status,
+            String::from_utf8_lossy(&out.stderr).trim()
+        )))
+    }
+}
+
+/// Full paste flow: save clipboard -> write text -> simulate paste ->
+/// wait ~100 ms -> restore original clipboard (toggleable by caller).
+pub fn paste_text(
+    text: &str,
+    shortcut: PasteShortcut,
+    backend: InputBackend,
+    restore_clipboard: bool,
+) -> Result<(), PasteError> {
+    let mut clipboard = arboard::Clipboard::new().map_err(|e| PasteError::Clipboard(e.to_string()))?;
+    let saved = clipboard.get_text().ok();
+
+    clipboard
+        .set_text(text.to_string())
+        .map_err(|e| PasteError::Clipboard(e.to_string()))?;
+
+    // Give the clipboard write a beat to settle before the paste keystroke.
+    std::thread::sleep(Duration::from_millis(30));
+
+    let result = match backend {
+        InputBackend::Wtype => paste_via_wtype(text),
+        InputBackend::Ydotool => paste_via_ydotool(text),
+        InputBackend::Enigo => paste_via_enigo(shortcut),
+    };
+
+    std::thread::sleep(Duration::from_millis(100));
+
+    if restore_clipboard {
+        if let Some(orig) = saved {
+            let _ = clipboard.set_text(orig);
+        }
+    }
+    result
+}
+
+#[derive(Debug, thiserror::Error)]
+pub enum PasteError {
+    #[error("clipboard error: {0}")]
+    Clipboard(String),
+    #[error("input simulation error: {0}")]
+    Input(String),
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn backend_selection_is_total() {
+        // Whatever the session, a backend is always returned.
+        let b = select_backend();
+        assert!(matches!(b, InputBackend::Enigo | InputBackend::Wtype | InputBackend::Ydotool));
+    }
+
+    #[test]
+    fn decision_matrix_override_precedence() {
+        let w = ActiveWindow {
+            app_name: "code".into(),
+            title: None,
+            is_terminal: false,
+        };
+        let overrides = vec!["code".to_string()];
+        // Explicit user terminal override beats the editor default.
+        assert_eq!(
+            decide_paste_shortcut(&w, &overrides, false),
+            PasteShortcut::CtrlShiftV
+        );
+    }
+
+    #[test]
+    fn command_exists_self_check() {
+        assert!(command_exists("sh"));
+        assert!(!command_exists("definitely-not-a-real-brevox-cmd-xyz"));
+    }
+}

@@ -4,13 +4,13 @@
 //! Wayland: wtype (wlroots) or ydotool (compositor-agnostic); NEVER enigo's
 //! experimental Wayland backends. X11/macOS/Windows: enigo.
 
-/// Detected paste shortcut for the focused application.
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub enum PasteShortcut {
-    CtrlShiftV,
-    CmdV,
-    CtrlV,
-}
+pub mod detect;
+pub mod diagnose;
+pub mod input;
+
+pub use detect::{active_window, is_terminal_app, session_info, SessionInfo};
+pub use diagnose::run_diagnose;
+pub use input::{decide_paste_shortcut, paste_text, InputBackend, PasteError, PasteShortcut};
 
 /// Active window info at paste time.
 #[derive(Debug, Clone)]
@@ -20,21 +20,10 @@ pub struct ActiveWindow {
     pub is_terminal: bool,
 }
 
-/// Decide the paste keystroke for a given window on a given OS.
-pub fn decide_paste_shortcut(window: &ActiveWindow, is_macos: bool) -> PasteShortcut {
-    if is_macos {
-        return PasteShortcut::CmdV;
-    }
-    if window.is_terminal {
-        PasteShortcut::CtrlShiftV
-    } else {
-        PasteShortcut::CtrlV
-    }
-}
-
 #[cfg(test)]
 mod tests {
-    use super::*;
+    use super::input::PasteShortcut;
+    use super::ActiveWindow;
 
     #[test]
     fn terminals_get_ctrl_shift_v_on_linux() {
@@ -43,7 +32,10 @@ mod tests {
             title: None,
             is_terminal: true,
         };
-        assert_eq!(decide_paste_shortcut(&term, false), PasteShortcut::CtrlShiftV);
+        assert_eq!(
+            super::input::decide_paste_shortcut(&term, &[], false),
+            PasteShortcut::CtrlShiftV
+        );
     }
 
     #[test]
@@ -53,7 +45,10 @@ mod tests {
             title: None,
             is_terminal: false,
         };
-        assert_eq!(decide_paste_shortcut(&ed, false), PasteShortcut::CtrlV);
+        assert_eq!(
+            super::input::decide_paste_shortcut(&ed, &[], false),
+            PasteShortcut::CtrlV
+        );
     }
 
     #[test]
@@ -63,6 +58,23 @@ mod tests {
             title: None,
             is_terminal: true,
         };
-        assert_eq!(decide_paste_shortcut(&term, true), PasteShortcut::CmdV);
+        assert_eq!(
+            super::input::decide_paste_shortcut(&term, &[], true),
+            PasteShortcut::CmdV
+        );
+    }
+
+    #[test]
+    fn per_app_override_wins() {
+        let ed = ActiveWindow {
+            app_name: "hyper".into(),
+            title: None,
+            is_terminal: false,
+        };
+        // User marked "hyper" as a terminal app.
+        assert_eq!(
+            super::input::decide_paste_shortcut(&ed, &["hyper".to_string()], false),
+            PasteShortcut::CtrlShiftV
+        );
     }
 }

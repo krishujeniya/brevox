@@ -1,14 +1,24 @@
 //! IPC: single instance via tauri-plugin-single-instance, Unix domain
 //! socket (named pipe on Windows). CLI: --toggle, --mode, --status,
 //! --diagnose, --version.
+//!
+//! The daemon binds `$XDG_RUNTIME_DIR/brevox.sock` (Linux/BSD) or a
+//! namespaced path under the data dir. Second-instance CLI invocations
+//! connect to the socket and send one JSON line; the daemon replies with
+//! a JSON response and closes.
 
-/// Commands accepted over the IPC socket.
+use std::io::{BufRead, BufReader, Write};
+use std::path::PathBuf;
+
+/// Commands accepted over the IPC socket / CLI.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum IpcCommand {
     Toggle,
     SetMode(String),
     Status,
     Diagnose,
+    Help,
+    Version,
 }
 
 /// Parse a CLI flag pair into an IPC command.
@@ -18,6 +28,8 @@ pub fn parse_cli(args: &[String]) -> Option<IpcCommand> {
         Some("--mode") => args.get(1).map(|m| IpcCommand::SetMode(m.clone())),
         Some("--status") => Some(IpcCommand::Status),
         Some("--diagnose") => Some(IpcCommand::Diagnose),
+        Some("--help") | Some("-h") => Some(IpcCommand::Help),
+        Some("--version") | Some("-V") => Some(IpcCommand::Version),
         _ => None,
     }
 }
@@ -28,6 +40,109 @@ pub struct Status {
     pub recording: bool,
     pub mode: String,
     pub state: String,
+}
+
+/// Wire protocol: one JSON object per line, both directions.
+#[derive(Debug, Clone, serde::Serialize, serde::Deserialize)]
+pub struct IpcRequest {
+    pub cmd: String,
+    #[serde(default)]
+    pub arg: Option<String>,
+}
+
+#[derive(Debug, Clone, serde::Serialize, serde::Deserialize)]
+pub struct IpcResponse {
+    pub ok: bool,
+    #[serde(default)]
+    pub result: Option<serde_json::Value>,
+    #[serde(default)]
+    pub error: Option<String>,
+}
+
+impl IpcRequest {
+    pub fn from_command(cmd: &IpcCommand) -> Self {
+        match cmd {
+            IpcCommand::Toggle => Self { cmd: "toggle".into(), arg: None },
+            IpcCommand::SetMode(m) => Self { cmd: "set_mode".into(), arg: Some(m.clone()) },
+            IpcCommand::Status => Self { cmd: "status".into(), arg: None },
+            IpcCommand::Diagnose => Self { cmd: "diagnose".into(), arg: None },
+            IpcCommand::Help => Self { cmd: "help".into(), arg: None },
+            IpcCommand::Version => Self { cmd: "version".into(), arg: None },
+        }
+    }
+}
+
+/// Path of the daemon's Unix socket.
+pub fn socket_path() -> PathBuf {
+    if let Ok(rt) = std::env::var("XDG_RUNTIME_DIR") {
+        if !rt.is_empty() {
+            return PathBuf::from(rt).join("brevox.sock");
+        }
+    }
+    let data = dirs_fallback();
+    data.join("brevox").join("brevox.sock")
+}
+
+#[cfg(target_os = "linux")]
+fn dirs_fallback() -> PathBuf {
+    std::env::var("HOME").map(PathBuf::from).unwrap_or_else(|_| PathBuf::from("/tmp"))
+}
+
+#[cfg(not(target_os = "linux"))]
+fn dirs_fallback() -> PathBuf {
+    std::env::temp_dir()
+}
+
+/// Client side: send a command to a running daemon, return its response.
+/// Errors if the socket is absent (daemon not running).
+pub fn send_command(cmd: &IpcCommand) -> Result<IpcResponse, String> {
+    #[cfg(unix)]
+    {
+        use std::os::unix::net::UnixStream;
+        let path = socket_path();
+        let mut stream = UnixStream::connect(&path)
+            .map_err(|e| format!("cannot reach Brevox daemon at {}: {e}", path.display()))?;
+        let req = IpcRequest::from_command(cmd);
+        let line = serde_json::to_string(&req).map_err(|e| e.to_string())? + "\n";
+        stream
+            .write_all(line.as_bytes())
+            .map_err(|e| format!("ipc write failed: {e}"))?;
+        stream
+            .shutdown(std::net::Shutdown::Write)
+            .map_err(|e| e.to_string())?;
+        let mut reader = BufReader::new(stream);
+        let mut buf = String::new();
+        reader
+            .read_line(&mut buf)
+            .map_err(|e| format!("ipc read failed: {e}"))?;
+        serde_json::from_str::<IpcResponse>(buf.trim())
+            .map_err(|e| format!("ipc decode failed: {e}"))
+    }
+    #[cfg(windows)]
+    {
+        // Named-pipe client lands with the Windows release; until then the
+        // single-instance plugin still prevents duplicates.
+        Err("ipc client not yet implemented on Windows".into())
+    }
+    #[cfg(not(any(unix, windows)))]
+    {
+        Err("ipc unsupported on this platform".into())
+    }
+}
+
+/// Server side: bind the socket (removing stale file first) and return the
+/// listener. Caller spawns a thread that accepts connections.
+#[cfg(unix)]
+pub fn bind_server() -> Result<std::os::unix::net::UnixListener, String> {
+    use std::os::unix::net::UnixListener;
+    let path = socket_path();
+    if path.exists() {
+        let _ = std::fs::remove_file(&path); // stale socket from a crashed daemon
+    }
+    if let Some(parent) = path.parent() {
+        std::fs::create_dir_all(parent).map_err(|e| e.to_string())?;
+    }
+    UnixListener::bind(&path).map_err(|e| format!("ipc bind failed at {}: {e}", path.display()))
 }
 
 #[cfg(test)]
@@ -48,7 +163,56 @@ mod tests {
     }
 
     #[test]
+    fn parses_diagnose_status_version() {
+        assert_eq!(parse_cli(&["--diagnose".into()]), Some(IpcCommand::Diagnose));
+        assert_eq!(parse_cli(&["--status".into()]), Some(IpcCommand::Status));
+        assert_eq!(parse_cli(&["--version".into()]), Some(IpcCommand::Version));
+    }
+
+    #[test]
     fn ignores_unknown_flags() {
         assert_eq!(parse_cli(&["--bogus".into()]), None);
+    }
+
+    #[test]
+    fn request_round_trips_json() {
+        let req = IpcRequest::from_command(&IpcCommand::SetMode("prompt".into()));
+        let json = serde_json::to_string(&req).unwrap();
+        let back: IpcRequest = serde_json::from_str(&json).unwrap();
+        assert_eq!(back.cmd, "set_mode");
+        assert_eq!(back.arg.as_deref(), Some("prompt"));
+    }
+
+    #[cfg(unix)]
+    #[test]
+    fn socket_round_trip() {
+        // Bind on an ephemeral path to avoid clashing with a live daemon.
+        let dir = std::env::temp_dir().join(format!("brevox-ipc-test-{}", std::process::id()));
+        std::fs::create_dir_all(&dir).unwrap();
+        let sock = dir.join("t.sock");
+        let listener = std::os::unix::net::UnixListener::bind(&sock).unwrap();
+        let handle = std::thread::spawn(move || {
+            let (mut stream, _) = listener.accept().unwrap();
+            let mut reader = BufReader::new(stream.try_clone().unwrap());
+            let mut line = String::new();
+            reader.read_line(&mut line).unwrap();
+            let req: IpcRequest = serde_json::from_str(line.trim()).unwrap();
+            assert_eq!(req.cmd, "status");
+            let resp = IpcResponse { ok: true, result: Some(serde_json::json!({"state":"idle"})), error: None };
+            writeln!(stream, "{}", serde_json::to_string(&resp).unwrap()).unwrap();
+        });
+        // Exercise the same framing the client uses, against this socket.
+        use std::io::Write as _;
+        let mut stream = std::os::unix::net::UnixStream::connect(&sock).unwrap();
+        let line = serde_json::to_string(&IpcRequest::from_command(&IpcCommand::Status)).unwrap() + "\n";
+        stream.write_all(line.as_bytes()).unwrap();
+        stream.shutdown(std::net::Shutdown::Write).unwrap();
+        let mut reader = BufReader::new(stream);
+        let mut buf = String::new();
+        reader.read_line(&mut buf).unwrap();
+        let resp: IpcResponse = serde_json::from_str(buf.trim()).unwrap();
+        assert!(resp.ok);
+        handle.join().unwrap();
+        let _ = std::fs::remove_dir_all(&dir);
     }
 }

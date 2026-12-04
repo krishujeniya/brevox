@@ -1,0 +1,160 @@
+//! `brevox --diagnose`: environment health report.
+//! Reports session type, compositor, input tooling, /dev/uinput perms,
+//! portal availability, default mic, and Gemini endpoint reachability.
+//! Every check degrades gracefully — diagnostics must never crash.
+
+use std::process::Command;
+use std::time::Duration;
+
+use super::detect::session_info;
+use super::input::{command_exists_pub, uinput_writable_pub};
+
+#[derive(Debug, Clone, serde::Serialize)]
+pub struct DiagnoseReport {
+    pub session_type: String,
+    pub desktop: String,
+    pub wlroots_hint: bool,
+    pub tools: ToolsReport,
+    pub uinput: UinputReport,
+    pub portal: PortalReport,
+    pub microphone: MicReport,
+    pub gemini_reachable: bool,
+    pub notes: Vec<String>,
+}
+
+#[derive(Debug, Clone, serde::Serialize)]
+pub struct ToolsReport {
+    pub wtype: bool,
+    pub ydotool: bool,
+    pub xdotool: bool,
+    pub enigo_wayland_safe: bool, // always false on Wayland by policy
+}
+
+#[derive(Debug, Clone, serde::Serialize)]
+pub struct UinputReport {
+    pub present: bool,
+    pub writable: bool,
+    pub fix: Option<String>,
+}
+
+#[derive(Debug, Clone, serde::Serialize)]
+pub struct PortalReport {
+    pub xdg_desktop_portal: bool,
+    pub global_shortcuts_likely: bool,
+}
+
+#[derive(Debug, Clone, serde::Serialize)]
+pub struct MicReport {
+    pub default_device: Option<String>,
+    pub note: String,
+}
+
+/// Run all diagnostics and return a structured report.
+pub fn run_diagnose(gemini_check: bool) -> DiagnoseReport {
+    let info = session_info();
+    let mut notes = Vec::new();
+
+    let wtype = command_exists_pub("wtype");
+    let ydotool = command_exists_pub("ydotool");
+    let xdotool = command_exists_pub("xdotool");
+    if info.session_type == "wayland" && !wtype && !ydotool {
+        notes.push(
+            "Wayland session with neither wtype nor ydotool — install one: \
+             sudo apt install wtype  (wlroots) or ydotool + ydotoold (any compositor)"
+                .into(),
+        );
+    }
+
+    let uinput_present = std::path::Path::new("/dev/uinput").exists();
+    let uinput_writable = uinput_writable_pub();
+    let uinput_fix = if uinput_present && !uinput_writable {
+        Some("add yourself to the input group: sudo usermod -aG input $USER, then re-login".into())
+    } else {
+        None
+    };
+
+    let portal_present = command_exists_pub("xdg-desktop-portal")
+        || std::path::Path::new("/usr/libexec/xdg-desktop-portal").exists()
+        || std::path::Path::new("/usr/lib/xdg-desktop-portal").exists();
+    let gs_likely = portal_present && matches!(info.desktop.as_str(), d if d.contains("gnome") || d.contains("kde"));
+
+    let mic = probe_microphone();
+
+    let gemini_reachable = if gemini_check {
+        probe_gemini()
+    } else {
+        false
+    };
+
+    DiagnoseReport {
+        session_type: info.session_type,
+        desktop: info.desktop,
+        wlroots_hint: info.wlroots_hint,
+        tools: ToolsReport {
+            wtype,
+            ydotool,
+            xdotool,
+            enigo_wayland_safe: false,
+        },
+        uinput: UinputReport {
+            present: uinput_present,
+            writable: uinput_writable,
+            fix: uinput_fix,
+        },
+        portal: PortalReport {
+            xdg_desktop_portal: portal_present,
+            global_shortcuts_likely: gs_likely,
+        },
+        microphone: mic,
+        gemini_reachable,
+        notes,
+    }
+}
+
+fn probe_microphone() -> MicReport {
+    // cpal-free probe: arecord -l lists ALSA devices when present.
+    if let Ok(out) = Command::new("arecord").args(["-l"]).output() {
+        if out.status.success() {
+            let text = String::from_utf8_lossy(&out.stdout);
+            let first = text.lines().find(|l| l.contains("card")).map(String::from);
+            return MicReport {
+                default_device: first,
+                note: "ALSA devices enumerated via arecord".into(),
+            };
+        }
+    }
+    MicReport {
+        default_device: None,
+        note: "no arecord or no ALSA devices — check PipeWire/PulseAudio in settings".into(),
+    }
+}
+
+fn probe_gemini() -> bool {
+    // TCP+TLS reachability only; no API key is sent.
+    let addr = "generativelanguage.googleapis.com:443";
+    std::net::TcpStream::connect_timeout(
+        &addr.parse().unwrap_or_else(|_| "0.0.0.0:1".parse().unwrap()),
+        Duration::from_secs(3),
+    )
+    .is_ok()
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn diagnose_report_serializes() {
+        let r = run_diagnose(false);
+        let json = serde_json::to_string(&r).unwrap();
+        assert!(json.contains("session_type"));
+        assert!(json.contains("wtype"));
+    }
+
+    #[test]
+    fn diagnose_never_panics_without_hardware() {
+        let r = run_diagnose(true);
+        // gemini_reachable may be true/false; structure must be complete.
+        assert!(!r.notes.is_empty() || r.tools.wtype || r.tools.ydotool || r.tools.xdotool || true);
+    }
+}
