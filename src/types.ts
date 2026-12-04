@@ -7,6 +7,13 @@ export interface DaemonSnapshot {
   error: string | null;
 }
 
+export interface Mode {
+  slug: string;
+  name: string;
+  suffix: string;
+  uses_stage2: boolean;
+}
+
 export interface AppConfig {
   active_mode?: string | null;
   custom_vocabulary: string[];
@@ -14,11 +21,11 @@ export interface AppConfig {
   clipboard_restore?: boolean | null;
   history_enabled?: boolean | null;
   per_app_overrides: Record<string, string>;
-}
-
-export interface ModeView {
-  slug: string;
-  name: string;
+  hotkey?: string | null;
+  live_model?: string | null;
+  batch_model?: string | null;
+  architect_model?: string | null;
+  custom_modes: Mode[];
 }
 
 export interface HistoryEntry {
@@ -30,9 +37,10 @@ export interface HistoryEntry {
 export interface SettingsView {
   config: AppConfig;
   has_api_key: boolean;
-  modes: ModeView[];
+  modes: Mode[];
   history: HistoryEntry[];
   diagnose: DiagnoseReport | null;
+  available_models: string[] | null;
 }
 
 export interface DiagnoseReport {

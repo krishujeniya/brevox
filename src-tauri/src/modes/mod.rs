@@ -9,7 +9,7 @@ pub const MODE_BUG_REPORT: &str = "bug-report";
 pub const MODE_CLEAN_DICTATION: &str = "clean-dictation";
 
 /// A prompt mode definition.
-#[derive(Debug, Clone)]
+#[derive(Debug, Clone, serde::Serialize, serde::Deserialize)]
 pub struct Mode {
     pub slug: String,
     pub name: String,
@@ -52,6 +52,12 @@ pub fn builtin_modes() -> Vec<Mode> {
 /// Look up a built-in mode by slug.
 pub fn get_mode(slug: &str) -> Option<Mode> {
     builtin_modes().into_iter().find(|m| m.slug == slug)
+}
+
+/// Resolve a mode by slug: built-ins first, then user custom modes.
+/// Custom modes always use Stage 2 (they carry a suffix).
+pub fn resolve_mode(slug: &str, custom: &[Mode]) -> Option<Mode> {
+    get_mode(slug).or_else(|| custom.iter().find(|m| m.slug == slug).cloned())
 }
 
 #[cfg(test)]

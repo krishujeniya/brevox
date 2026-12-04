@@ -14,7 +14,7 @@ use tokio::sync::mpsc;
 
 use crate::audio;
 use crate::gemini::architect::{ArchitectClient, StructureRequest};
-use crate::gemini::live::{batch_transcribe, LiveConfig, LiveEvent, LiveSession};
+use crate::gemini::live::{batch_transcribe_model, LiveConfig, LiveEvent, LiveSession};
 use crate::modes;
 use crate::platform::{self, input, ActiveWindow};
 use crate::storage::{self, Config, HistoryEntry};
@@ -60,6 +60,8 @@ pub struct Daemon {
     inner: Mutex<Inner>,
     cmd_tx: mpsc::UnboundedSender<Command>,
     app: Mutex<Option<AppHandle>>,
+    /// Model IDs confirmed by the startup validation (None until checked).
+    available_models: Mutex<Option<Vec<String>>>,
 }
 
 struct Inner {
@@ -92,6 +94,7 @@ impl Daemon {
             }),
             cmd_tx,
             app: Mutex::new(None),
+            available_models: Mutex::new(None),
         });
         let worker = Arc::clone(&daemon);
         std::thread::Builder::new()
@@ -101,9 +104,76 @@ impl Daemon {
         daemon
     }
 
+    /// Effective model IDs for startup validation (config overrides or defaults).
+    pub fn effective_models(&self) -> Vec<String> {
+        let cfg = self.config();
+        vec![
+            cfg.live_model
+                .clone()
+                .unwrap_or_else(|| crate::gemini::MODEL_TRANSCRIBE_LIVE.into()),
+            cfg.batch_model
+                .clone()
+                .unwrap_or_else(|| crate::gemini::MODEL_TRANSCRIBE_BATCH.into()),
+            cfg.architect_model
+                .clone()
+                .unwrap_or_else(|| crate::gemini::MODEL_ARCHITECT.into()),
+        ]
+    }
+
     /// Attach the Tauri app handle (called once in setup).
     pub fn attach_app(&self, app: AppHandle) {
         *self.app.lock().unwrap() = Some(app);
+    }
+
+    /// Model list confirmed by startup validation.
+    pub fn available_models(&self) -> Option<Vec<String>> {
+        self.available_models.lock().unwrap().clone()
+    }
+
+    /// Emit a non-fatal notice to the frontend (warnings, model status).
+    pub fn emit_notice(&self, level: &str, message: &str) {
+        if let Some(app) = self.app.lock().unwrap().as_ref() {
+            let _ = app.emit(
+                "brevox://notice",
+                serde_json::json!({ "level": level, "message": message }),
+            );
+        }
+    }
+
+    /// Startup check (spec): validate configured model IDs against
+    /// GET /v1beta/models once at boot. Non-fatal — emits a notice event.
+    pub fn startup_model_check(self: &Arc<Self>) {
+        let Some(key) = storage::get_api_key() else {
+            return;
+        };
+        let required = self.effective_models();
+        let worker = Arc::clone(self);
+        std::thread::spawn(move || {
+            let rt = match tokio::runtime::Builder::new_current_thread()
+                .enable_all()
+                .build()
+            {
+                Ok(r) => r,
+                Err(_) => return,
+            };
+            match rt.block_on(crate::gemini::architect::validate_model_ids(
+                &key, &required,
+            )) {
+                Ok(models) => {
+                    *worker.available_models.lock().unwrap() = Some(models.clone());
+                    worker.emit_notice("info", "model check passed");
+                    if let Some(app) = worker.app.lock().unwrap().as_ref() {
+                        let _ = app.emit(
+                            "brevox://models",
+                            serde_json::json!({ "available": models }),
+                        );
+                    }
+                }
+                Err(e) => {
+                    worker.emit_notice("warn", &format!("model check failed: {e}"));
+                }
+            }
+        });
     }
 
     fn emit_state(&self) {
@@ -166,9 +236,10 @@ impl Daemon {
         let _ = self.cmd_tx.send(Command::Cancel);
     }
 
-    /// Switch active mode (validated against builtins + customs later).
+    /// Switch active mode (built-ins + user custom modes).
     pub fn set_mode(&self, slug: &str) -> Result<(), String> {
-        if modes::get_mode(slug).is_none() {
+        let customs = self.config().custom_modes;
+        if modes::resolve_mode(slug, &customs).is_none() {
             return Err(format!("unknown mode '{slug}'"));
         }
         {
@@ -276,6 +347,7 @@ impl Daemon {
             smart: true,
             hybrid_vad: true,
             session_label: None,
+            model: cfg.live_model.clone(),
         }
     }
 
@@ -361,7 +433,8 @@ impl Daemon {
             Some(k) => k,
             None => return SessionOutcome::Failed("API key unavailable for batch fallback".into()),
         };
-        match batch_transcribe(&api_key, &pcm).await {
+        let model = self.config().batch_model.clone();
+        match batch_transcribe_model(&api_key, &pcm, model.as_deref()).await {
             Ok(text) if !text.trim().is_empty() => SessionOutcome::Finalized(text),
             Ok(_) => SessionOutcome::Failed("batch fallback returned empty transcript".into()),
             Err(e) => SessionOutcome::Failed(format!("batch fallback failed: {e}")),
@@ -379,12 +452,16 @@ impl Daemon {
             let inner = self.inner.lock().unwrap();
             (inner.mode_slug.clone(), inner.config.clone())
         };
-        let mode =
-            modes::get_mode(&mode_slug).ok_or_else(|| format!("unknown mode '{mode_slug}'"))?;
+        let mode = modes::resolve_mode(&mode_slug, &cfg.custom_modes)
+            .ok_or_else(|| format!("unknown mode '{mode_slug}'"))?;
 
         let prompt = if mode.uses_stage2 {
             let api_key = storage::get_api_key().ok_or("API key removed mid-session")?;
-            let mut client = ArchitectClient::connect(api_key)
+            let model = cfg
+                .architect_model
+                .clone()
+                .unwrap_or_else(|| crate::gemini::MODEL_ARCHITECT.into());
+            let mut client = ArchitectClient::connect_with_model(api_key, model)
                 .await
                 .map_err(|e| e.to_string())?;
             let win = platform::active_window(&terminal_overrides(&cfg));

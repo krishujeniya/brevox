@@ -1,12 +1,23 @@
-// Settings window: mode picker, API key, toggles, vocabulary, history,
-// diagnostics. All state round-trips through Tauri commands.
+// Settings window: API key, mode picker + custom modes, model pickers,
+// hotkey editor, behavior toggles, vocabulary, history, Wayland health.
 
 import { invoke } from "./api.js";
-import type { AppConfig, SettingsView } from "./types.js";
+import type { AppConfig, Mode, SettingsView } from "./types.js";
 
 export async function mountSettings(): Promise<void> {
   const view = await invoke<SettingsView>("get_settings");
   const cfg = view.config;
+  cfg.custom_modes = cfg.custom_modes ?? [];
+
+  // Live model list: startup cache first, then on-demand fetch.
+  let models = view.available_models ?? [];
+  if (models.length === 0 && view.has_api_key) {
+    try {
+      models = await invoke<string[]>("fetch_models");
+    } catch {
+      models = [];
+    }
+  }
 
   document.body.innerHTML = `
   <main id="settings">
@@ -34,6 +45,35 @@ export async function mountSettings(): Promise<void> {
     <section>
       <h2>Mode</h2>
       <div id="modes" class="mode-list"></div>
+      <h3>Custom modes</h3>
+      <div id="custom-modes"></div>
+      <div class="row">
+        <input id="cm-name" placeholder="Name (e.g. PR Description)" />
+        <input id="cm-slug" placeholder="slug (e.g. pr-desc)" />
+      </div>
+      <textarea id="cm-suffix" rows="2" placeholder="Stage 2 prompt suffix — how to restructure the transcript"></textarea>
+      <div class="row">
+        <button id="cm-add" class="ghost">Add mode</button>
+        <span id="cm-msg" class="msg"></span>
+      </div>
+    </section>
+
+    <section>
+      <h2>Models</h2>
+      <p class="muted">Leave on default to use Brevox's tested IDs. Pick from your key's available models or type a custom ID.</p>
+      <datalist id="model-list">${models.map((m) => `<option value="${escapeHtml(m)}"></option>`).join("")}</datalist>
+      ${modelSelect("live_model", "Live transcription (Stage 1)", cfg.live_model, models)}
+      ${modelSelect("batch_model", "Batch transcription (fallback)", cfg.batch_model, models)}
+      ${modelSelect("architect_model", "Prompt structuring (Stage 2)", cfg.architect_model, models)}
+    </section>
+
+    <section>
+      <h2>Hotkey</h2>
+      <div class="row">
+        <input id="hotkey" placeholder="ctrl+shift+space" value="${escapeHtml(cfg.hotkey ?? "ctrl+shift+space")}" />
+        <button id="save-hotkey">Apply</button>
+      </div>
+      <p id="hotkey-msg" class="msg muted">Tauri accelerator syntax, e.g. <code>ctrl+shift+d</code>, <code>alt+space</code>.</p>
     </section>
 
     <section>
@@ -45,18 +85,18 @@ export async function mountSettings(): Promise<void> {
 
     <section>
       <h2>Custom vocabulary</h2>
-      <textarea id="vocab" rows="3" placeholder="One term per line — names, flags, jargon">${cfg.custom_vocabulary.join("\n")}</textarea>
+      <textarea id="vocab" rows="3" placeholder="One term per line — names, flags, jargon">${escapeHtml(cfg.custom_vocabulary.join("\n"))}</textarea>
+    </section>
+
+    <section>
+      <h2>Wayland / session health</h2>
+      <div id="health">${view.diagnose ? renderHealth(view.diagnose) : "…"}</div>
+      <button id="rerun-diag" class="ghost">Re-run diagnostics</button>
     </section>
 
     <section>
       <h2>History</h2>
       <div id="history" class="history"></div>
-    </section>
-
-    <section>
-      <h2>Diagnostics</h2>
-      <pre id="diag" class="diag">${view.diagnose ? JSON.stringify(view.diagnose, null, 2) : "…"}</pre>
-      <button id="rerun-diag" class="ghost">Re-run</button>
     </section>
   </main>`;
 
@@ -102,20 +142,105 @@ export async function mountSettings(): Promise<void> {
     $("key-status").className = "badge warn";
   });
 
-  // ---- Modes ----
+  // ---- Modes (built-in + custom) ----
   const modesEl = $("modes");
-  for (const m of view.modes) {
-    const btn = document.createElement("button");
-    btn.className = "mode-btn" + (cfg.active_mode === m.slug ? " active" : "");
-    btn.textContent = m.name;
-    btn.dataset.slug = m.slug;
-    btn.addEventListener("click", async () => {
-      await invoke("set_mode", { slug: m.slug });
-      modesEl.querySelectorAll(".mode-btn").forEach((b) => b.classList.remove("active"));
-      btn.classList.add("active");
-    });
-    modesEl.appendChild(btn);
+  function paintModes(): void {
+    modesEl.innerHTML = "";
+    for (const m of view.modes) {
+      const btn = document.createElement("button");
+      btn.className = "mode-btn" + (cfg.active_mode === m.slug ? " active" : "");
+      btn.textContent = m.name;
+      btn.dataset.slug = m.slug;
+      btn.title = m.suffix || "clean dictation (no Stage 2)";
+      btn.addEventListener("click", async () => {
+        const slug = btn.dataset.slug!;
+        await invoke("set_mode", { slug });
+        modesEl.querySelectorAll(".mode-btn").forEach((b) => b.classList.remove("active"));
+        btn.classList.add("active");
+      });
+      modesEl.appendChild(btn);
+    }
   }
+  paintModes();
+
+  // ---- Custom modes editor ----
+  function paintCustomModes(): void {
+    const el = $("custom-modes");
+    el.innerHTML = "";
+    for (const m of cfg.custom_modes) {
+      const row = document.createElement("div");
+      row.className = "cm-row";
+      row.innerHTML = `<span class="cm-name">${escapeHtml(m.name)}</span>
+        <code>${escapeHtml(m.slug)}</code>
+        <button class="ghost cm-del" data-slug="${escapeHtml(m.slug)}">Remove</button>`;
+      row.querySelector(".cm-del")!.addEventListener("click", async () => {
+        cfg.custom_modes = cfg.custom_modes.filter((c) => c.slug !== m.slug);
+        if (cfg.active_mode === m.slug) cfg.active_mode = null;
+        await invoke("save_settings", { config: cfg });
+        paintCustomModes();
+        paintModes();
+      });
+      el.appendChild(row);
+    }
+  }
+  paintCustomModes();
+
+  $("cm-add").addEventListener("click", async () => {
+    const name = ($("cm-name") as HTMLInputElement).value.trim();
+    const slug = ($("cm-slug") as HTMLInputElement).value.trim().toLowerCase()
+      .replace(/[^a-z0-9-]+/g, "-").replace(/^-+|-+$/g, "");
+    const suffix = ($("cm-suffix") as HTMLTextAreaElement).value.trim();
+    const msg = $("cm-msg");
+    if (!name || !slug || !suffix) { msg.textContent = "Name, slug and suffix required."; msg.className = "msg err"; return; }
+    if (cfg.custom_modes.some((c) => c.slug === slug) || view.modes.some((m) => m.slug === slug && !cfg.custom_modes.some((c) => c.slug === m.slug))) {
+      msg.textContent = "Slug already in use."; msg.className = "msg err"; return;
+    }
+    const mode: Mode = { slug, name, suffix, uses_stage2: true };
+    cfg.custom_modes.push(mode);
+    try {
+      await invoke("save_settings", { config: cfg });
+      view.modes.push(mode);
+      ($("cm-name") as HTMLInputElement).value = "";
+      ($("cm-slug") as HTMLInputElement).value = "";
+      ($("cm-suffix") as HTMLTextAreaElement).value = "";
+      msg.textContent = "Added."; msg.className = "msg ok";
+      paintCustomModes();
+      paintModes();
+    } catch (e) {
+      cfg.custom_modes.pop();
+      msg.textContent = String(e); msg.className = "msg err";
+    }
+  });
+
+  // ---- Model pickers ----
+  for (const field of ["live_model", "batch_model", "architect_model"] as const) {
+    $(field).addEventListener("change", async () => {
+      const el = $(field) as HTMLInputElement;
+      const val = el.value.trim() || null;
+      cfg[field] = val;
+      try {
+        await invoke("save_settings", { config: cfg });
+        el.classList.remove("invalid");
+      } catch (e) {
+        el.classList.add("invalid");
+      }
+    });
+  }
+
+  // ---- Hotkey ----
+  $("save-hotkey").addEventListener("click", async () => {
+    const hk = ($("hotkey") as HTMLInputElement).value.trim();
+    const msg = $("hotkey-msg");
+    try {
+      await invoke("set_hotkey", { hotkey: hk });
+      cfg.hotkey = hk;
+      msg.textContent = "Hotkey updated.";
+      msg.className = "msg ok";
+    } catch (e) {
+      msg.textContent = String(e);
+      msg.className = "msg err";
+    }
+  });
 
   // ---- Behavior + vocab -> save_config ----
   async function persist(): Promise<void> {
@@ -151,10 +276,36 @@ export async function mountSettings(): Promise<void> {
 
   // ---- Diagnostics ----
   $("rerun-diag").addEventListener("click", async () => {
-    const d = await invoke<SettingsView["diagnose"] extends infer T ? T : never>("run_diagnostics");
-    $("diag").textContent = JSON.stringify(d, null, 2);
+    const d = await invoke<NonNullable<SettingsView["diagnose"]>>("run_diagnostics");
+    $("health").innerHTML = renderHealth(d);
   });
-  if (view.diagnose) $("diag").textContent = JSON.stringify(view.diagnose, null, 2);
+}
+
+function modelSelect(id: string, label: string, value: string | null | undefined, models: string[]): string {
+  const list = models.length
+    ? `<datalist id="dl-${id}">${models.map((m) => `<option value="${escapeHtml(m)}"></option>`).join("")}</datalist>`
+    : "";
+  return `
+    <label class="field"><span>${escapeHtml(label)}</span>
+      <input id="${id}" list="dl-${id}" placeholder="default" value="${escapeHtml(value ?? "")}" />
+    </label>${list}`;
+}
+
+function renderHealth(d: NonNullable<SettingsView["diagnose"]>): string {
+  const t = d.tools;
+  const check = (ok: boolean) => `<span class="h-${ok ? "ok" : "bad"}">${ok ? "✓" : "✗"}</span>`;
+  const rows = [
+    `<tr><td>Session</td><td>${escapeHtml(d.session_type)} · ${escapeHtml(d.desktop)}${d.wlroots_hint ? " · wlroots" : ""}</td></tr>`,
+    `<tr><td>Microphone</td><td>${escapeHtml(d.microphone.default_device ?? "none")} — ${escapeHtml(d.microphone.note)}</td></tr>`,
+    `<tr><td>Paste tools</td><td>wtype ${check(t.wtype)} · ydotool ${check(t.ydotool)} · xdotool ${check(t.xdotool)} · enigo-wayland ${check(t.enigo_wayland_safe)}</td></tr>`,
+    `<tr><td>uinput</td><td>${d.uinput.present ? `present${d.uinput.writable ? ", writable" : ", NOT writable"}` : "absent"}${d.uinput.fix ? ` — fix: ${escapeHtml(d.uinput.fix)}` : ""}</td></tr>`,
+    `<tr><td>Portal</td><td>xdg-desktop-portal ${check(d.portal.xdg_desktop_portal)} · global shortcuts likely ${check(d.portal.global_shortcuts_likely)}</td></tr>`,
+    `<tr><td>Gemini</td><td>${check(d.gemini_reachable)}</td></tr>`,
+  ];
+  const notes = d.notes.length
+    ? `<ul class="notes">${d.notes.map((n) => `<li>${escapeHtml(n)}</li>`).join("")}</ul>`
+    : "";
+  return `<table class="health">${rows.join("")}</table>${notes}`;
 }
 
 function escapeHtml(s: string): string {

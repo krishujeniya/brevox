@@ -4,12 +4,14 @@
 
 use tauri::{
     image::Image,
-    menu::{Menu, MenuItem},
+    menu::{Menu, MenuItem, Submenu},
     tray::TrayIconBuilder,
     AppHandle, Emitter, Manager, WebviewUrl, WebviewWindowBuilder,
 };
 
 use crate::daemon::{Daemon, DaemonSnapshot};
+use crate::modes;
+use crate::storage;
 
 /// Window identifiers used across the app.
 pub const WINDOW_MAIN: &str = "main";
@@ -65,7 +67,7 @@ fn phase_icon(phase: &str) -> Image<'static> {
 
 /// Create the always-on-top, non-focusable pill window, bottom-center.
 pub fn create_pill(app: &AppHandle) -> tauri::Result<()> {
-    let (w, h) = (220.0f64, 56.0f64);
+    let (w, h) = (300.0f64, 56.0f64);
     // Position: bottom-center of the primary monitor work area.
     let mut x = 100.0f64;
     let mut y = 100.0f64;
@@ -122,46 +124,115 @@ pub fn open_wizard(app: &AppHandle) -> tauri::Result<()> {
     Ok(())
 }
 
+/// Build the tray menu fresh: toggle, mode submenu (checkmark on active),
+/// history submenu (last 20), settings, diagnose, quit.
+fn build_menu(app: &AppHandle, daemon: &Daemon) -> tauri::Result<Menu<tauri::Wry>> {
+    let snap = daemon.snapshot();
+    let cfg = daemon.config();
+
+    let toggle = MenuItem::with_id(app, "toggle", "Start/Stop Dictation", true, None::<&str>)?;
+
+    // Mode submenu: builtins + customs, active marked with a check.
+    let mut all_modes = modes::builtin_modes();
+    all_modes.extend(cfg.custom_modes.iter().cloned());
+    let mut mode_items = Vec::with_capacity(all_modes.len());
+    for m in &all_modes {
+        let label = if m.slug == snap.mode {
+            format!("✓ {}", m.name)
+        } else {
+            m.name.clone()
+        };
+        match MenuItem::with_id(app, format!("mode:{}", m.slug), label, true, None::<&str>) {
+            Ok(item) => mode_items.push(item),
+            Err(_) => continue,
+        }
+    }
+    let mode_refs: Vec<&dyn tauri::menu::IsMenuItem<tauri::Wry>> =
+        mode_items.iter().map(|i| i as _).collect();
+    let modes_menu = Submenu::with_items(app, "Mode", true, &mode_refs)?;
+
+    // History submenu: newest first, disabled items.
+    let history = storage::load_history();
+    let mut hist_items = Vec::new();
+    if history.is_empty() {
+        hist_items.push(MenuItem::with_id(
+            app,
+            "hist:none",
+            "No history yet",
+            false,
+            None::<&str>,
+        )?);
+    } else {
+        for h in history.iter().take(storage::HISTORY_CAP) {
+            let text: String = h.text.chars().take(60).collect();
+            let label = format!("{} · {} · {}", h.timestamp, h.mode, text);
+            if let Ok(item) = MenuItem::with_id(app, "hist:entry", label, false, None::<&str>) {
+                hist_items.push(item);
+            }
+        }
+    }
+    let hist_refs: Vec<&dyn tauri::menu::IsMenuItem<tauri::Wry>> =
+        hist_items.iter().map(|i| i as _).collect();
+    let hist_menu = Submenu::with_items(app, "History", true, &hist_refs)?;
+
+    let settings = MenuItem::with_id(app, "settings", "Settings…", true, None::<&str>)?;
+    let diagnose = MenuItem::with_id(app, "diagnose", "Run Diagnostics", true, None::<&str>)?;
+    let quit = MenuItem::with_id(app, "quit", "Quit Brevox", true, None::<&str>)?;
+    Menu::with_items(
+        app,
+        &[
+            &toggle,
+            &modes_menu,
+            &hist_menu,
+            &settings,
+            &diagnose,
+            &quit,
+        ],
+    )
+}
+
 /// Build the tray icon + menu. The icon is recolored on every state event
 /// via `update_tray`; menu items route through Tauri events the frontend
 /// (or command handlers) consume.
 pub fn build_tray(app: &AppHandle, daemon: &std::sync::Arc<Daemon>) -> tauri::Result<()> {
-    let toggle = MenuItem::with_id(app, "toggle", "Start Dictation", true, None::<&str>)?;
-    let settings = MenuItem::with_id(app, "settings", "Settings…", true, None::<&str>)?;
-    let diagnose = MenuItem::with_id(app, "diagnose", "Run Diagnostics", true, None::<&str>)?;
-    let quit = MenuItem::with_id(app, "quit", "Quit Brevox", true, None::<&str>)?;
-    let menu = Menu::with_items(app, &[&toggle, &settings, &diagnose, &quit])?;
-
     let snap = daemon.snapshot();
+    let menu = build_menu(app, daemon)?;
     let daemon = std::sync::Arc::clone(daemon);
     let app_handle = app.clone();
-    TrayIconBuilder::new()
+    TrayIconBuilder::with_id("main")
         .icon(phase_icon(&snap.phase))
         .tooltip("Brevox — voice to prompt")
         .menu(&menu)
         .show_menu_on_left_click(false)
-        .on_menu_event(move |app, event| match event.id.as_ref() {
-            "toggle" => daemon.toggle(),
-            "settings" => {
-                let _ = open_settings(app);
+        .on_menu_event(move |app, event| {
+            let id = event.id.as_ref();
+            if let Some(slug) = id.strip_prefix("mode:") {
+                let _ = daemon.set_mode(slug);
+                return;
             }
-            "diagnose" => {
-                let report = crate::platform::run_diagnose(true);
-                tracing::info!(
-                    "diagnose: {}",
-                    serde_json::to_string(&report).unwrap_or_default()
-                );
-                let _ = app_handle.emit("brevox://diagnose", &report);
+            match id {
+                "toggle" => daemon.toggle(),
+                "settings" => {
+                    let _ = open_settings(app);
+                }
+                "diagnose" => {
+                    let report = crate::platform::run_diagnose(true);
+                    tracing::info!(
+                        "diagnose: {}",
+                        serde_json::to_string(&report).unwrap_or_default()
+                    );
+                    let _ = app_handle.emit("brevox://diagnose", &report);
+                }
+                "quit" => app.exit(0),
+                _ => {}
             }
-            "quit" => app.exit(0),
-            _ => {}
         })
         .build(app)?;
     Ok(())
 }
 
-/// Recolor the tray icon to match the current daemon phase.
-pub fn update_tray(app: &AppHandle, snapshot: &DaemonSnapshot) {
+/// Recolor the tray icon + rebuild the menu to match current state.
+pub fn update_tray(app: &AppHandle, daemon: &Daemon, snapshot: &DaemonSnapshot) {
     if let Some(tray) = app.tray_by_id("main") {
         let _ = tray.set_icon(Some(phase_icon(&snapshot.phase)));
         let tip = match snapshot.phase.as_str() {
@@ -174,6 +245,9 @@ pub fn update_tray(app: &AppHandle, snapshot: &DaemonSnapshot) {
             _ => "Brevox — voice to prompt".into(),
         };
         let _ = tray.set_tooltip(Some(tip));
+        if let Ok(menu) = build_menu(app, daemon) {
+            let _ = tray.set_menu(Some(menu));
+        }
     }
     // Keep the pill title in sync cheaply (no-op cost).
     if let Some(pill) = app.get_webview_window(WINDOW_PILL) {

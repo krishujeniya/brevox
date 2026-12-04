@@ -42,6 +42,8 @@ pub struct StructureResponse {
 pub struct ArchitectClient {
     http: reqwest::Client,
     api_key: String,
+    /// Model ID used for structuring (defaults to MODEL_ARCHITECT).
+    pub model: String,
     /// Model IDs confirmed present via GET /v1beta/models.
     available_models: HashSet<String>,
     /// Cached-content resource name for the shared prefix, if created.
@@ -52,6 +54,14 @@ impl ArchitectClient {
     /// Create a client after validating configured model IDs against the
     /// live model list. Fails loudly with a fix-it message on unknown IDs.
     pub async fn connect(api_key: String) -> Result<Self, ArchitectError> {
+        Self::connect_with_model(api_key, MODEL_ARCHITECT.to_string()).await
+    }
+
+    /// Connect with an explicit Stage 2 model override.
+    pub async fn connect_with_model(
+        api_key: String,
+        model: String,
+    ) -> Result<Self, ArchitectError> {
         let http = reqwest::Client::builder()
             .timeout(Duration::from_secs(30))
             .build()
@@ -59,11 +69,12 @@ impl ArchitectClient {
         let mut client = Self {
             http,
             api_key,
+            model,
             available_models: HashSet::new(),
             cached_prefix: None,
         };
         client.refresh_models().await?;
-        client.ensure_model(MODEL_ARCHITECT)?;
+        client.ensure_model(&client.model.clone())?;
         Ok(client)
     }
 
@@ -120,7 +131,7 @@ impl ArchitectClient {
         }
         let url = format!("{API_BASE}/v1beta/cachedContents?key={}", self.api_key);
         let body = serde_json::json!({
-            "model": format!("models/{MODEL_ARCHITECT}"),
+            "model": format!("models/{}", self.model),
             "systemInstruction": { "parts": [{ "text": SYSTEM_PREFIX }] },
             "ttl": "3600s",
         });
@@ -150,12 +161,12 @@ impl ArchitectClient {
                 prompt: req.transcript.trim().to_string(),
             });
         }
-        self.ensure_model(MODEL_ARCHITECT)?;
+        self.ensure_model(&self.model.clone())?;
         self.ensure_cached_prefix().await?;
 
         let url = format!(
-            "{API_BASE}/v1beta/models/{MODEL_ARCHITECT}:generateContent?key={}",
-            self.api_key
+            "{API_BASE}/v1beta/models/{}:generateContent?key={}",
+            self.model, self.api_key
         );
         let body = build_request_body(req, self.cached_prefix.as_deref());
         let resp = self
@@ -248,6 +259,40 @@ pub fn parse_generate_response(v: &serde_json::Value) -> Result<String, Architec
         return Err(ArchitectError::Malformed("empty response".into()));
     }
     Ok(trimmed.to_string())
+}
+
+/// Startup validation: fetch /v1beta/models once and check that every
+/// configured model ID exists. Returns the full available list on success.
+pub async fn validate_model_ids(api_key: &str, required: &[String]) -> Result<Vec<String>, String> {
+    let url = format!("{API_BASE}/v1beta/models?key={api_key}&pageSize=200");
+    let client = reqwest::Client::builder()
+        .timeout(Duration::from_secs(20))
+        .build()
+        .map_err(|e| e.to_string())?;
+    let resp = client.get(&url).send().await.map_err(|e| e.to_string())?;
+    if !resp.status().is_success() {
+        return Err(format!(
+            "models list HTTP {} — check your API key",
+            resp.status()
+        ));
+    }
+    let body: serde_json::Value = resp.json().await.map_err(|e| e.to_string())?;
+    let available: Vec<String> = body
+        .get("models")
+        .and_then(|m| m.as_array())
+        .map(|arr| {
+            arr.iter()
+                .filter_map(|m| m.get("name").and_then(|n| n.as_str()))
+                .map(|n| n.trim_start_matches("models/").to_string())
+                .collect()
+        })
+        .unwrap_or_default();
+    for req in required {
+        if !available.iter().any(|a| a == req) {
+            return Err(format!("model '{req}' not available on this API key"));
+        }
+    }
+    Ok(available)
 }
 
 #[derive(Debug, thiserror::Error)]

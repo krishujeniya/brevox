@@ -17,29 +17,24 @@ use crate::ui;
 pub struct SettingsView {
     pub config: Config,
     pub has_api_key: bool,
-    pub modes: Vec<ModeView>,
+    pub modes: Vec<crate::modes::Mode>,
     pub history: Vec<HistoryEntry>,
     pub diagnose: Option<platform::DiagnoseReport>,
-}
-
-#[derive(Debug, Clone, Serialize)]
-pub struct ModeView {
-    pub slug: String,
-    pub name: String,
+    /// Model IDs seen at startup validation (None until first check).
+    pub available_models: Option<Vec<String>>,
 }
 
 fn settings_view(daemon: &Daemon, with_diagnose: bool) -> SettingsView {
+    let cfg = daemon.config();
     SettingsView {
-        config: daemon.config(),
+        config: cfg.clone(),
         has_api_key: storage::get_api_key().is_some(),
-        modes: modes::builtin_modes()
-            .into_iter()
-            .map(|m| ModeView {
-                slug: m.slug,
-                name: m.name,
-            })
-            .collect(),
-        history: if daemon.config().history_enabled() {
+        modes: {
+            let mut m = modes::builtin_modes();
+            m.extend(cfg.custom_modes.iter().cloned());
+            m
+        },
+        history: if cfg.history_enabled() {
             storage::load_history()
         } else {
             Vec::new()
@@ -49,6 +44,7 @@ fn settings_view(daemon: &Daemon, with_diagnose: bool) -> SettingsView {
         } else {
             None
         },
+        available_models: daemon.available_models(),
     }
 }
 
@@ -148,4 +144,40 @@ pub fn get_history(daemon: State<'_, Arc<Daemon>>) -> Vec<HistoryEntry> {
     } else {
         Vec::new()
     }
+}
+
+/// Fetch all model IDs available to the stored API key (settings picker).
+#[tauri::command]
+pub async fn fetch_models() -> Result<Vec<String>, String> {
+    let key = storage::get_api_key().ok_or("no API key configured")?;
+    crate::gemini::architect::validate_model_ids(&key, &[]).await
+}
+
+/// Update the global dictation hotkey: persist config + re-register.
+/// Validates the accelerator by attempting registration; rolls back on failure.
+#[tauri::command]
+pub fn set_hotkey(
+    app: AppHandle,
+    daemon: State<'_, Arc<Daemon>>,
+    hotkey: String,
+) -> Result<(), String> {
+    use tauri_plugin_global_shortcut::GlobalShortcutExt;
+    let hk = hotkey.trim().to_string();
+    if hk.is_empty() {
+        return Err("hotkey cannot be empty".into());
+    }
+    let gs = app.global_shortcut();
+    let mut cfg = daemon.config();
+    let old = cfg.hotkey.clone();
+    cfg.hotkey = Some(hk.clone());
+    daemon.update_config(cfg)?;
+    let _ = gs.unregister_all();
+    if let Err(e) = gs.register(hk.as_str()) {
+        let mut cfg = daemon.config();
+        cfg.hotkey = old;
+        let _ = daemon.update_config(cfg);
+        let _ = gs.register(crate::GLOBAL_SHORTCUT);
+        return Err(format!("invalid hotkey '{hk}': {e}"));
+    }
+    Ok(())
 }

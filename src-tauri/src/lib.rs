@@ -186,7 +186,10 @@ fn spawn_ipc_server(daemon: Arc<Daemon>) {
 
 /// Default global shortcut (Ctrl+Shift+Space). Wayland portal hotkeys land
 /// with the portal backend; this covers X11/macOS/Windows today.
-const GLOBAL_SHORTCUT: &str = "ctrl+shift+space";
+pub(crate) const GLOBAL_SHORTCUT: &str = "ctrl+shift+space";
+
+/// Escape — registered only while recording, to cancel the session.
+const CANCEL_SHORTCUT: &str = "escape";
 
 fn run() -> ExitCode {
     let _ = tracing_subscriber::fmt()
@@ -222,9 +225,15 @@ fn run() -> ExitCode {
         }))
         .plugin(
             tauri_plugin_global_shortcut::Builder::new()
-                .with_handler(|app, _shortcut, event| {
-                    if event.state() == tauri_plugin_global_shortcut::ShortcutState::Pressed {
-                        if let Some(state) = app.try_state::<Arc<Daemon>>() {
+                .with_handler(|app, shortcut, event| {
+                    if event.state() != tauri_plugin_global_shortcut::ShortcutState::Pressed {
+                        return;
+                    }
+                    let is_cancel = shortcut.to_string().eq_ignore_ascii_case("escape");
+                    if let Some(state) = app.try_state::<Arc<Daemon>>() {
+                        if is_cancel {
+                            state.cancel();
+                        } else {
                             state.toggle();
                         }
                     }
@@ -248,6 +257,8 @@ fn run() -> ExitCode {
             commands::open_wizard,
             commands::run_diagnostics,
             commands::get_history,
+            commands::fetch_models,
+            commands::set_hotkey,
         ])
         .setup(move |app| {
             let handle = app.handle().clone();
@@ -260,17 +271,34 @@ fn run() -> ExitCode {
 
             // Recolor tray + notify pill on every state transition.
             let app_for_listener = handle.clone();
+            let daemon_for_listener = Arc::clone(&daemon);
             handle.listen(ui::EVENT_STATE, move |event| {
                 if let Ok(snap) = serde_json::from_str::<daemon::DaemonSnapshot>(event.payload()) {
-                    ui::update_tray(&app_for_listener, &snap);
+                    // Esc-cancel: only while recording.
+                    use tauri_plugin_global_shortcut::GlobalShortcutExt;
+                    let gs = app_for_listener.global_shortcut();
+                    if snap.phase == "recording" {
+                        let _ = gs.register(CANCEL_SHORTCUT);
+                    } else {
+                        let _ = gs.unregister(CANCEL_SHORTCUT);
+                    }
+                    ui::update_tray(&app_for_listener, &daemon_for_listener, &snap);
                 }
             });
 
-            // Global shortcut (best-effort; failure is non-fatal).
+            // Global shortcut from config (best-effort; failure is non-fatal).
             use tauri_plugin_global_shortcut::GlobalShortcutExt;
-            if let Err(e) = app.global_shortcut().register(GLOBAL_SHORTCUT) {
-                tracing::warn!("global shortcut registration failed: {e}");
+            let hotkey = daemon
+                .config()
+                .hotkey
+                .clone()
+                .unwrap_or_else(|| GLOBAL_SHORTCUT.to_string());
+            if let Err(e) = app.global_shortcut().register(hotkey.as_str()) {
+                tracing::warn!("global shortcut '{hotkey}' failed: {e}");
             }
+
+            // Startup model validation (spec): non-fatal, emits notice event.
+            daemon.startup_model_check();
 
             // First-run wizard when no API key is stored.
             if storage::get_api_key().is_none() {

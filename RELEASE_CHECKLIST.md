@@ -45,12 +45,17 @@ tagging a release.
 
 ## UI
 
-- [ ] Pill is non-focusable, always-on-top, bottom-center; click toggles, right-click cancels
-- [ ] Tray icon recolors per phase; menu items all work
+- [ ] Pill is non-focusable, always-on-top, bottom-center; click toggles, right-click cancels, **Esc cancels while recording** (global shortcut registered only during recording)
+- [ ] Pill shows mode badge + animated waveform while recording
+- [ ] Tray icon recolors per phase; Mode submenu switches modes (incl. custom); History submenu lists last 20
 - [ ] Settings window opens/closes cleanly; history shows last 20 entries
-- [ ] First-run wizard appears with no key; validates key before finishing
+- [ ] Settings: model pickers populated from `GET /v1beta/models`; hotkey editor applies + persists; custom-mode editor add/remove works
+- [ ] First-run wizard: welcome → key → env-health → 20 s test dictation → done
+- [ ] Startup model validation runs once at boot; invalid model IDs surface as a `brevox://notice` warning, not a crash
+- [ ] **Known limitation**: pill positioning uses work-area math, not `gtk-layer-shell` — on wlroots compositors it may not stay above fullscreen/overlay surfaces. A layer-shell backend needs a dedicated Tauri plugin; revisit post-v1.
 - [ ] `--toggle`, `--mode`, `--status`, `--diagnose`, `--version`, `--help` all behave per CLI contract
 
 ## Models
 
+- [ ] Startup validation (`GET /v1beta/models`) passes for configured model IDs; `brevox://notice` warning appears on failure
 - [ ] `gemini-3.5-transcribe-live`, `gemini-3.5-transcribe`, `gemini-3.5-flash-lite` all present in `GET /v1beta/models` for the target API tier — update `src-tauri/src/gemini/mod.rs` constants if Google ships new IDs

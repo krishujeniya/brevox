@@ -166,3 +166,63 @@ kbd {
   font-family: inherit;
   font-size: 0.9em;
 }
+
+/* Pill waveform + mode badge */
+
+#wave {
+  display: none;
+  align-items: flex-end;
+  gap: 2px;
+  height: 18px;
+}
+#wave i {
+  display: block;
+  width: 3px;
+  height: 100%;
+  background: var(--ok);
+  border-radius: 1px;
+  transform-origin: bottom;
+}
+#pill.phase-recording #wave { display: inline-flex; }
+#pill.phase-recording #wave i { animation: wave 0.9s ease-in-out infinite; }
+#pill.phase-recording #wave i:nth-child(2) { animation-delay: 0.15s; }
+#pill.phase-recording #wave i:nth-child(3) { animation-delay: 0.3s; }
+#pill.phase-recording #wave i:nth-child(4) { animation-delay: 0.45s; }
+#pill.phase-recording #wave i:nth-child(5) { animation-delay: 0.6s; }
+@keyframes wave {
+  0%, 100% { transform: scaleY(0.3); }
+  50% { transform: scaleY(1); }
+}
+
+.badge-mode {
+  display: none;
+  font-size: 10px;
+  font-weight: 600;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+  color: var(--muted);
+  border: 1px solid var(--border);
+  border-radius: 4px;
+  padding: 1px 5px;
+}
+#pill.phase-recording .badge-mode,
+#pill.phase-processing .badge-mode,
+#pill.phase-error .badge-mode { display: inline-block; }
+
+/* Settings additions */
+
+.field { display: flex; flex-direction: column; gap: 4px; margin: 8px 0; }
+.field span { font-size: 13px; color: var(--muted); }
+.field input { background: var(--bg); border: 1px solid var(--border); border-radius: 8px; color: var(--fg); padding: 8px 10px; font: inherit; }
+.field input.invalid { border-color: var(--error); }
+
+.cm-row { display: flex; align-items: center; gap: 10px; padding: 6px 0; border-bottom: 1px solid var(--border); }
+.cm-name { flex: 1; }
+.cm-row code { color: var(--muted); font-size: 12px; }
+
+.health { width: 100%; border-collapse: collapse; font-size: 13px; }
+.health td { padding: 4px 8px 4px 0; vertical-align: top; border-bottom: 1px solid var(--border); }
+.health td:first-child { color: var(--muted); white-space: nowrap; width: 110px; }
+.h-ok { color: var(--ok); }
+.h-bad { color: var(--error); }
+.notes { margin: 8px 0 0 18px; color: var(--warn); font-size: 13px; }

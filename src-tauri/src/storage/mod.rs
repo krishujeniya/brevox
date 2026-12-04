@@ -14,6 +14,19 @@ pub struct Config {
     pub clipboard_restore: Option<bool>,
     pub history_enabled: Option<bool>,
     pub per_app_overrides: std::collections::HashMap<String, String>,
+    /// Global dictation hotkey (tauri accelerator syntax, e.g. "ctrl+shift+space").
+    #[serde(default)]
+    pub hotkey: Option<String>,
+    /// Model ID overrides; None = built-in default.
+    #[serde(default)]
+    pub live_model: Option<String>,
+    #[serde(default)]
+    pub batch_model: Option<String>,
+    #[serde(default)]
+    pub architect_model: Option<String>,
+    /// User-defined prompt modes.
+    #[serde(default)]
+    pub custom_modes: Vec<crate::modes::Mode>,
 }
 
 impl Config {

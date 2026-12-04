@@ -40,6 +40,8 @@ pub struct LiveConfig {
     pub hybrid_vad: bool,
     /// Optional display name tag (never leaves the machine).
     pub session_label: Option<String>,
+    /// Model override (defaults to MODEL_TRANSCRIBE_LIVE).
+    pub model: Option<String>,
 }
 
 impl Default for LiveConfig {
@@ -50,6 +52,7 @@ impl Default for LiveConfig {
             smart: true,
             hybrid_vad: true,
             session_label: None,
+            model: None,
         }
     }
 }
@@ -58,6 +61,7 @@ impl Default for LiveConfig {
 
 /// Build the BidiGenerateContent setup message.
 pub fn build_setup_message(cfg: &LiveConfig) -> serde_json::Value {
+    let model = cfg.model.as_deref().unwrap_or(MODEL_TRANSCRIBE_LIVE);
     let mut transcription = serde_json::json!({
         "mode": if cfg.smart { "smart" } else { "verbatim" },
     });
@@ -73,7 +77,7 @@ pub fn build_setup_message(cfg: &LiveConfig) -> serde_json::Value {
     }
     serde_json::json!({
         "setup": {
-            "model": format!("models/{MODEL_TRANSCRIBE_LIVE}"),
+            "model": format!("models/{model}"),
             "generationConfig": {
                 "responseModalities": ["TEXT"],
                 "inputAudioTranscription": transcription,
@@ -522,10 +526,19 @@ pub fn parse_batch_response(body: &serde_json::Value) -> Result<String, BatchErr
 /// The buffer comes from the RAM ring buffer — audio never touches disk.
 /// The unary path accepts up to 1 hour; sessions cap at 10 minutes.
 pub async fn batch_transcribe(api_key: &str, pcm: &[u8]) -> Result<String, BatchError> {
+    batch_transcribe_model(api_key, pcm, None).await
+}
+
+/// Batch transcription with an optional model override.
+pub async fn batch_transcribe_model(
+    api_key: &str,
+    pcm: &[u8],
+    model: Option<&str>,
+) -> Result<String, BatchError> {
     use crate::gemini::MODEL_TRANSCRIBE_BATCH;
 
-    let url =
-        format!("{API_BASE}/v1beta/models/{MODEL_TRANSCRIBE_BATCH}:generateContent?key={api_key}");
+    let model = model.unwrap_or(MODEL_TRANSCRIBE_BATCH);
+    let url = format!("{API_BASE}/v1beta/models/{model}:generateContent?key={api_key}");
     let client = reqwest::Client::builder()
         .timeout(Duration::from_secs(60))
         .build()
@@ -568,6 +581,7 @@ mod tests {
             smart: true,
             hybrid_vad: true,
             session_label: None,
+            model: None,
         };
         let v = build_setup_message(&cfg);
         assert_eq!(v["setup"]["model"], "models/gemini-3.5-transcribe-live");

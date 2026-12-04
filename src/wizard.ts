@@ -1,14 +1,19 @@
-// First-run wizard: 3 steps — welcome, API key, done.
-// Shown automatically when no key is in the keychain.
+// First-run wizard: welcome → API key → environment health →
+// 20 s test dictation → done. Shown when no key is in the keychain.
 
-import { invoke } from "./api.js";
+import { invoke, listen } from "./api.js";
+import type { DaemonSnapshot, DiagnoseReport } from "./types.js";
+
+const TEST_SECONDS = 20;
 
 export async function mountWizard(): Promise<void> {
+  const TOTAL = 5;
   let step = 0;
+  let testTimer: number | null = null;
 
   document.body.innerHTML = `
   <main id="wizard">
-    <div class="steps"><span class="step-dot" data-step="0"></span><span class="step-dot" data-step="1"></span><span class="step-dot" data-step="2"></span></div>
+    <div class="steps">${Array.from({ length: TOTAL }, (_, i) => `<span class="step-dot" data-step="${i}"></span>`).join("")}</div>
     <div id="wizard-body"></div>
   </main>`;
 
@@ -21,15 +26,72 @@ export async function mountWizard(): Promise<void> {
     });
   }
 
-  function render(): void {
+  function goto(n: number): void {
+    step = n;
     paint(step);
+    render();
+  }
+
+  async function runEnvHealth(): Promise<void> {
+    const host = body.querySelector("#w-health") as HTMLElement;
+    host.innerHTML = `<p class="muted">Checking environment…</p>`;
+    try {
+      const report = await invoke<DiagnoseReport>("run_diagnostics");
+      const rows: string[] = [];
+      const t = report.tools;
+      const mark = (ok: boolean) => (ok ? "✓" : "✗");
+      rows.push(`<tr><td>Session</td><td>${esc(report.session_type)} · ${esc(report.desktop)}${report.wlroots_hint ? " (wlroots)" : ""}</td></tr>`);
+      rows.push(`<tr><td>Microphone</td><td>${esc(report.microphone.default_device ?? "none detected")} — ${esc(report.microphone.note)}</td></tr>`);
+      rows.push(`<tr><td>Paste tools</td><td>wtype ${mark(t.wtype)} · ydotool ${mark(t.ydotool)} · xdotool ${mark(t.xdotool)}</td></tr>`);
+      rows.push(`<tr><td>uinput</td><td>${report.uinput.present ? (report.uinput.writable ? "writable" : "not writable") : "absent"}${report.uinput.fix ? ` — ${esc(report.uinput.fix)}` : ""}</td></tr>`);
+      rows.push(`<tr><td>Portal</td><td>xdg-desktop-portal ${mark(report.portal.xdg_desktop_portal)} · global shortcuts ${mark(report.portal.global_shortcuts_likely)}</td></tr>`);
+      rows.push(`<tr><td>Gemini API</td><td>${mark(report.gemini_reachable)}</td></tr>`);
+      const notes = report.notes.length
+        ? `<ul class="notes">${report.notes.map((n) => `<li>${esc(n)}</li>`).join("")}</ul>`
+        : "";
+      host.innerHTML = `<table class="health">${rows.join("")}</table>${notes}
+        <p class="muted">Warnings above are usually fixable in Settings → Wayland / session health.</p>`;
+    } catch (e) {
+      host.innerHTML = `<p class="msg err">Diagnostics failed: ${esc(String(e))}</p>`;
+    }
+  }
+
+  function startTestDictation(): void {
+    void invoke("toggle_dictation").catch(() => undefined);
+    let remaining = TEST_SECONDS;
+    const status = body.querySelector("#w-test-status") as HTMLElement;
+    const btn = body.querySelector("#w-test-stop") as HTMLButtonElement;
+    btn.disabled = false;
+    status.textContent = `Recording — speak now. ${remaining}s`;
+    status.className = "msg";
+    testTimer = window.setInterval(() => {
+      remaining -= 1;
+      if (remaining > 0) {
+        status.textContent = `Recording — speak now. ${remaining}s`;
+      } else {
+        if (testTimer) window.clearInterval(testTimer);
+        testTimer = null;
+        void invoke("stop_dictation").catch(() => undefined);
+        status.textContent = "Processing — your prompt will paste into this window shortly.";
+        status.className = "msg ok";
+        btn.disabled = true;
+      }
+    }, 1000);
+  }
+
+  function cancelTest(): void {
+    if (testTimer) { window.clearInterval(testTimer); testTimer = null; }
+    void invoke("cancel_dictation").catch(() => undefined);
+  }
+
+  function render(): void {
     if (step === 0) {
       body.innerHTML = `
         <h1>Welcome to Brevox</h1>
         <p>Hold <kbd>Ctrl</kbd>+<kbd>Shift</kbd>+<kbd>Space</kbd>, speak, release — a structured prompt lands in whatever app has focus.</p>
         <p class="muted">BYOK: your audio goes to Google Gemini only while you dictate. Nothing is stored locally except the last 20 results (optional).</p>
         <button id="w-next" class="primary">Get started</button>`;
-      body.querySelector("#w-next")!.addEventListener("click", () => { step = 1; render(); });
+      body.querySelector("#w-next")!.addEventListener("click", () => goto(1));
     } else if (step === 1) {
       body.innerHTML = `
         <h1>Gemini API key</h1>
@@ -40,7 +102,7 @@ export async function mountWizard(): Promise<void> {
           <button id="w-back" class="ghost">Back</button>
           <button id="w-save" class="primary">Save &amp; test</button>
         </div>`;
-      body.querySelector("#w-back")!.addEventListener("click", () => { step = 0; render(); });
+      body.querySelector("#w-back")!.addEventListener("click", () => goto(0));
       body.querySelector("#w-save")!.addEventListener("click", async () => {
         const key = (body.querySelector("#w-key") as HTMLInputElement).value.trim();
         const msg = body.querySelector("#w-msg") as HTMLElement;
@@ -49,17 +111,67 @@ export async function mountWizard(): Promise<void> {
         try {
           await invoke("set_api_key", { key });
           const ok = await invoke<boolean>("validate_api_key", { key });
-          if (!ok) { msg.textContent = "Saved, but Gemini rejected the key — check it and re-test in Settings."; msg.className = "msg err"; return; }
-          step = 2; render();
+          if (!ok) { msg.textContent = "Saved, but Gemini rejected the key — check it and retry."; msg.className = "msg err"; return; }
+          goto(2);
         } catch (e) {
           msg.textContent = String(e); msg.className = "msg err";
+        }
+      });
+    } else if (step === 2) {
+      body.innerHTML = `
+        <h1>Environment check</h1>
+        <p>Verifying session type, microphone, paste tools and portal support.</p>
+        <div id="w-health"></div>
+        <div class="row">
+          <button id="w-back" class="ghost">Back</button>
+          <button id="w-next" class="primary">Continue</button>
+        </div>`;
+      body.querySelector("#w-back")!.addEventListener("click", () => goto(1));
+      body.querySelector("#w-next")!.addEventListener("click", () => goto(3));
+      void runEnvHealth();
+    } else if (step === 3) {
+      body.innerHTML = `
+        <h1>Test dictation</h1>
+        <p>Let's verify the full loop — record up to ${TEST_SECONDS} seconds, then Brevox transcribes and pastes the result right here.</p>
+        <p id="w-test-status" class="msg muted">Not started.</p>
+        <div class="row">
+          <button id="w-test-start" class="primary">Start test (${TEST_SECONDS}s)</button>
+          <button id="w-test-stop" class="ghost" disabled>Stop early</button>
+        </div>
+        <div class="row">
+          <button id="w-back" class="ghost">Back</button>
+          <button id="w-next" class="primary">Skip → Done</button>
+        </div>`;
+      body.querySelector("#w-back")!.addEventListener("click", () => { cancelTest(); goto(2); });
+      body.querySelector("#w-next")!.addEventListener("click", () => { cancelTest(); goto(4); });
+      body.querySelector("#w-test-start")!.addEventListener("click", startTestDictation);
+      body.querySelector("#w-test-stop")!.addEventListener("click", () => {
+        if (testTimer) { window.clearInterval(testTimer); testTimer = null; }
+        void invoke("stop_dictation").catch(() => undefined);
+        const status = body.querySelector("#w-test-status") as HTMLElement;
+        status.textContent = "Processing — result will paste shortly.";
+        status.className = "msg ok";
+        (body.querySelector("#w-test-stop") as HTMLButtonElement).disabled = true;
+      });
+      // Watch phase so UI reflects processing/idle transitions.
+      void listen<DaemonSnapshot>("brevox://state", (s) => {
+        if (!body.querySelector("#w-test-status")) return;
+        const status = body.querySelector("#w-test-status") as HTMLElement;
+        if (s.phase === "processing") status.textContent = "Processing…";
+        if (s.phase === "idle" && !testTimer) {
+          status.textContent = "Done — check the pasted result above. If nothing pasted, check Settings → diagnostics.";
+          status.className = "msg ok";
+        }
+        if (s.phase === "error") {
+          status.textContent = `Error: ${s.error ?? "unknown"}`;
+          status.className = "msg err";
         }
       });
     } else {
       body.innerHTML = `
         <h1>You're set</h1>
-        <p>Press <kbd>Ctrl</kbd>+<kbd>Shift</kbd>+<kbd>Space</kbd> anywhere and start talking. The pill shows live transcription; release to paste.</p>
-        <p class="muted">Right-click the pill to cancel. Tray icon → Settings for modes, vocabulary, and diagnostics.</p>
+        <p>Press <kbd>Ctrl</kbd>+<kbd>Shift</kbd>+<kbd>Space</kbd> anywhere and start talking. The pill shows live transcription; release or press <kbd>Esc</kbd> to cancel.</p>
+        <p class="muted">Tray icon → Mode for prompt modes, History for last 20 results, Settings for models, hotkey and diagnostics.</p>
         <button id="w-done" class="primary">Done</button>`;
       body.querySelector("#w-done")!.addEventListener("click", () => {
         void invoke("plugin:window|close").catch(() => window.close());
@@ -67,5 +179,10 @@ export async function mountWizard(): Promise<void> {
     }
   }
 
+  paint(step);
   render();
+}
+
+function esc(s: string): string {
+  return s.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;");
 }
