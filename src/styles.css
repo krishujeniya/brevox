@@ -1,0 +1,20 @@
+:root {
+  color-scheme: dark;
+  --bg: #0f1115;
+  --fg: #e6e8eb;
+  --accent: #5b8cff;
+  --error: #ff5b5b;
+}
+
+* { box-sizing: border-box; }
+
+body {
+  margin: 0;
+  font-family: system-ui, sans-serif;
+  background: var(--bg);
+  color: var(--fg);
+}
+
+#app { padding: 2rem; }
+
+#status { color: var(--accent); }

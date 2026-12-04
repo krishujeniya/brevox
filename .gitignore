@@ -1,0 +1,58 @@
+# Rust
+/target/
+**/*.rs.bk
+Cargo.lock.bak
+
+# Node / frontend
+node_modules/
+dist/
+*.tsbuildinfo
+
+# Tauri
+/src-tauri/gen/
+/src-tauri/target/
+
+# OS
+.DS_Store
+Thumbs.db
+
+# Agent / tool metadata (never committed)
+AGENTS.md
+GEMINI.md
+CLAUDE.md
+COPILOT.md
+.agents
+.claude
+.codex
+.cursor
+.cursorrules
+.windsurfrules
+.roo
+.cline
+.aider*
+.pi
+.hermes
+skills-lock.json
+.devin
+
+# Editor / IDE
+.idea
+.vscode
+*.iml
+
+# Misc stray dotfiles present in workspace
+.bash_profile
+.bashrc
+.profile
+.zprofile
+.zshrc
+.gitconfig
+.gitmodules
+.ripgreprc
+.mcp.json
+mcp.json
+
+# Env / secrets
+.env
+.env.*
+!.env.example

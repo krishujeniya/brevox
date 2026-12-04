@@ -1,0 +1,25 @@
+{
+  "$schema": "https://schema.tauri.app/config/2",
+  "productName": "Brevox",
+  "version": "0.1.0",
+  "identifier": "dev.brevox.app",
+  "build": {
+    "frontendDist": "../dist",
+    "beforeDevCommand": "npm run build",
+    "beforeBuildCommand": "npm run build"
+  },
+  "app": {
+    "windows": [],
+    "security": {
+      "csp": "default-src 'self'; style-src 'self' 'unsafe-inline'"
+    }
+  },
+  "bundle": {
+    "active": true,
+    "targets": "all",
+    "icon": [],
+    "category": "Utility",
+    "shortDescription": "Voice-to-prompt daemon",
+    "longDescription": "Hold a hotkey, speak, get a structured prompt pasted into the focused app. BYOK Google Gemini, audio in RAM only."
+  }
+}
