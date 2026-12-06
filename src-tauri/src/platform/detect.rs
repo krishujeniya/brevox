@@ -4,6 +4,7 @@
 //! is compositor-specific; we report the compositor and fall back to the
 //! manual terminal list. Never crashes — every probe degrades gracefully.
 
+#[cfg(target_os = "linux")]
 use std::process::Command;
 
 use super::ActiveWindow;

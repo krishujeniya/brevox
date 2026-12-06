@@ -7,6 +7,7 @@
 //! connect to the socket and send one JSON line; the daemon replies with
 //! a JSON response and closes.
 
+#[cfg(unix)]
 use std::io::{BufRead, BufReader, Write};
 use std::path::PathBuf;
 
@@ -142,6 +143,7 @@ pub fn send_command(cmd: &IpcCommand) -> Result<IpcResponse, String> {
     {
         // Named-pipe client lands with the Windows release; until then the
         // single-instance plugin still prevents duplicates.
+        let _ = cmd;
         Err("ipc client not yet implemented on Windows".into())
     }
     #[cfg(not(any(unix, windows)))]

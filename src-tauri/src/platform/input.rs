@@ -64,16 +64,23 @@ fn command_exists(cmd: &str) -> bool {
 }
 
 fn uinput_writable() -> bool {
-    std::fs::metadata("/dev/uinput")
-        .map(|m| {
-            use std::os::unix::fs::PermissionsExt;
-            m.permissions().mode() & 0o200 != 0 // owner write; group/other approximated below
-                || std::fs::OpenOptions::new()
-                    .write(true)
-                    .open("/dev/uinput")
-                    .is_ok()
-        })
-        .unwrap_or(false)
+    #[cfg(unix)]
+    {
+        std::fs::metadata("/dev/uinput")
+            .map(|m| {
+                use std::os::unix::fs::PermissionsExt;
+                m.permissions().mode() & 0o200 != 0 // owner write; group/other approximated below
+                    || std::fs::OpenOptions::new()
+                        .write(true)
+                        .open("/dev/uinput")
+                        .is_ok()
+            })
+            .unwrap_or(false)
+    }
+    #[cfg(not(unix))]
+    {
+        false
+    }
 }
 
 /// Decide the paste keystroke. `terminal_overrides` is the user-managed
