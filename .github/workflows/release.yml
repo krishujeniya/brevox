@@ -43,7 +43,7 @@ jobs:
           workspaces: src-tauri
 
       - name: Install frontend deps
-        run: npm ci
+        run: npm --prefix frontend ci
 
       - name: Build + bundle
         uses: tauri-apps/tauri-action@v0

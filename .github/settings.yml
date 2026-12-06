@@ -1,0 +1,40 @@
+repository:
+  name: Brevox
+  description: Speak once. Get a perfect prompt. Voice-to-prompt dictation powered by Gemini.
+  homepage: https://github.com/krishujeniya/brevox
+  topics:
+    - voice-to-text
+    - dictation
+    - gemini
+    - tauri
+    - rust
+    - linux
+    - productivity
+    - ai
+  has_downloads: true
+  has_issues: true
+  has_projects: true
+  has_wiki: false
+  has_discussions: true
+
+issues:
+  has_labels: true
+  has_projects: true
+
+branches:
+  - name: main
+    protection:
+      required_status_checks:
+        strict: true
+        contexts:
+          - check (ubuntu-latest)
+          - check (macos-latest)
+          - check (windows-latest)
+          - budgets
+      required_pull_request_reviews: null
+      required_signatures: false
+      enforce_admins: false
+      required_linear_history: false
+      allow_force_pushes: false
+      allow_deletions: false
+      required_conversation_resolution: false

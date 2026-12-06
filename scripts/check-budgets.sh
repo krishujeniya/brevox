@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # Brevox budget gate: release binary must stay under 15 MiB stripped.
 # RAM (<80 MiB idle) and hotkey->paste latency are verified on real
-# hardware — see RELEASE_CHECKLIST.md.
+# hardware — see docs/release-checklist.md.
 set -euo pipefail
 
 BIN="${1:-src-tauri/target/release/brevox}"

@@ -35,10 +35,10 @@ jobs:
           workspaces: src-tauri
 
       - name: Install frontend deps
-        run: npm ci || npm install
+        run: npm --prefix frontend ci || npm --prefix frontend install
 
       - name: Frontend build
-        run: npm run build
+        run: npm --prefix frontend run build
 
       - name: cargo check
         working-directory: src-tauri
@@ -54,7 +54,7 @@ jobs:
 
   budgets:
     # Binary-size budget gate (Linux release build). RAM and latency
-    # budgets require real hardware — tracked in RELEASE_CHECKLIST.md.
+    # budgets require real hardware — tracked in docs/release-checklist.md.
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
@@ -77,10 +77,10 @@ jobs:
           workspaces: src-tauri
 
       - name: Install frontend deps
-        run: npm ci
+        run: npm --prefix frontend ci
 
       - name: Release build
-        run: npm run build && cd src-tauri && cargo build --release
+        run: npm --prefix frontend run build && cd src-tauri && cargo build --release
 
       - name: Binary size budget (<15 MiB)
         run: bash scripts/check-budgets.sh src-tauri/target/release/brevox

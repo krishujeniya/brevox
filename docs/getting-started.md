@@ -1,0 +1,62 @@
+# Getting Started with Brevox
+
+From zero to your first dictated prompt in about five minutes.
+
+## 1. Install
+
+Grab the installer for your platform from
+[Releases](https://github.com/krishujeniya/brevox/releases):
+
+| Platform | Artifact |
+|---|---|
+| Ubuntu/Debian | `brevox_*_amd64.deb` |
+| Fedora/RHEL | `brevox-*.x86_64.rpm` |
+| Any Linux | `Brevox_*_amd64.AppImage` |
+| macOS | `Brevox_*_aarch64.dmg` / `x64.dmg` |
+| Windows | `Brevox_*_x64-setup.exe` (NSIS) or `.msi` |
+
+On Linux you can also run `scripts/install-linux.sh <artifact>` from a source
+checkout.
+
+## 2. Add your Gemini API key
+
+The first launch opens the **welcome wizard**:
+
+1. **Welcome** — what Brevox does.
+2. **API key** — paste a key from
+   [Google AI Studio](https://aistudio.google.com/apikey). It's validated
+   live and stored in your OS keychain.
+3. **Environment check** — verifies your session type, microphone, paste
+   tools, and portal support. Warnings come with fixes.
+4. **Test dictation** — a guided 20-second recording that runs the full
+   pipeline and pastes the result into the wizard window.
+5. **Done** — you're live.
+
+Already have the app installed? Tray icon → **Settings…** does the same.
+
+## 3. Dictate
+
+1. Click into any app (editor, terminal, browser, chat).
+2. **Hold `Ctrl+Shift+Space`** and speak.
+3. Watch the pill — live partials appear as you talk.
+4. **Release** the hotkey. A few seconds later the structured prompt is
+   pasted where your cursor was.
+
+Press `Esc` while recording to cancel. Right-click the pill works too.
+
+## 4. Pick a mode
+
+Tray icon → **Mode**:
+
+- **Architect** — structured Markdown (default)
+- **CLI Agent** — terse imperative block for coding agents
+- **Bug Report** — symptoms / expected vs actual / repro notes
+- **Clean Dictation** — verbatim transcript, no restructuring
+- Your own **custom modes** — Settings → Mode → Custom modes
+
+## What's next
+
+- Tune behavior in **Settings**: auto-paste, clipboard restore, history,
+  custom vocabulary, per-app paste overrides.
+- Change the hotkey under **Settings → Hotkey**.
+- See everything Brevox detected under **Settings → Wayland / session health**.
