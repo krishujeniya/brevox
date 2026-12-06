@@ -87,6 +87,7 @@ fn print_help() {
 }
 
 /// Route one IPC request against the live daemon.
+#[cfg(unix)]
 fn handle_ipc_request(daemon: &Daemon, req: &ipc::IpcRequest) -> ipc::IpcResponse {
     match req.cmd.as_str() {
         "status" => ipc::IpcResponse {
