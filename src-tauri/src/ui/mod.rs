@@ -163,10 +163,12 @@ fn build_menu(app: &AppHandle, daemon: &Daemon) -> tauri::Result<Menu<tauri::Wry
             None::<&str>,
         )?);
     } else {
-        for h in history.iter().take(storage::HISTORY_CAP) {
+        for (i, h) in history.iter().take(storage::HISTORY_CAP).enumerate() {
             let text: String = h.text.chars().take(60).collect();
             let label = format!("{} · {} · {}", h.timestamp, h.mode, text);
-            if let Ok(item) = MenuItem::with_id(app, "hist:entry", label, false, None::<&str>) {
+            if let Ok(item) =
+                MenuItem::with_id(app, format!("hist:{i}"), label, false, None::<&str>)
+            {
                 hist_items.push(item);
             }
         }

@@ -61,7 +61,9 @@ export async function mountWizard(): Promise<void> {
     let remaining = TEST_SECONDS;
     const status = body.querySelector("#w-test-status") as HTMLElement;
     const btn = body.querySelector("#w-test-stop") as HTMLButtonElement;
+    const startBtn = body.querySelector("#w-test-start") as HTMLButtonElement;
     btn.disabled = false;
+    startBtn.disabled = true;
     status.textContent = `Recording — speak now. ${remaining}s`;
     status.className = "msg";
     testTimer = window.setInterval(() => {

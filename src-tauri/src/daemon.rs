@@ -161,7 +161,6 @@ impl Daemon {
             )) {
                 Ok(models) => {
                     *worker.available_models.lock().unwrap() = Some(models.clone());
-                    worker.emit_notice("info", "model check passed");
                     if let Some(app) = worker.app.lock().unwrap().as_ref() {
                         let _ = app.emit(
                             "brevox://models",

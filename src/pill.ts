@@ -23,7 +23,10 @@ export async function mountPill(): Promise<void> {
   const partial = document.getElementById("partial")!;
   const badge = document.getElementById("badge")!;
 
+  let lastSnap: DaemonSnapshot | null = null;
+
   function render(s: DaemonSnapshot): void {
+    lastSnap = s;
     pill.className = `phase-${s.phase}`;
     label.textContent =
       s.phase === "recording" ? "Recording" :
@@ -50,5 +53,15 @@ export async function mountPill(): Promise<void> {
     const snap = await invoke<DaemonSnapshot>("get_snapshot").catch(() => null);
     if (snap) render(snap);
     await listen<DaemonSnapshot>("brevox://state", render);
+    // Non-fatal notices (e.g. startup model-check warnings) surface briefly.
+    await listen<{ level: string; message: string }>("brevox://notice", (n) => {
+      partial.textContent = n.message;
+      partial.title = n.message;
+      pill.classList.add("phase-error");
+      window.setTimeout(() => {
+        pill.classList.remove("phase-error");
+        if (lastSnap) render(lastSnap);
+      }, 6000);
+    });
   }
 }

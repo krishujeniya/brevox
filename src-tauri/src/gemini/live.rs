@@ -62,6 +62,7 @@ impl Default for LiveConfig {
 /// Build the BidiGenerateContent setup message.
 pub fn build_setup_message(cfg: &LiveConfig) -> serde_json::Value {
     let model = cfg.model.as_deref().unwrap_or(MODEL_TRANSCRIBE_LIVE);
+    let model = model.strip_prefix("models/").unwrap_or(model);
     let mut transcription = serde_json::json!({
         "mode": if cfg.smart { "smart" } else { "verbatim" },
     });
@@ -538,6 +539,7 @@ pub async fn batch_transcribe_model(
     use crate::gemini::MODEL_TRANSCRIBE_BATCH;
 
     let model = model.unwrap_or(MODEL_TRANSCRIBE_BATCH);
+    let model = model.strip_prefix("models/").unwrap_or(model);
     let url = format!("{API_BASE}/v1beta/models/{model}:generateContent?key={api_key}");
     let client = reqwest::Client::builder()
         .timeout(Duration::from_secs(60))

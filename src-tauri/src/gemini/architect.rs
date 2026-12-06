@@ -62,6 +62,7 @@ impl ArchitectClient {
         api_key: String,
         model: String,
     ) -> Result<Self, ArchitectError> {
+        let model = model.trim_start_matches("models/").to_string();
         let http = reqwest::Client::builder()
             .timeout(Duration::from_secs(30))
             .build()

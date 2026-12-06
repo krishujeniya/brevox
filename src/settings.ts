@@ -143,10 +143,16 @@ export async function mountSettings(): Promise<void> {
   });
 
   // ---- Modes (built-in + custom) ----
+  const BUILTIN_SLUGS = ["architect", "cli-agent", "bug-report", "clean-dictation"];
   const modesEl = $("modes");
   function paintModes(): void {
     modesEl.innerHTML = "";
-    for (const m of view.modes) {
+    // Rebuild from builtins + current custom_modes so removals don't linger.
+    const all = [
+      ...view.modes.filter((m) => BUILTIN_SLUGS.includes(m.slug)),
+      ...cfg.custom_modes,
+    ];
+    for (const m of all) {
       const btn = document.createElement("button");
       btn.className = "mode-btn" + (cfg.active_mode === m.slug ? " active" : "");
       btn.textContent = m.name;
@@ -175,6 +181,7 @@ export async function mountSettings(): Promise<void> {
         <button class="ghost cm-del" data-slug="${escapeHtml(m.slug)}">Remove</button>`;
       row.querySelector(".cm-del")!.addEventListener("click", async () => {
         cfg.custom_modes = cfg.custom_modes.filter((c) => c.slug !== m.slug);
+        view.modes = view.modes.filter((v) => v.slug !== m.slug);
         if (cfg.active_mode === m.slug) cfg.active_mode = null;
         await invoke("save_settings", { config: cfg });
         paintCustomModes();
