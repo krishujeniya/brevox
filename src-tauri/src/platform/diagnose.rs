@@ -158,11 +158,12 @@ fn probe_microphone() -> MicReport {
     if let Ok(out) = Command::new("arecord").args(["-l"]).output() {
         if out.status.success() {
             let text = String::from_utf8_lossy(&out.stdout);
-            let first = text.lines().find(|l| l.contains("card")).map(String::from);
-            return MicReport {
-                default_device: first,
-                note: "ALSA devices enumerated via arecord".into(),
-            };
+            if let Some(first) = text.lines().find(|l| l.contains("card")) {
+                return MicReport {
+                    default_device: Some(first.to_string()),
+                    note: "ALSA devices enumerated via arecord".into(),
+                };
+            }
         }
     }
     // Fallback: PipeWire/PulseAudio source that isn't a monitor.
