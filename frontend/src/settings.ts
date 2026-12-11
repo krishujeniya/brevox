@@ -299,16 +299,20 @@ function modelSelect(id: string, label: string, value: string | null | undefined
 }
 
 function renderHealth(d: NonNullable<SettingsView["diagnose"]>): string {
-  const t = d.tools;
   const check = (ok: boolean) => `<span class="h-${ok ? "ok" : "bad"}">${ok ? "✓" : "✗"}</span>`;
   const rows = [
     `<tr><td>Session</td><td>${escapeHtml(d.session_type)} · ${escapeHtml(d.desktop)}${d.wlroots_hint ? " · wlroots" : ""}</td></tr>`,
     `<tr><td>Microphone</td><td>${escapeHtml(d.microphone.default_device ?? "none")} — ${escapeHtml(d.microphone.note)}</td></tr>`,
-    `<tr><td>Paste tools</td><td>wtype ${check(t.wtype)} · ydotool ${check(t.ydotool)} · xdotool ${check(t.xdotool)} · enigo-wayland ${check(t.enigo_wayland_safe)}</td></tr>`,
-    `<tr><td>uinput</td><td>${d.uinput.present ? `present${d.uinput.writable ? ", writable" : ", NOT writable"}` : "absent"}${d.uinput.fix ? ` — fix: ${escapeHtml(d.uinput.fix)}` : ""}</td></tr>`,
-    `<tr><td>Portal</td><td>xdg-desktop-portal ${check(d.portal.xdg_desktop_portal)} · global shortcuts likely ${check(d.portal.global_shortcuts_likely)}</td></tr>`,
-    `<tr><td>Gemini</td><td>${check(d.gemini_reachable)}</td></tr>`,
+    `<tr><td>Paste</td><td>${check(d.paste_path.ok)} ${escapeHtml(d.paste_path.detail)}</td></tr>`,
+    `<tr><td>Hotkey</td><td>${check(d.hotkey_path.ok)} ${escapeHtml(d.hotkey_path.detail)}</td></tr>`,
   ];
+  if (d.session_type === "wayland") {
+    rows.push(
+      `<tr><td>uinput</td><td>${d.uinput.present ? `present${d.uinput.writable ? ", writable" : ", NOT writable"}` : "absent"}${d.uinput.fix ? ` — fix: ${escapeHtml(d.uinput.fix)}` : ""}</td></tr>`,
+      `<tr><td>Portal</td><td>xdg-desktop-portal ${check(d.portal.xdg_desktop_portal)} · global shortcuts likely ${check(d.portal.global_shortcuts_likely)}</td></tr>`,
+    );
+  }
+  rows.push(`<tr><td>Gemini</td><td>${check(d.gemini_reachable)}</td></tr>`);
   const notes = d.notes.length
     ? `<ul class="notes">${d.notes.map((n) => `<li>${escapeHtml(n)}</li>`).join("")}</ul>`
     : "";

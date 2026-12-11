@@ -18,8 +18,17 @@ pub struct DiagnoseReport {
     pub uinput: UinputReport,
     pub portal: PortalReport,
     pub microphone: MicReport,
+    pub paste_path: PathReport,
+    pub hotkey_path: PathReport,
     pub gemini_reachable: bool,
     pub notes: Vec<String>,
+}
+
+/// Which input path will actually be used, and whether it works here.
+#[derive(Debug, Clone, serde::Serialize)]
+pub struct PathReport {
+    pub ok: bool,
+    pub detail: String,
 }
 
 #[derive(Debug, Clone, serde::Serialize)]
@@ -81,6 +90,40 @@ pub fn run_diagnose(gemini_check: bool) -> DiagnoseReport {
 
     let mic = probe_microphone();
 
+    let paste_path = if info.session_type == "wayland" {
+        let detail = match (wtype, ydotool) {
+            (true, true) => "wtype (preferred on wlroots)".to_string(),
+            (true, false) => "wtype".to_string(),
+            (false, true) => "ydotool (needs ydotoold running)".to_string(),
+            (false, false) => "none — install wtype or ydotool".to_string(),
+        };
+        PathReport {
+            ok: wtype || ydotool,
+            detail,
+        }
+    } else {
+        PathReport {
+            ok: true,
+            detail: "enigo (built-in, no external tools needed)".to_string(),
+        }
+    };
+
+    let hotkey_path = if info.session_type == "wayland" {
+        PathReport {
+            ok: gs_likely,
+            detail: if gs_likely {
+                "xdg-desktop-portal GlobalShortcuts".to_string()
+            } else {
+                "no reliable global hotkey on this compositor".to_string()
+            },
+        }
+    } else {
+        PathReport {
+            ok: true,
+            detail: "built-in global shortcut".to_string(),
+        }
+    };
+
     let gemini_reachable = if gemini_check { probe_gemini() } else { false };
 
     DiagnoseReport {
@@ -103,6 +146,8 @@ pub fn run_diagnose(gemini_check: bool) -> DiagnoseReport {
             global_shortcuts_likely: gs_likely,
         },
         microphone: mic,
+        paste_path,
+        hotkey_path,
         gemini_reachable,
         notes,
     }
@@ -120,9 +165,25 @@ fn probe_microphone() -> MicReport {
             };
         }
     }
+    // Fallback: PipeWire/PulseAudio source that isn't a monitor.
+    if let Ok(out) = Command::new("pactl")
+        .args(["list", "sources", "short"])
+        .output()
+    {
+        if out.status.success() {
+            let text = String::from_utf8_lossy(&out.stdout);
+            if let Some(line) = text.lines().find(|l| !l.contains(".monitor")) {
+                let name = line.split('\t').nth(1).unwrap_or(line).trim().to_string();
+                return MicReport {
+                    default_device: Some(name),
+                    note: "capture source via PipeWire/PulseAudio (pactl)".into(),
+                };
+            }
+        }
+    }
     MicReport {
         default_device: None,
-        note: "no arecord or no ALSA devices — check PipeWire/PulseAudio in settings".into(),
+        note: "no ALSA/PipeWire capture source found — check audio settings".into(),
     }
 }
 

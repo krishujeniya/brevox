@@ -38,13 +38,15 @@ export async function mountWizard(): Promise<void> {
     try {
       const report = await invoke<DiagnoseReport>("run_diagnostics");
       const rows: string[] = [];
-      const t = report.tools;
       const mark = (ok: boolean) => (ok ? "✓" : "✗");
       rows.push(`<tr><td>Session</td><td>${esc(report.session_type)} · ${esc(report.desktop)}${report.wlroots_hint ? " (wlroots)" : ""}</td></tr>`);
       rows.push(`<tr><td>Microphone</td><td>${esc(report.microphone.default_device ?? "none detected")} — ${esc(report.microphone.note)}</td></tr>`);
-      rows.push(`<tr><td>Paste tools</td><td>wtype ${mark(t.wtype)} · ydotool ${mark(t.ydotool)} · xdotool ${mark(t.xdotool)}</td></tr>`);
-      rows.push(`<tr><td>uinput</td><td>${report.uinput.present ? (report.uinput.writable ? "writable" : "not writable") : "absent"}${report.uinput.fix ? ` — ${esc(report.uinput.fix)}` : ""}</td></tr>`);
-      rows.push(`<tr><td>Portal</td><td>xdg-desktop-portal ${mark(report.portal.xdg_desktop_portal)} · global shortcuts ${mark(report.portal.global_shortcuts_likely)}</td></tr>`);
+      rows.push(`<tr><td>Paste</td><td>${mark(report.paste_path.ok)} — ${esc(report.paste_path.detail)}</td></tr>`);
+      rows.push(`<tr><td>Hotkey</td><td>${mark(report.hotkey_path.ok)} — ${esc(report.hotkey_path.detail)}</td></tr>`);
+      if (report.session_type === "wayland") {
+        rows.push(`<tr><td>uinput</td><td>${report.uinput.present ? (report.uinput.writable ? "writable" : "not writable") : "absent"}${report.uinput.fix ? ` — ${esc(report.uinput.fix)}` : ""}</td></tr>`);
+        rows.push(`<tr><td>Portal</td><td>xdg-desktop-portal ${mark(report.portal.xdg_desktop_portal)} · global shortcuts ${mark(report.portal.global_shortcuts_likely)}</td></tr>`);
+      }
       rows.push(`<tr><td>Gemini API</td><td>${mark(report.gemini_reachable)}</td></tr>`);
       const notes = report.notes.length
         ? `<ul class="notes">${report.notes.map((n) => `<li>${esc(n)}</li>`).join("")}</ul>`

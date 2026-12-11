@@ -51,6 +51,8 @@ export interface DiagnoseReport {
   uinput: { present: boolean; writable: boolean; fix: string | null };
   portal: { xdg_desktop_portal: boolean; global_shortcuts_likely: boolean };
   microphone: { default_device: string | null; note: string };
+  paste_path: { ok: boolean; detail: string };
+  hotkey_path: { ok: boolean; detail: string };
   gemini_reachable: boolean;
   notes: string[];
 }
