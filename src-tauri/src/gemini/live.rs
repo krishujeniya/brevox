@@ -540,13 +540,14 @@ pub async fn batch_transcribe_model(
 
     let model = model.unwrap_or(MODEL_TRANSCRIBE_BATCH);
     let model = model.strip_prefix("models/").unwrap_or(model);
-    let url = format!("{API_BASE}/v1beta/models/{model}:generateContent?key={api_key}");
+    let url = format!("{API_BASE}/v1beta/models/{model}:generateContent");
     let client = reqwest::Client::builder()
         .timeout(Duration::from_secs(60))
         .build()
         .map_err(|e| BatchError::Http(e.to_string()))?;
     let resp = client
         .post(&url)
+        .header("x-goog-api-key", api_key)
         .json(&build_batch_request(pcm))
         .send()
         .await

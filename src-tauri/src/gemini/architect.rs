@@ -81,10 +81,11 @@ impl ArchitectClient {
 
     /// GET /v1beta/models — refresh the available model ID set.
     pub async fn refresh_models(&mut self) -> Result<(), ArchitectError> {
-        let url = format!("{API_BASE}/v1beta/models?key={}&pageSize=200", self.api_key);
+        let url = format!("{API_BASE}/v1beta/models?pageSize=200");
         let resp = self
             .http
             .get(&url)
+            .header("x-goog-api-key", &self.api_key)
             .send()
             .await
             .map_err(|e| ArchitectError::Http(e.to_string()))?;
@@ -130,7 +131,7 @@ impl ArchitectClient {
         if self.cached_prefix.is_some() {
             return Ok(());
         }
-        let url = format!("{API_BASE}/v1beta/cachedContents?key={}", self.api_key);
+        let url = format!("{API_BASE}/v1beta/cachedContents");
         let body = serde_json::json!({
             "model": format!("models/{}", self.model),
             "systemInstruction": { "parts": [{ "text": SYSTEM_PREFIX }] },
@@ -139,6 +140,7 @@ impl ArchitectClient {
         let resp = self
             .http
             .post(&url)
+            .header("x-goog-api-key", &self.api_key)
             .json(&body)
             .send()
             .await
@@ -165,14 +167,12 @@ impl ArchitectClient {
         self.ensure_model(&self.model.clone())?;
         self.ensure_cached_prefix().await?;
 
-        let url = format!(
-            "{API_BASE}/v1beta/models/{}:generateContent?key={}",
-            self.model, self.api_key
-        );
+        let url = format!("{API_BASE}/v1beta/models/{}:generateContent", self.model);
         let body = build_request_body(req, self.cached_prefix.as_deref());
         let resp = self
             .http
             .post(&url)
+            .header("x-goog-api-key", &self.api_key)
             .json(&body)
             .send()
             .await
@@ -265,12 +265,17 @@ pub fn parse_generate_response(v: &serde_json::Value) -> Result<String, Architec
 /// Startup validation: fetch /v1beta/models once and check that every
 /// configured model ID exists. Returns the full available list on success.
 pub async fn validate_model_ids(api_key: &str, required: &[String]) -> Result<Vec<String>, String> {
-    let url = format!("{API_BASE}/v1beta/models?key={api_key}&pageSize=200");
+    let url = format!("{API_BASE}/v1beta/models?pageSize=200");
     let client = reqwest::Client::builder()
         .timeout(Duration::from_secs(20))
         .build()
         .map_err(|e| e.to_string())?;
-    let resp = client.get(&url).send().await.map_err(|e| e.to_string())?;
+    let resp = client
+        .get(&url)
+        .header("x-goog-api-key", api_key)
+        .send()
+        .await
+        .map_err(|e| e.to_string())?;
     if !resp.status().is_success() {
         return Err(format!(
             "models list HTTP {} — check your API key",

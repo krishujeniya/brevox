@@ -84,10 +84,7 @@ pub fn validate_api_key(key: String) -> Result<bool, String> {
     if key.is_empty() {
         return Ok(false);
     }
-    let url = format!(
-        "{}/v1beta/models?key={key}&pageSize=1",
-        crate::gemini::API_BASE
-    );
+    let url = format!("{}/v1beta/models?pageSize=1", crate::gemini::API_BASE);
     let rt = tokio::runtime::Builder::new_current_thread()
         .enable_all()
         .build()
@@ -97,7 +94,12 @@ pub fn validate_api_key(key: String) -> Result<bool, String> {
             .timeout(std::time::Duration::from_secs(15))
             .build()
             .map_err(|e| e.to_string())?;
-        let resp = client.get(&url).send().await.map_err(|e| e.to_string())?;
+        let resp = client
+            .get(&url)
+            .header("x-goog-api-key", &key)
+            .send()
+            .await
+            .map_err(|e| e.to_string())?;
         Ok(resp.status().is_success())
     })
 }
