@@ -189,15 +189,38 @@ fn probe_microphone() -> MicReport {
 }
 
 fn probe_gemini() -> bool {
-    // TCP+TLS reachability only; no API key is sent.
-    let addr = "generativelanguage.googleapis.com:443";
-    std::net::TcpStream::connect_timeout(
-        &addr
-            .parse()
-            .unwrap_or_else(|_| "0.0.0.0:1".parse().unwrap()),
-        Duration::from_secs(3),
-    )
-    .is_ok()
+    // HTTPS reachability only; no API key is sent. reqwest honors
+    // HTTP(S)_PROXY env vars, so this works behind corporate proxies
+    // where a raw TcpStream would fail DNS/connect.
+    let rt = match tokio::runtime::Builder::new_current_thread()
+        .enable_all()
+        .build()
+    {
+        Ok(rt) => rt,
+        Err(_) => return false,
+    };
+    rt.block_on(async {
+        let client = match reqwest::Client::builder()
+            .timeout(Duration::from_secs(5))
+            .build()
+        {
+            Ok(c) => c,
+            Err(_) => return false,
+        };
+        match client
+            .get(format!(
+                "{}/v1beta/models?pageSize=1",
+                crate::gemini::API_BASE
+            ))
+            .send()
+            .await
+        {
+            // Any HTTP response means the host is reachable; 401/403
+            // just mean "no/invalid key" which is expected here.
+            Ok(r) => matches!(r.status().as_u16(), 200..=299 | 401 | 403),
+            Err(_) => false,
+        }
+    })
 }
 
 #[cfg(test)]
