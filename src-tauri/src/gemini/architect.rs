@@ -57,6 +57,25 @@ impl ArchitectClient {
         Self::connect_with_model(api_key, MODEL_ARCHITECT.to_string()).await
     }
 
+    /// Create a client for a model ID already validated at startup, skipping
+    /// the extra `/v1beta/models` round-trip per utterance.
+    pub fn new_with_model(api_key: String, model: String) -> Result<Self, ArchitectError> {
+        let model = model.trim_start_matches("models/").to_string();
+        let http = reqwest::Client::builder()
+            .timeout(Duration::from_secs(30))
+            .build()
+            .map_err(|e| ArchitectError::Http(e.to_string()))?;
+        let mut available_models = HashSet::new();
+        available_models.insert(model.clone());
+        Ok(Self {
+            http,
+            api_key,
+            model,
+            available_models,
+            cached_prefix: None,
+        })
+    }
+
     /// Connect with an explicit Stage 2 model override.
     pub async fn connect_with_model(
         api_key: String,
@@ -126,9 +145,10 @@ impl ArchitectClient {
     }
 
     /// Create (or reuse) the explicit context cache for the shared prefix.
-    /// Cached tokens bill at ~0.03/M vs ~0.30/M uncached.
+    /// Cached tokens bill at ~0.03/M vs ~0.30/M uncached; Gemini requires
+    /// >= 1,024 tokens, so short prefixes skip the call and pass inline.
     pub async fn ensure_cached_prefix(&mut self) -> Result<(), ArchitectError> {
-        if self.cached_prefix.is_some() {
+        if self.cached_prefix.is_some() || SYSTEM_PREFIX.len() < 3000 {
             return Ok(());
         }
         let url = format!("{API_BASE}/v1beta/cachedContents");
@@ -169,28 +189,46 @@ impl ArchitectClient {
 
         let url = format!("{API_BASE}/v1beta/models/{}:generateContent", self.model);
         let body = build_request_body(req, self.cached_prefix.as_deref());
-        let resp = self
-            .http
-            .post(&url)
-            .header("x-goog-api-key", &self.api_key)
-            .json(&body)
-            .send()
-            .await
-            .map_err(|e| ArchitectError::Http(e.to_string()))?;
-        if !resp.status().is_success() {
+        // Retry once on transient transport/5xx/429 failure before surfacing error.
+        let mut last_err = None;
+        for attempt in 0..2 {
+            let resp = match self
+                .http
+                .post(&url)
+                .header("x-goog-api-key", &self.api_key)
+                .json(&body)
+                .send()
+                .await
+            {
+                Ok(r) => r,
+                Err(e) => {
+                    last_err = Some(ArchitectError::Http(e.to_string()));
+                    if attempt == 0 {
+                        continue;
+                    }
+                    break;
+                }
+            };
+            if resp.status().is_success() {
+                let v: serde_json::Value = resp
+                    .json()
+                    .await
+                    .map_err(|e| ArchitectError::Malformed(e.to_string()))?;
+                let prompt = parse_generate_response(&v)?;
+                return Ok(StructureResponse { prompt });
+            }
             let status = resp.status();
             let detail = resp.text().await.unwrap_or_default();
-            return Err(ArchitectError::Http(format!(
+            let retryable = status.as_u16() == 429 || status.is_server_error();
+            last_err = Some(ArchitectError::Http(format!(
                 "HTTP {status}: {}",
                 truncate(&detail, 200)
             )));
+            if !retryable || attempt == 1 {
+                break;
+            }
         }
-        let v: serde_json::Value = resp
-            .json()
-            .await
-            .map_err(|e| ArchitectError::Malformed(e.to_string()))?;
-        let prompt = parse_generate_response(&v)?;
-        Ok(StructureResponse { prompt })
+        Err(last_err.unwrap_or_else(|| ArchitectError::Http("stage 2 request failed".into())))
     }
 }
 

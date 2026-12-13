@@ -218,8 +218,8 @@ pub fn paste_text(
         .set_text(text.to_string())
         .map_err(|e| PasteError::Clipboard(e.to_string()))?;
 
-    // Give the clipboard write a beat to settle before the paste keystroke.
-    std::thread::sleep(Duration::from_millis(30));
+    // Give the clipboard write and physical hotkey release a beat to settle.
+    std::thread::sleep(Duration::from_millis(60));
 
     let result = match backend {
         InputBackend::Wtype => paste_via_wtype(text),

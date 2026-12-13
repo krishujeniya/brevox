@@ -68,6 +68,7 @@ pub struct Daemon {
 
 struct Inner {
     phase: Phase,
+    connecting: bool,
     mode_slug: String,
     partial: String,
     error: Option<String>,
@@ -86,6 +87,7 @@ impl Daemon {
         let daemon = Arc::new(Self {
             inner: Mutex::new(Inner {
                 phase: Phase::Idle,
+                connecting: false,
                 mode_slug,
                 partial: String::new(),
                 error: None,
@@ -218,12 +220,24 @@ impl Daemon {
 
     /// Toggle recording (hotkey / tray / IPC).
     pub fn toggle(&self) {
-        let phase = self.inner.lock().unwrap().phase;
-        let cmd = match phase {
-            Phase::Idle | Phase::Error => Command::Start,
-            Phase::Recording | Phase::Processing => Command::Stop,
+        let cmd = {
+            let mut inner = self.inner.lock().unwrap();
+            if inner.phase == Phase::Recording || inner.connecting {
+                Some(Command::Stop)
+            } else if inner.phase == Phase::Processing {
+                None
+            } else {
+                inner.connecting = true;
+                Some(Command::Start)
+            }
         };
-        let _ = self.cmd_tx.send(cmd);
+        if let Some(cmd) = cmd {
+            let _ = self.cmd_tx.send(cmd);
+        }
+    }
+
+    fn set_connecting(&self, connecting: bool) {
+        self.inner.lock().unwrap().connecting = connecting;
     }
 
     pub fn stop(&self) {
@@ -295,6 +309,7 @@ impl Daemon {
         let api_key = match storage::get_api_key() {
             Some(k) => k,
             None => {
+                self.set_connecting(false);
                 self.set_phase(
                     Phase::Error,
                     Some("no Gemini API key — open Settings or run the setup wizard".into()),
@@ -308,6 +323,7 @@ impl Daemon {
         let capture = match audio::start_capture(device) {
             Ok(c) => c,
             Err(e) => {
+                self.set_connecting(false);
                 self.set_phase(Phase::Error, Some(format!("microphone: {e}")));
                 return;
             }
@@ -318,10 +334,26 @@ impl Daemon {
         let session = match connect_live_with_retry(cfg.clone()).await {
             Ok(s) => s,
             Err(e) => {
+                self.set_connecting(false);
                 self.set_phase(Phase::Error, Some(format!("Gemini Live: {e}")));
                 return;
             }
         };
+
+        // Abort cleanly if user stopped/cancelled while WS was connecting.
+        let mut aborted_early = false;
+        while let Ok(cmd) = cmd_rx.try_recv() {
+            if matches!(cmd, Command::Stop | Command::Cancel) {
+                aborted_early = true;
+            }
+        }
+        self.set_connecting(false);
+        if aborted_early {
+            drop(capture);
+            session.close().await;
+            self.set_phase(Phase::Idle, None);
+            return;
+        }
 
         self.set_phase(Phase::Recording, None);
         let parts = audio::split_capture(capture);
@@ -381,7 +413,11 @@ impl Daemon {
                 cmd = cmd_rx.recv() => {
                     match cmd {
                         Some(Command::Stop) => break,
-                        Some(Command::Cancel) => return SessionOutcome::Cancelled,
+                        Some(Command::Cancel) => {
+                            drop(stream);
+                            session.close().await;
+                            return SessionOutcome::Cancelled;
+                        }
                         Some(Command::Start) | None => {}
                     }
                 }
@@ -435,9 +471,11 @@ impl Daemon {
                 }
             }
         }
-        // Stop mic immediately, flush any already-buffered chunks, then drain.
+        // Stop mic immediately, flush bridge-thread chunks, then drain.
         drop(stream);
-        while let Ok(c) = chunk_rx.try_recv() {
+        while let Ok(Some(c)) =
+            tokio::time::timeout(Duration::from_millis(40), chunk_rx.recv()).await
+        {
             if session.send_audio(&c).await.is_err() {
                 break;
             }
@@ -507,9 +545,16 @@ impl Daemon {
                 .architect_model
                 .clone()
                 .unwrap_or_else(|| crate::gemini::MODEL_ARCHITECT.into());
-            let mut client = ArchitectClient::connect_with_model(api_key, model)
-                .await
-                .map_err(|e| e.to_string())?;
+            let already_validated = self
+                .available_models()
+                .is_some_and(|m| m.iter().any(|id| id == &model));
+            let mut client = if already_validated {
+                ArchitectClient::new_with_model(api_key, model).map_err(|e| e.to_string())?
+            } else {
+                ArchitectClient::connect_with_model(api_key, model)
+                    .await
+                    .map_err(|e| e.to_string())?
+            };
             let win = platform::active_window(&terminal_overrides(&cfg));
             let req = StructureRequest {
                 transcript,
@@ -872,5 +917,33 @@ mod tests {
         assert_eq!(join_transcript_parts("hello", ""), "hello");
         assert_eq!(join_transcript_parts("hello", "world"), "hello world");
         assert_eq!(join_transcript_parts("  ", "  "), "");
+    }
+
+    #[test]
+    fn toggle_while_connecting_sends_stop_not_duplicate_start() {
+        let (cmd_tx, mut cmd_rx) = mpsc::unbounded_channel::<Command>();
+        let d = Daemon {
+            inner: Mutex::new(Inner {
+                phase: Phase::Idle,
+                connecting: false,
+                mode_slug: modes::MODE_ARCHITECT.into(),
+                partial: String::new(),
+                error: None,
+                config: Config::default(),
+            }),
+            cmd_tx,
+            app: Mutex::new(None),
+            available_models: Mutex::new(None),
+        };
+        d.toggle();
+        assert!(matches!(cmd_rx.try_recv(), Ok(Command::Start)));
+        // Second toggle before Phase::Recording arrives must cancel/stop, not start again.
+        d.toggle();
+        assert!(matches!(cmd_rx.try_recv(), Ok(Command::Stop)));
+        // Toggle during Processing is a no-op.
+        d.inner.lock().unwrap().connecting = false;
+        d.inner.lock().unwrap().phase = Phase::Processing;
+        d.toggle();
+        assert!(cmd_rx.try_recv().is_err());
     }
 }

@@ -168,9 +168,12 @@ fn active_window_xprop(extra_terminals: &[String]) -> Option<ActiveWindow> {
     let app_name = pid
         .as_deref()
         .and_then(pid_to_comm)
-        .or(wm_class)
+        .or_else(|| wm_class.clone())
         .unwrap_or_else(|| "unknown".into());
-    let is_terminal = is_terminal_app(&app_name, extra_terminals);
+    let is_terminal = is_terminal_app(&app_name, extra_terminals)
+        || wm_class
+            .as_deref()
+            .is_some_and(|c| is_terminal_app(c, extra_terminals));
     Some(ActiveWindow {
         app_name,
         title,
@@ -229,8 +232,9 @@ pub fn parse_xprop_details(out: &str) -> (Option<String>, Option<String>, Option
                 }
             }
             "WM_CLASS" => {
-                if let Some(first) = extract_first_quoted(val) {
-                    wm_class = Some(first);
+                let classes = extract_all_quoted(val);
+                if !classes.is_empty() {
+                    wm_class = Some(classes.join(" "));
                 }
             }
             "_NET_WM_NAME" => {
@@ -250,6 +254,22 @@ fn extract_first_quoted(s: &str) -> Option<String> {
     let rest = &s[start..];
     let end = rest.find('"')?;
     Some(rest[..end].to_string())
+}
+
+fn extract_all_quoted(s: &str) -> Vec<String> {
+    let mut out = Vec::new();
+    let mut rest = s;
+    while let Some(start) = rest.find('"') {
+        let after = &rest[start + 1..];
+        let Some(end) = after.find('"') else {
+            break;
+        };
+        if !after[..end].is_empty() {
+            out.push(after[..end].to_string());
+        }
+        rest = &after[end + 1..];
+    }
+    out
 }
 
 #[cfg(not(target_os = "linux"))]
@@ -299,7 +319,7 @@ mod tests {
         );
         let (pid, cls, title) = parse_xprop_details(sample);
         assert_eq!(pid.as_deref(), Some("2002"));
-        assert_eq!(cls.as_deref(), Some("qterminal"));
+        assert_eq!(cls.as_deref(), Some("qterminal qterminal"));
         assert_eq!(title.as_deref(), Some("QTermWidget"));
         assert!(is_terminal_app(cls.as_deref().unwrap(), &[]));
     }
