@@ -58,12 +58,34 @@ pub(crate) fn uinput_writable_pub() -> bool {
 fn command_exists(cmd: &str) -> bool {
     let p = std::path::Path::new(cmd);
     if p.components().count() > 1 {
-        return is_executable_file(p);
+        return is_executable_candidate(p);
     }
     let Some(path_os) = std::env::var_os("PATH") else {
         return false;
     };
-    std::env::split_paths(&path_os).any(|dir| is_executable_file(&dir.join(cmd)))
+    std::env::split_paths(&path_os).any(|dir| is_executable_candidate(&dir.join(cmd)))
+}
+
+fn is_executable_candidate(path: &std::path::Path) -> bool {
+    #[cfg(not(windows))]
+    {
+        is_executable_file(path)
+    }
+    #[cfg(windows)]
+    {
+        if is_executable_file(path) {
+            return true;
+        }
+        if path.extension().is_none() {
+            let pathext =
+                std::env::var("PATHEXT").unwrap_or_else(|_| ".COM;.EXE;.BAT;.CMD".to_string());
+            return pathext.split(';').filter(|e| !e.is_empty()).any(|ext| {
+                let ext = ext.trim_start_matches('.');
+                is_executable_file(&path.with_extension(ext))
+            });
+        }
+        false
+    }
 }
 
 fn is_executable_file(path: &std::path::Path) -> bool {
@@ -208,7 +230,7 @@ pub fn paste_text(
         InputBackend::Enigo => paste_via_enigo(shortcut),
     };
 
-    std::thread::sleep(Duration::from_millis(100));
+    std::thread::sleep(Duration::from_millis(200));
 
     if restore_clipboard {
         if let Some(orig) = saved {
@@ -257,7 +279,10 @@ mod tests {
 
     #[test]
     fn command_exists_self_check() {
+        #[cfg(unix)]
         assert!(command_exists("sh"));
+        #[cfg(windows)]
+        assert!(command_exists("cmd"));
         assert!(!command_exists("definitely-not-a-real-brevox-cmd-xyz"));
     }
 }

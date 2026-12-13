@@ -27,8 +27,18 @@ pub const DEFAULT_TERMINALS: &[&str] = &[
     "terminator",
     "xfce4-terminal",
     "lxterminal",
-    "st",
+    "xterm",
+    "rxvt",
     "urxvt",
+    "yakuake",
+    "guake",
+    "tilda",
+    "sakura",
+    "tabby",
+    "hyper",
+    "rio",
+    "terminology",
+    "st",
 ];
 
 /// Detected session/compositor facts.
@@ -92,8 +102,14 @@ pub fn active_window(extra_terminals: &[String]) -> Option<ActiveWindow> {
 
 #[cfg(target_os = "linux")]
 fn active_window_x11(extra_terminals: &[String]) -> Option<ActiveWindow> {
-    // xdotool getactivewindow getwindowname + _NET_WM_PID -> comm is the
-    // lightest reliable path; absent tools degrade to None.
+    if let Some(win) = active_window_xdotool(extra_terminals) {
+        return Some(win);
+    }
+    active_window_xprop(extra_terminals)
+}
+
+#[cfg(target_os = "linux")]
+fn active_window_xdotool(extra_terminals: &[String]) -> Option<ActiveWindow> {
     let wid = Command::new("xdotool")
         .args(["getactivewindow"])
         .output()
@@ -115,15 +131,7 @@ fn active_window_x11(extra_terminals: &[String]) -> Option<ActiveWindow> {
         .output()
         .ok()
         .filter(|o| o.status.success())
-        .and_then(|o| {
-            let pid = String::from_utf8_lossy(&o.stdout).trim().to_string();
-            Command::new("ps")
-                .args(["-o", "comm=", "-p", &pid])
-                .output()
-                .ok()
-                .filter(|o| o.status.success())
-                .map(|o| String::from_utf8_lossy(&o.stdout).trim().to_string())
-        })
+        .and_then(|o| pid_to_comm(String::from_utf8_lossy(&o.stdout).trim()))
         .unwrap_or_else(|| "unknown".into());
 
     let is_terminal = is_terminal_app(&app_name, extra_terminals);
@@ -132,6 +140,116 @@ fn active_window_x11(extra_terminals: &[String]) -> Option<ActiveWindow> {
         title,
         is_terminal,
     })
+}
+
+/// Fallback X11 window detection via EWMH properties (`xprop`), used when
+/// `xdotool` is not installed.
+#[cfg(target_os = "linux")]
+fn active_window_xprop(extra_terminals: &[String]) -> Option<ActiveWindow> {
+    let root = Command::new("xprop")
+        .args(["-root", "_NET_ACTIVE_WINDOW"])
+        .output()
+        .ok()
+        .filter(|o| o.status.success())?;
+    let wid = parse_xprop_active_window(&String::from_utf8_lossy(&root.stdout))?;
+    let props = Command::new("xprop")
+        .args([
+            "-id",
+            &wid,
+            "_NET_WM_PID",
+            "WM_CLASS",
+            "_NET_WM_NAME",
+            "WM_NAME",
+        ])
+        .output()
+        .ok()
+        .filter(|o| o.status.success())?;
+    let (pid, wm_class, title) = parse_xprop_details(&String::from_utf8_lossy(&props.stdout));
+    let app_name = pid
+        .as_deref()
+        .and_then(pid_to_comm)
+        .or(wm_class)
+        .unwrap_or_else(|| "unknown".into());
+    let is_terminal = is_terminal_app(&app_name, extra_terminals);
+    Some(ActiveWindow {
+        app_name,
+        title,
+        is_terminal,
+    })
+}
+
+#[cfg(target_os = "linux")]
+fn pid_to_comm(pid: &str) -> Option<String> {
+    let pid = pid.trim();
+    if pid.is_empty() {
+        return None;
+    }
+    if let Ok(comm) = std::fs::read_to_string(format!("/proc/{pid}/comm")) {
+        let trimmed = comm.trim();
+        if !trimmed.is_empty() {
+            return Some(trimmed.to_string());
+        }
+    }
+    Command::new("ps")
+        .args(["-o", "comm=", "-p", pid])
+        .output()
+        .ok()
+        .filter(|o| o.status.success())
+        .map(|o| String::from_utf8_lossy(&o.stdout).trim().to_string())
+        .filter(|s| !s.is_empty())
+}
+
+/// Parse `_NET_ACTIVE_WINDOW(WINDOW): window id # 0x1400007` into `"0x1400007"`.
+pub fn parse_xprop_active_window(out: &str) -> Option<String> {
+    let hex = out.split('#').nth(1)?.split(',').next()?.trim();
+    if hex.is_empty() || hex == "0x0" || !hex.starts_with("0x") {
+        return None;
+    }
+    Some(hex.to_string())
+}
+
+/// Parse `(pid, wm_class_instance, title)` from `xprop -id` output.
+pub fn parse_xprop_details(out: &str) -> (Option<String>, Option<String>, Option<String>) {
+    let mut pid = None;
+    let mut wm_class = None;
+    let mut net_name = None;
+    let mut wm_name = None;
+
+    for line in out.lines() {
+        let Some((lhs, rhs)) = line.split_once('=') else {
+            continue;
+        };
+        let key = lhs.split('(').next().unwrap_or("").trim();
+        let val = rhs.trim();
+        match key {
+            "_NET_WM_PID" => {
+                let p = val.trim();
+                if !p.is_empty() && p.chars().all(|c| c.is_ascii_digit()) {
+                    pid = Some(p.to_string());
+                }
+            }
+            "WM_CLASS" => {
+                if let Some(first) = extract_first_quoted(val) {
+                    wm_class = Some(first);
+                }
+            }
+            "_NET_WM_NAME" => {
+                net_name = extract_first_quoted(val).filter(|s| !s.is_empty());
+            }
+            "WM_NAME" => {
+                wm_name = extract_first_quoted(val).filter(|s| !s.is_empty());
+            }
+            _ => {}
+        }
+    }
+    (pid, wm_class, net_name.or(wm_name))
+}
+
+fn extract_first_quoted(s: &str) -> Option<String> {
+    let start = s.find('"')? + 1;
+    let rest = &s[start..];
+    let end = rest.find('"')?;
+    Some(rest[..end].to_string())
 }
 
 #[cfg(not(target_os = "linux"))]
@@ -162,5 +280,27 @@ mod tests {
     fn session_info_never_panics() {
         let s = session_info();
         assert!(!s.session_type.is_empty());
+    }
+
+    #[test]
+    fn xprop_parsers_extract_terminal_and_window_id() {
+        assert_eq!(
+            parse_xprop_active_window("_NET_ACTIVE_WINDOW(WINDOW): window id # 0x1400007\n"),
+            Some("0x1400007".into())
+        );
+        assert_eq!(
+            parse_xprop_active_window("_NET_ACTIVE_WINDOW(WINDOW): window id # 0x0\n"),
+            None
+        );
+        let sample = concat!(
+            "WM_CLASS(STRING) = \"qterminal\", \"qterminal\"\n",
+            "_NET_WM_NAME(UTF8_STRING) = \"QTermWidget\"\n",
+            "_NET_WM_PID(CARDINAL) = 2002\n",
+        );
+        let (pid, cls, title) = parse_xprop_details(sample);
+        assert_eq!(pid.as_deref(), Some("2002"));
+        assert_eq!(cls.as_deref(), Some("qterminal"));
+        assert_eq!(title.as_deref(), Some("QTermWidget"));
+        assert!(is_terminal_app(cls.as_deref().unwrap(), &[]));
     }
 }
