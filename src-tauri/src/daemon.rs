@@ -318,7 +318,8 @@ impl Daemon {
             }
         };
 
-        // 2. Start mic capture.
+        // 2. Start mic capture and show Recording immediately so first-click
+        // feedback is instant while TLS/WS connects in parallel.
         let device = None; // default input; device picker lands in settings
         let capture = match audio::start_capture(device) {
             Ok(c) => c,
@@ -328,36 +329,66 @@ impl Daemon {
                 return;
             }
         };
+        self.set_connecting(false);
+        self.set_phase(Phase::Recording, None);
 
-        // 3. Connect Live WS (retry once before surfacing error).
+        // 3. Connect Live WS while mic buffers early words; respond to Stop/Cancel immediately.
         let cfg = self.live_config(&api_key);
-        let session = match connect_live_with_retry(cfg.clone()).await {
-            Ok(s) => s,
-            Err(e) => {
-                self.set_connecting(false);
-                self.set_phase(Phase::Error, Some(format!("Gemini Live: {e}")));
-                return;
+        let connect_fut = connect_live_with_retry(cfg.clone());
+        tokio::pin!(connect_fut);
+        let session = loop {
+            tokio::select! {
+                res = &mut connect_fut => {
+                    match res {
+                        Ok(s) => break s,
+                        Err(e) => {
+                            self.finish_early_stop(capture, Some(format!("Gemini Live: {e}")))
+                                .await;
+                            return;
+                        }
+                    }
+                }
+                cmd = cmd_rx.recv() => {
+                    match cmd {
+                        Some(Command::Cancel) | None => {
+                            drop(capture);
+                            self.set_phase(Phase::Idle, None);
+                            return;
+                        }
+                        Some(Command::Stop) => {
+                            self.finish_early_stop(capture, None).await;
+                            return;
+                        }
+                        Some(Command::Start) => {}
+                    }
+                }
             }
         };
 
-        // Abort cleanly if user stopped/cancelled while WS was connecting.
-        let mut aborted_early = false;
-        while let Ok(cmd) = cmd_rx.try_recv() {
-            if matches!(cmd, Command::Stop | Command::Cancel) {
-                aborted_early = true;
-            }
-        }
-        self.set_connecting(false);
-        if aborted_early {
-            drop(capture);
-            session.close().await;
-            self.set_phase(Phase::Idle, None);
-            return;
-        }
-
-        self.set_phase(Phase::Recording, None);
         let parts = audio::split_capture(capture);
         let result = self.session_loop(session, cfg, parts, cmd_rx).await;
+        self.apply_session_outcome(result).await;
+    }
+
+    async fn finish_early_stop(
+        &self,
+        capture: audio::CaptureHandle,
+        connect_error: Option<String>,
+    ) {
+        let parts = audio::split_capture(capture);
+        drop(parts.stream);
+        let pcm = parts.ring.lock().map(|r| r.snapshot()).unwrap_or_default();
+        if audio::has_speech_energy(&pcm) {
+            let outcome = self.batch_fallback(&parts.ring).await;
+            self.apply_session_outcome(outcome).await;
+        } else if let Some(err) = connect_error {
+            self.set_phase(Phase::Error, Some(err));
+        } else {
+            self.set_phase(Phase::Idle, None);
+        }
+    }
+
+    async fn apply_session_outcome(&self, result: SessionOutcome) {
         let outcome = match result {
             SessionOutcome::Finalized(transcript) => self.finish_pipeline(transcript).await,
             SessionOutcome::Cancelled => Ok(()),
