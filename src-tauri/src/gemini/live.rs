@@ -330,6 +330,19 @@ pub fn ws_url(api_key: &str) -> String {
     )
 }
 
+/// Decode incoming WS frames; Gemini Live sends JSON as either Text or Binary.
+fn decode_ws_message(msg: Message) -> Result<Option<String>, LiveError> {
+    match msg {
+        Message::Text(t) => Ok(Some(t)),
+        Message::Binary(b) => Ok(String::from_utf8(b).ok()),
+        Message::Close(Some(cf)) if !cf.reason.is_empty() => {
+            Err(LiveError::Protocol(format!("{} ({})", cf.reason, cf.code)))
+        }
+        Message::Close(_) => Err(LiveError::Closed),
+        _ => Ok(None),
+    }
+}
+
 /// An active live transcription session.
 pub struct LiveSession {
     ws: WsStream,
@@ -367,12 +380,15 @@ impl LiveSession {
             )
             .await
             {
-                Ok(Some(Ok(Message::Text(t)))) => {
-                    if let ParsedFrame::SetupComplete = parse_server_frame(&t) {
-                        break;
+                Ok(Some(Ok(msg))) => {
+                    if let Some(t) = decode_ws_message(msg)? {
+                        match parse_server_frame(&t) {
+                            ParsedFrame::SetupComplete => break,
+                            ParsedFrame::Error(e) => return Err(LiveError::Protocol(e)),
+                            _ => continue,
+                        }
                     }
                 }
-                Ok(Some(Ok(_))) => continue,
                 Ok(Some(Err(e))) => {
                     return Err(LiveError::Protocol(e.to_string()));
                 }
@@ -408,16 +424,17 @@ impl LiveSession {
         while Instant::now() < deadline {
             let remaining = deadline.saturating_duration_since(Instant::now());
             match tokio::time::timeout(remaining, self.ws.next()).await {
-                Ok(Some(Ok(Message::Text(t)))) => {
-                    if let Some(ev) = self.handle_frame(&t) {
-                        let is_final = matches!(ev, LiveEvent::Final(_));
-                        events.push(ev);
-                        if is_final {
-                            break;
+                Ok(Some(Ok(msg))) => {
+                    if let Some(t) = decode_ws_message(msg)? {
+                        if let Some(ev) = self.handle_frame(&t) {
+                            let is_final = matches!(ev, LiveEvent::Final(_));
+                            events.push(ev);
+                            if is_final {
+                                break;
+                            }
                         }
                     }
                 }
-                Ok(Some(Ok(_))) => continue,
                 Ok(Some(Err(e))) => return Err(LiveError::Protocol(e.to_string())),
                 Ok(None) => return Err(LiveError::Closed),
                 Err(_) => break,
@@ -430,12 +447,18 @@ impl LiveSession {
     pub async fn next_event(&mut self) -> Result<LiveEvent, LiveError> {
         loop {
             match self.ws.next().await {
-                Some(Ok(Message::Text(t))) => {
-                    if let Some(ev) = self.handle_frame(&t) {
-                        return Ok(ev);
+                Some(Ok(msg)) => match decode_ws_message(msg) {
+                    Ok(Some(t)) => {
+                        if let Some(ev) = self.handle_frame(&t) {
+                            return Ok(ev);
+                        }
                     }
-                }
-                Some(Ok(_)) => continue,
+                    Ok(None) => continue,
+                    Err(e) => {
+                        self.ws_failures += 1;
+                        return Err(e);
+                    }
+                },
                 Some(Err(e)) => {
                     self.ws_failures += 1;
                     return Err(LiveError::Protocol(e.to_string()));
@@ -615,6 +638,27 @@ mod tests {
         let url = ws_url("test-key");
         assert!(url.starts_with("wss://generativelanguage.googleapis.com/ws/"));
         assert!(url.ends_with("?key=test-key"));
+    }
+
+    #[test]
+    fn decode_ws_message_handles_text_binary_and_close() {
+        use tokio_tungstenite::tungstenite::protocol::{frame::coding::CloseCode, CloseFrame};
+
+        let bin = Message::Binary(br#"{"setupComplete":{}}"#.to_vec());
+        assert_eq!(
+            decode_ws_message(bin).unwrap().as_deref(),
+            Some(r#"{"setupComplete":{}}"#)
+        );
+        let txt = Message::Text(r#"{"setupComplete":{}}"#.into());
+        assert_eq!(
+            decode_ws_message(txt).unwrap().as_deref(),
+            Some(r#"{"setupComplete":{}}"#)
+        );
+        let close = Message::Close(Some(CloseFrame {
+            code: CloseCode::Invalid,
+            reason: "bad field".into(),
+        }));
+        assert!(matches!(decode_ws_message(close), Err(LiveError::Protocol(m)) if m.contains("bad field")));
     }
 
     #[test]
