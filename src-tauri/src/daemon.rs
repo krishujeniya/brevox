@@ -448,7 +448,19 @@ impl Daemon {
         let transcript = join_transcript_parts(&prior_transcript, &session.transcript());
         session.close().await;
         if transcript.trim().is_empty() {
-            return SessionOutcome::Failed("no speech detected".into());
+            let pcm = ring.lock().map(|r| r.snapshot()).unwrap_or_default();
+            let peak = audio::pcm_peak(&pcm);
+            tracing::warn!(
+                "live transcript empty (ring_bytes={}, peak={peak})",
+                pcm.len()
+            );
+            if audio::has_speech_energy(&pcm) {
+                return self.batch_fallback(&ring).await;
+            }
+            return SessionOutcome::Failed(
+                "no speech detected (mic silent — check default input / Bluetooth headset profile)"
+                    .into(),
+            );
         }
         SessionOutcome::Finalized(transcript)
     }

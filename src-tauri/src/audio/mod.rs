@@ -63,13 +63,19 @@ impl AudioRingBuffer {
         }
     }
 
-    /// Drain all buffered bytes in order (batch fallback path).
-    pub fn drain(&mut self) -> Vec<u8> {
+    /// Copy buffered bytes in order without clearing (for speech-energy checks).
+    pub fn snapshot(&self) -> Vec<u8> {
         let mut out = Vec::with_capacity(self.len);
         let start = (self.write_pos + self.capacity - self.len) % self.capacity;
         for i in 0..self.len {
             out.push(self.buf[(start + i) % self.capacity]);
         }
+        out
+    }
+
+    /// Drain all buffered bytes in order (batch fallback path).
+    pub fn drain(&mut self) -> Vec<u8> {
+        let out = self.snapshot();
         self.len = 0;
         out
     }
@@ -295,87 +301,165 @@ impl PcmEncoder {
     }
 }
 
+/// Peak absolute sample amplitude in s16le mono PCM.
+pub fn pcm_peak(pcm: &[u8]) -> i16 {
+    pcm.as_chunks::<2>()
+        .0
+        .iter()
+        .map(|b| i16::from_le_bytes(*b).saturating_abs())
+        .max()
+        .unwrap_or(0)
+}
+
+/// True when buffered audio is at least 300 ms and above the digital noise floor.
+pub fn has_speech_energy(pcm: &[u8]) -> bool {
+    pcm.len() >= CHUNK_BYTES * 3 && pcm_peak(pcm) >= 200
+}
+
+fn pick_input_config(device: &cpal::Device) -> Result<cpal::SupportedStreamConfig, CaptureError> {
+    use cpal::traits::DeviceTrait;
+    use cpal::SampleFormat;
+
+    if let Ok(ranges) = device.supported_input_configs() {
+        let mut best: Option<(u32, cpal::SupportedStreamConfig)> = None;
+        for r in ranges {
+            let fmt_rank: u32 = match r.sample_format() {
+                SampleFormat::F32 => 4,
+                SampleFormat::I16 => 3,
+                SampleFormat::I32 => 2,
+                SampleFormat::U16 => 1,
+                _ => continue,
+            };
+            let ch = r.channels();
+            if ch == 0 {
+                continue;
+            }
+            let ch_rank: u32 = match ch {
+                1 => 3,
+                2 => 2,
+                _ => 1,
+            };
+            let min_r = r.min_sample_rate().0;
+            let max_r = r.max_sample_rate().0;
+            let (chosen_rate, rate_rank) = if min_r <= TARGET_SAMPLE_RATE && TARGET_SAMPLE_RATE <= max_r {
+                (TARGET_SAMPLE_RATE, 4)
+            } else if min_r <= 48_000 && 48_000 <= max_r {
+                (48_000, 3)
+            } else if min_r <= 44_100 && 44_100 <= max_r {
+                (44_100, 2)
+            } else {
+                (max_r, 1)
+            };
+            let score = ch_rank * 100 + fmt_rank * 10 + rate_rank;
+            if best.as_ref().is_none_or(|(bs, _)| score > *bs) {
+                best = Some((score, r.with_sample_rate(cpal::SampleRate(chosen_rate))));
+            }
+        }
+        if let Some((_, cfg)) = best {
+            return Ok(cfg);
+        }
+    }
+    device.default_input_config().map_err(CaptureError::Config)
+}
+
+fn open_default_or_fallback_device(
+    host: &cpal::Host,
+) -> Result<(cpal::Device, cpal::SupportedStreamConfig), CaptureError> {
+    use cpal::traits::{DeviceTrait, HostTrait};
+
+    if let Some(dev) = host.default_input_device() {
+        if let Ok(cfg) = pick_input_config(&dev) {
+            return Ok((dev, cfg));
+        }
+    }
+    if let Ok(devices) = host.input_devices() {
+        for dev in devices {
+            let name = dev.name().unwrap_or_default();
+            if name.to_lowercase().contains("monitor") {
+                continue;
+            }
+            if let Ok(cfg) = pick_input_config(&dev) {
+                return Ok((dev, cfg));
+            }
+        }
+    }
+    Err(CaptureError::NoInputDevice)
+}
+
+fn build_mono_stream<T>(
+    device: &cpal::Device,
+    config: &cpal::StreamConfig,
+    channels: usize,
+    mut enc: PcmEncoder,
+) -> Result<cpal::Stream, CaptureError>
+where
+    T: cpal::SizedSample,
+    f32: cpal::FromSample<T>,
+{
+    use cpal::traits::DeviceTrait;
+
+    let err_fn = |err| tracing::warn!("brevox audio error: {err}");
+    device
+        .build_input_stream(
+            config,
+            move |data: &[T], _| {
+                let mono: Vec<f32> = data
+                    .chunks(channels)
+                    .map(|frame| {
+                        frame.iter().map(|s| s.to_sample::<f32>()).sum::<f32>() / channels as f32
+                    })
+                    .collect();
+                enc.feed_mono(&mono);
+            },
+            err_fn,
+            None,
+        )
+        .map_err(CaptureError::Stream)
+}
+
 /// Start capturing from the default input device (or `device_name` when
-/// Some). Returns an error on headless/no-device systems — callers must
-/// surface a fix-it message.
+/// Some). Automatically adapts to newly attached USB/Bluetooth mics.
 pub fn start_capture(device_name: Option<&str>) -> Result<CaptureHandle, CaptureError> {
     use cpal::traits::{DeviceTrait, HostTrait, StreamTrait};
 
     let host = cpal::default_host();
-    let device = match device_name {
-        Some(name) => host
-            .devices()
-            .map_err(CaptureError::Device)?
-            .find(|d| d.name().map(|n| n.contains(name)).unwrap_or(false))
-            .ok_or_else(|| CaptureError::DeviceNotFound(name.to_string()))?,
-        None => host
-            .default_input_device()
-            .ok_or(CaptureError::NoInputDevice)?,
+    let (device, supported) = match device_name {
+        Some(name) => {
+            let dev = host
+                .devices()
+                .map_err(CaptureError::Device)?
+                .find(|d| d.name().map(|n| n.contains(name)).unwrap_or(false))
+                .ok_or_else(|| CaptureError::DeviceNotFound(name.to_string()))?;
+            let cfg = pick_input_config(&dev)?;
+            (dev, cfg)
+        }
+        None => open_default_or_fallback_device(&host)?,
     };
 
-    let supported = device
-        .default_input_config()
-        .map_err(CaptureError::Config)?;
+    let dev_label = device.name().unwrap_or_else(|_| "unknown".into());
     let input_rate = supported.sample_rate().0;
     let channels = supported.channels() as usize;
     let sample_format = supported.sample_format();
     let config: cpal::StreamConfig = supported.into();
+    tracing::info!(
+        "audio capture started: device='{dev_label}' rate={input_rate}Hz channels={channels} format={sample_format:?}"
+    );
 
     let ring = Arc::new(Mutex::new(AudioRingBuffer::new()));
     let (tx, rx) = mpsc::sync_channel::<Vec<u8>>(64);
-    let err_fn = |err| eprintln!("brevox audio error: {err}");
-
-    let new_encoder = |tx: mpsc::SyncSender<Vec<u8>>| -> Result<PcmEncoder, CaptureError> {
-        Ok(PcmEncoder {
-            pipe: ResamplePipeline::new(input_rate)
-                .map_err(|e| CaptureError::Resampler(e.to_string()))?,
-            chunker: PcmChunker::new(),
-            ring: Arc::clone(&ring),
-            tx,
-        })
+    let enc = PcmEncoder {
+        pipe: ResamplePipeline::new(input_rate)
+            .map_err(|e| CaptureError::Resampler(e.to_string()))?,
+        chunker: PcmChunker::new(),
+        ring: Arc::clone(&ring),
+        tx,
     };
 
     let stream = match sample_format {
-        cpal::SampleFormat::F32 => {
-            let mut enc = new_encoder(tx)?;
-            device
-                .build_input_stream(
-                    &config,
-                    move |data: &[f32], _| {
-                        let mono: Vec<f32> = data
-                            .chunks(channels)
-                            .map(|frame| frame.iter().sum::<f32>() / channels as f32)
-                            .collect();
-                        enc.feed_mono(&mono);
-                    },
-                    err_fn,
-                    None,
-                )
-                .map_err(CaptureError::Stream)?
-        }
-        cpal::SampleFormat::I16 => {
-            let mut enc = new_encoder(tx)?;
-            device
-                .build_input_stream(
-                    &config,
-                    move |data: &[i16], _| {
-                        let mono: Vec<f32> = data
-                            .chunks(channels)
-                            .map(|frame| {
-                                frame
-                                    .iter()
-                                    .map(|s| *s as f32 / i16::MAX as f32)
-                                    .sum::<f32>()
-                                    / channels as f32
-                            })
-                            .collect();
-                        enc.feed_mono(&mono);
-                    },
-                    err_fn,
-                    None,
-                )
-                .map_err(CaptureError::Stream)?
-        }
+        cpal::SampleFormat::F32 => build_mono_stream::<f32>(&device, &config, channels, enc)?,
+        cpal::SampleFormat::I16 => build_mono_stream::<i16>(&device, &config, channels, enc)?,
+        cpal::SampleFormat::I32 => build_mono_stream::<i32>(&device, &config, channels, enc)?,
+        cpal::SampleFormat::U16 => build_mono_stream::<u16>(&device, &config, channels, enc)?,
         other => return Err(CaptureError::UnsupportedFormat(format!("{other:?}"))),
     };
 
@@ -478,6 +562,20 @@ mod tests {
         let input = vec![0.0f32, 0.5, -0.5, 1.0];
         let out = resample_to_target(&input, TARGET_SAMPLE_RATE);
         assert_eq!(out, input);
+    }
+
+    #[test]
+    fn speech_energy_distinguishes_silence_from_signal() {
+        let silent = vec![0u8; CHUNK_BYTES * 4];
+        assert_eq!(pcm_peak(&silent), 0);
+        assert!(!has_speech_energy(&silent));
+
+        let mut loud = vec![0u8; CHUNK_BYTES * 4];
+        let s = 1500i16.to_le_bytes();
+        loud[0] = s[0];
+        loud[1] = s[1];
+        assert_eq!(pcm_peak(&loud), 1500);
+        assert!(has_speech_energy(&loud));
     }
 
     #[test]
