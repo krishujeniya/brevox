@@ -13,7 +13,7 @@ use futures_util::{SinkExt, StreamExt};
 use serde::Deserialize;
 use tokio_tungstenite::tungstenite::Message;
 
-use crate::audio::{CHUNK_BYTES, DRAIN_WINDOW_MS};
+use crate::audio::DRAIN_WINDOW_MS;
 use crate::gemini::{API_BASE, LIVE_SESSION_ROLLOVER_SECS, MODEL_TRANSCRIBE_LIVE};
 
 /// Streaming event delivered to the UI / orchestrator.
@@ -137,6 +137,8 @@ struct ServerContent {
     output_transcription: Option<Transcription>,
     #[serde(rename = "turnComplete", default)]
     turn_complete: bool,
+    #[serde(rename = "generationComplete", default)]
+    generation_complete: bool,
     #[serde(default)]
     interrupted: bool,
 }
@@ -186,12 +188,13 @@ pub fn parse_server_frame(text: &str) -> ParsedFrame {
             .or(sc.output_transcription)
             .map(|t| t.text)
             .unwrap_or_default();
-        if tr.is_empty() && !sc.turn_complete && !sc.interrupted {
+        let done = sc.turn_complete || sc.generation_complete;
+        if tr.is_empty() && !done && !sc.interrupted {
             return ParsedFrame::Ignored;
         }
         return ParsedFrame::Transcript {
             cumulative: tr,
-            turn_complete: sc.turn_complete,
+            turn_complete: done,
             interrupted: sc.interrupted,
         };
     }
@@ -227,8 +230,11 @@ impl TranscriptTracker {
             }
             return Some(LiveEvent::Partial(String::new()));
         }
-        // Cumulative replace — never append.
-        self.current = cumulative.to_string();
+        // Cumulative replace — never append, and never erase buffered text
+        // when turnComplete / generationComplete arrives in a separate frame.
+        if !cumulative.is_empty() {
+            self.current = cumulative.to_string();
+        }
         if turn_complete {
             let done = std::mem::take(&mut self.current);
             if !done.is_empty() {
@@ -406,9 +412,11 @@ impl LiveSession {
             .map_err(|e| LiveError::Protocol(e.to_string()))
     }
 
-    /// Stream one 100 ms PCM chunk (CHUNK_BYTES of s16le 16 kHz mono).
+    /// Stream one PCM chunk (typically CHUNK_BYTES of s16le 16 kHz mono).
     pub async fn send_audio(&mut self, pcm: &[u8]) -> Result<(), LiveError> {
-        debug_assert_eq!(pcm.len(), CHUNK_BYTES, "chunks must be 100 ms");
+        if pcm.is_empty() {
+            return Ok(());
+        }
         self.send_json(&build_audio_message(pcm)).await
     }
 
@@ -427,9 +435,9 @@ impl LiveSession {
                 Ok(Some(Ok(msg))) => {
                     if let Some(t) = decode_ws_message(msg)? {
                         if let Some(ev) = self.handle_frame(&t) {
-                            let is_final = matches!(ev, LiveEvent::Final(_));
+                            let is_done = matches!(ev, LiveEvent::Final(_) | LiveEvent::Drained);
                             events.push(ev);
-                            if is_final {
+                            if is_done {
                                 break;
                             }
                         }
@@ -606,6 +614,7 @@ pub enum BatchError {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::audio::CHUNK_BYTES;
 
     // --- Wire format tests ---
 
@@ -748,6 +757,42 @@ mod tests {
             other => panic!("unexpected {other:?}"),
         }
         assert_eq!(t.transcript(), "add");
+    }
+
+    #[test]
+    fn generation_complete_in_separate_frame_finalizes_transcript() {
+        let mut t = TranscriptTracker::new();
+        let f1 = r#"{"serverContent":{"inputTranscription":{"text":"Fix terminal pasting."}}}"#;
+        let f2 = r#"{"serverContent":{"generationComplete":true}}"#;
+        match parse_server_frame(f1) {
+            ParsedFrame::Transcript {
+                cumulative,
+                turn_complete,
+                interrupted,
+            } => {
+                assert!(!turn_complete && !interrupted);
+                assert!(matches!(
+                    t.apply(&cumulative, turn_complete, interrupted),
+                    Some(LiveEvent::Partial(p)) if p == "Fix terminal pasting."
+                ));
+            }
+            other => panic!("unexpected {other:?}"),
+        }
+        match parse_server_frame(f2) {
+            ParsedFrame::Transcript {
+                cumulative,
+                turn_complete,
+                interrupted,
+            } => {
+                assert!(cumulative.is_empty() && turn_complete && !interrupted);
+                assert!(matches!(
+                    t.apply(&cumulative, turn_complete, interrupted),
+                    Some(LiveEvent::Final(p)) if p == "Fix terminal pasting."
+                ));
+            }
+            other => panic!("unexpected {other:?}"),
+        }
+        assert_eq!(t.transcript(), "Fix terminal pasting.");
     }
 
     #[test]

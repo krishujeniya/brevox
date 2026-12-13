@@ -21,7 +21,8 @@ pub const CHUNK_FRAMES: usize = (TARGET_SAMPLE_RATE as usize * CHUNK_MS as usize
 /// Bytes per emitted chunk.
 pub const CHUNK_BYTES: usize = CHUNK_FRAMES * BYTES_PER_SAMPLE;
 /// Drain window after stream-end so the final SMART transcript completes.
-pub const DRAIN_WINDOW_MS: u64 = 450;
+/// Gemini Live typically emits finalized inputTranscription ~600 ms after audioStreamEnd.
+pub const DRAIN_WINDOW_MS: u64 = 2500;
 
 /// Bounded ring buffer holding PCM audio in RAM only. Oldest data is
 /// dropped when full — the buffer can never exceed RING_BUFFER_BYTES.

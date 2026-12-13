@@ -74,9 +74,6 @@ struct Inner {
     config: Config,
 }
 
-/// How often the session loop polls for transcript events.
-const EVENT_POLL: Duration = Duration::from_millis(50);
-
 impl Daemon {
     /// Create the daemon: load config, spawn the pipeline worker thread.
     pub fn new() -> Arc<Self> {
@@ -403,25 +400,24 @@ impl Daemon {
                         None => break, // capture ended unexpectedly
                     }
                 }
-                _ = tokio::time::sleep(EVENT_POLL) => {
-                    if session.needs_rollover() {
-                        if replace_ws_session(&mut session, &cfg, &mut prior_transcript, true).await.is_err() {
-                            return self.batch_fallback(&ring).await;
-                        }
-                        ws_failures = 0;
-                        continue;
+                _ = tokio::time::sleep(Duration::from_secs(1)), if session.needs_rollover() => {
+                    if replace_ws_session(&mut session, &cfg, &mut prior_transcript, true).await.is_err() {
+                        return self.batch_fallback(&ring).await;
                     }
-                    match tokio::time::timeout(EVENT_POLL, session.next_event()).await {
-                        Ok(Ok(LiveEvent::Partial(t))) => {
+                    ws_failures = 0;
+                }
+                ev = session.next_event() => {
+                    match ev {
+                        Ok(LiveEvent::Partial(t)) => {
                             let combined = join_transcript_parts(&prior_transcript, &t);
                             self.set_partial(&combined);
                         }
-                        Ok(Ok(LiveEvent::Final(_))) => {
+                        Ok(LiveEvent::Final(_)) => {
                             let combined = join_transcript_parts(&prior_transcript, &session.transcript());
                             self.set_partial(&combined);
                         }
-                        Ok(Ok(LiveEvent::Drained)) | Ok(Ok(LiveEvent::Warning(_))) => {}
-                        Ok(Err(_)) => {
+                        Ok(LiveEvent::Drained) | Ok(LiveEvent::Warning(_)) => {}
+                        Err(_) => {
                             ws_failures += 1;
                             if failure_action(ws_failures, false) != FailureAction::RetryWs
                                 || replace_ws_session(&mut session, &cfg, &mut prior_transcript, false).await.is_err()
@@ -429,9 +425,21 @@ impl Daemon {
                                 return self.batch_fallback(&ring).await;
                             }
                         }
-                        Err(_) => {}
+                    }
+                    if session.needs_rollover() {
+                        if replace_ws_session(&mut session, &cfg, &mut prior_transcript, true).await.is_err() {
+                            return self.batch_fallback(&ring).await;
+                        }
+                        ws_failures = 0;
                     }
                 }
+            }
+        }
+        // Stop mic immediately, flush any already-buffered chunks, then drain.
+        drop(stream);
+        while let Ok(c) = chunk_rx.try_recv() {
+            if session.send_audio(&c).await.is_err() {
+                break;
             }
         }
         // Hybrid VAD: signal stream end, drain for final transcript.
@@ -439,7 +447,6 @@ impl Daemon {
         let _ = session.drain().await;
         let transcript = join_transcript_parts(&prior_transcript, &session.transcript());
         session.close().await;
-        drop(stream); // stops mic stream, frees ring buffer
         if transcript.trim().is_empty() {
             return SessionOutcome::Failed("no speech detected".into());
         }
