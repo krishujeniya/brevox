@@ -5,7 +5,7 @@
 use tauri::{
     image::Image,
     menu::{Menu, MenuItem, Submenu},
-    tray::TrayIconBuilder,
+    tray::{MouseButton, MouseButtonState, TrayIconBuilder, TrayIconEvent},
     AppHandle, Emitter, Manager, WebviewUrl, WebviewWindowBuilder,
 };
 
@@ -199,6 +199,7 @@ fn build_menu(app: &AppHandle, daemon: &Daemon) -> tauri::Result<Menu<tauri::Wry
 pub fn build_tray(app: &AppHandle, daemon: &std::sync::Arc<Daemon>) -> tauri::Result<()> {
     let snap = daemon.snapshot();
     let menu = build_menu(app, daemon)?;
+    let daemon_for_tray = std::sync::Arc::clone(daemon);
     let daemon = std::sync::Arc::clone(daemon);
     let app_handle = app.clone();
     TrayIconBuilder::with_id("main")
@@ -206,6 +207,16 @@ pub fn build_tray(app: &AppHandle, daemon: &std::sync::Arc<Daemon>) -> tauri::Re
         .tooltip("Brevox — voice to prompt")
         .menu(&menu)
         .show_menu_on_left_click(false)
+        .on_tray_icon_event(move |_tray, event| {
+            if let TrayIconEvent::Click {
+                button: MouseButton::Left,
+                button_state: MouseButtonState::Up,
+                ..
+            } = event
+            {
+                daemon_for_tray.toggle();
+            }
+        })
         .on_menu_event(move |app, event| {
             let id = event.id.as_ref();
             if let Some(slug) = id.strip_prefix("mode:") {

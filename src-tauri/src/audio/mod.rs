@@ -285,6 +285,13 @@ struct PcmEncoder {
 impl PcmEncoder {
     fn feed_mono(&mut self, mono: &[f32]) {
         let resampled = self.pipe.process(mono);
+        self.push_resampled(&resampled);
+    }
+
+    fn push_resampled(&mut self, resampled: &[f32]) {
+        if resampled.is_empty() {
+            return;
+        }
         let pcm: Vec<u8> = resampled
             .iter()
             .flat_map(|s| {
@@ -297,6 +304,16 @@ impl PcmEncoder {
         }
         for chunk in self.chunker.push(&pcm) {
             let _ = self.tx.try_send(chunk);
+        }
+    }
+}
+
+impl Drop for PcmEncoder {
+    fn drop(&mut self) {
+        let tail = self.pipe.flush();
+        self.push_resampled(&tail);
+        if let Some(rem) = self.chunker.flush() {
+            let _ = self.tx.try_send(rem);
         }
     }
 }

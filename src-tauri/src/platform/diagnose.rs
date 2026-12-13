@@ -154,19 +154,20 @@ pub fn run_diagnose(gemini_check: bool) -> DiagnoseReport {
 }
 
 fn probe_microphone() -> MicReport {
-    // cpal-free probe: arecord -l lists ALSA devices when present.
-    if let Ok(out) = Command::new("arecord").args(["-l"]).output() {
+    // 1. Prefer PipeWire/PulseAudio default source (matches cpal "default",
+    //    including newly connected USB / Bluetooth HFP mics).
+    if let Ok(out) = Command::new("pactl").args(["get-default-source"]).output() {
         if out.status.success() {
-            let text = String::from_utf8_lossy(&out.stdout);
-            if let Some(first) = text.lines().find(|l| l.contains("card")) {
+            let name = String::from_utf8_lossy(&out.stdout).trim().to_string();
+            if !name.is_empty() && !name.contains(".monitor") {
                 return MicReport {
-                    default_device: Some(first.to_string()),
-                    note: "ALSA devices enumerated via arecord".into(),
+                    default_device: Some(name),
+                    note: "PipeWire/PulseAudio default source (pactl)".into(),
                 };
             }
         }
     }
-    // Fallback: PipeWire/PulseAudio source that isn't a monitor.
+    // 2. Fallback: any non-monitor PipeWire/PulseAudio capture source.
     if let Ok(out) = Command::new("pactl")
         .args(["list", "sources", "short"])
         .output()
@@ -178,6 +179,18 @@ fn probe_microphone() -> MicReport {
                 return MicReport {
                     default_device: Some(name),
                     note: "capture source via PipeWire/PulseAudio (pactl)".into(),
+                };
+            }
+        }
+    }
+    // 3. Fallback: ALSA devices via arecord -l.
+    if let Ok(out) = Command::new("arecord").args(["-l"]).output() {
+        if out.status.success() {
+            let text = String::from_utf8_lossy(&out.stdout);
+            if let Some(first) = text.lines().find(|l| l.contains("card")) {
+                return MicReport {
+                    default_device: Some(first.to_string()),
+                    note: "ALSA devices enumerated via arecord".into(),
                 };
             }
         }
