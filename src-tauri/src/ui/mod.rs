@@ -76,7 +76,7 @@ pub fn create_pill(app: &AppHandle) -> tauri::Result<()> {
         x = area.position.x as f64 + (area.size.width as f64 - w) / 2.0;
         y = area.position.y as f64 + area.size.height as f64 - h - 24.0;
     }
-    let pill = WebviewWindowBuilder::new(app, WINDOW_PILL, WebviewUrl::App("index.html".into()))
+    let _pill = WebviewWindowBuilder::new(app, WINDOW_PILL, WebviewUrl::App("index.html".into()))
         .title("Brevox")
         .inner_size(w, h)
         .position(x, y)
@@ -86,8 +86,8 @@ pub fn create_pill(app: &AppHandle) -> tauri::Result<()> {
         .resizable(false)
         .visible(true)
         .focused(false)
+        .focusable(PILL_FOCUSABLE)
         .build()?;
-    let _ = pill.set_focusable(false);
     Ok(())
 }
 

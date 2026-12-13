@@ -14,7 +14,9 @@ use tokio::sync::mpsc;
 
 use crate::audio;
 use crate::gemini::architect::{ArchitectClient, StructureRequest};
-use crate::gemini::live::{batch_transcribe_model, LiveConfig, LiveEvent, LiveSession};
+use crate::gemini::live::{
+    batch_transcribe_model, failure_action, FailureAction, LiveConfig, LiveEvent, LiveSession,
+};
 use crate::modes;
 use crate::platform::{self, input, ActiveWindow};
 use crate::storage::{self, Config, HistoryEntry};
@@ -314,9 +316,9 @@ impl Daemon {
             }
         };
 
-        // 3. Connect Live WS.
+        // 3. Connect Live WS (retry once before surfacing error).
         let cfg = self.live_config(&api_key);
-        let mut session = match LiveSession::connect(cfg).await {
+        let session = match connect_live_with_retry(cfg.clone()).await {
             Ok(s) => s,
             Err(e) => {
                 self.set_phase(Phase::Error, Some(format!("Gemini Live: {e}")));
@@ -326,7 +328,7 @@ impl Daemon {
 
         self.set_phase(Phase::Recording, None);
         let parts = audio::split_capture(capture);
-        let result = self.session_loop(&mut session, parts, cmd_rx).await;
+        let result = self.session_loop(session, cfg, parts, cmd_rx).await;
         let outcome = match result {
             SessionOutcome::Finalized(transcript) => self.finish_pipeline(transcript).await,
             SessionOutcome::Cancelled => Ok(()),
@@ -351,10 +353,11 @@ impl Daemon {
     }
 
     /// Pump audio chunks + poll transcript events until Stop/Cancel.
-    /// Returns the finalized transcript on Stop, or an outcome marker.
+    /// Enforces 9-minute rollover and the WS retry-once -> batch fallback chain.
     async fn session_loop(
         self: &Arc<Self>,
-        session: &mut LiveSession,
+        mut session: LiveSession,
+        cfg: LiveConfig,
         parts: audio::CaptureParts,
         cmd_rx: &mut mpsc::UnboundedReceiver<Command>,
     ) -> SessionOutcome {
@@ -373,6 +376,9 @@ impl Daemon {
             }
         });
 
+        let mut prior_transcript = String::new();
+        let mut ws_failures: u32 = 0;
+
         loop {
             tokio::select! {
                 cmd = cmd_rx.recv() => {
@@ -386,22 +392,43 @@ impl Daemon {
                     match chunk {
                         Some(c) => {
                             if session.send_audio(&c).await.is_err() {
-                                // WS died mid-utterance: fall back to batch.
-                                return self.batch_fallback(&ring).await;
+                                ws_failures += 1;
+                                if failure_action(ws_failures, false) != FailureAction::RetryWs
+                                    || replace_ws_session(&mut session, &cfg, &mut prior_transcript, false).await.is_err()
+                                {
+                                    return self.batch_fallback(&ring).await;
+                                }
                             }
                         }
                         None => break, // capture ended unexpectedly
                     }
                 }
                 _ = tokio::time::sleep(EVENT_POLL) => {
+                    if session.needs_rollover() {
+                        if replace_ws_session(&mut session, &cfg, &mut prior_transcript, true).await.is_err() {
+                            return self.batch_fallback(&ring).await;
+                        }
+                        ws_failures = 0;
+                        continue;
+                    }
                     match tokio::time::timeout(EVENT_POLL, session.next_event()).await {
-                        Ok(Ok(LiveEvent::Partial(t))) => self.set_partial(&t),
-                        Ok(Ok(LiveEvent::Final(t))) => {
-                            // Turn finalized; keep latest for end-of-session join.
-                            self.set_partial(&t);
+                        Ok(Ok(LiveEvent::Partial(t))) => {
+                            let combined = join_transcript_parts(&prior_transcript, &t);
+                            self.set_partial(&combined);
+                        }
+                        Ok(Ok(LiveEvent::Final(_))) => {
+                            let combined = join_transcript_parts(&prior_transcript, &session.transcript());
+                            self.set_partial(&combined);
                         }
                         Ok(Ok(LiveEvent::Drained)) | Ok(Ok(LiveEvent::Warning(_))) => {}
-                        Ok(Err(_)) => return self.batch_fallback(&ring).await,
+                        Ok(Err(_)) => {
+                            ws_failures += 1;
+                            if failure_action(ws_failures, false) != FailureAction::RetryWs
+                                || replace_ws_session(&mut session, &cfg, &mut prior_transcript, false).await.is_err()
+                            {
+                                return self.batch_fallback(&ring).await;
+                            }
+                        }
                         Err(_) => {}
                     }
                 }
@@ -410,7 +437,8 @@ impl Daemon {
         // Hybrid VAD: signal stream end, drain for final transcript.
         let _ = session.send_stream_end().await;
         let _ = session.drain().await;
-        let transcript = session.transcript();
+        let transcript = join_transcript_parts(&prior_transcript, &session.transcript());
+        session.close().await;
         drop(stream); // stops mic stream, frees ring buffer
         if transcript.trim().is_empty() {
             return SessionOutcome::Failed("no speech detected".into());
@@ -511,6 +539,42 @@ impl Daemon {
             });
         }
         Ok(())
+    }
+}
+
+async fn connect_live_with_retry(cfg: LiveConfig) -> Result<LiveSession, String> {
+    match LiveSession::connect(cfg.clone()).await {
+        Ok(s) => Ok(s),
+        Err(_) => LiveSession::connect(cfg).await.map_err(|e| e.to_string()),
+    }
+}
+
+async fn replace_ws_session(
+    session: &mut LiveSession,
+    cfg: &LiveConfig,
+    prior_transcript: &mut String,
+    drain_before_close: bool,
+) -> Result<(), ()> {
+    if drain_before_close {
+        let _ = session.send_stream_end().await;
+        let _ = session.drain().await;
+    }
+    *prior_transcript = join_transcript_parts(prior_transcript, &session.transcript());
+    match LiveSession::connect(cfg.clone()).await {
+        Ok(next) => {
+            let old = std::mem::replace(session, next);
+            old.close().await;
+            Ok(())
+        }
+        Err(_) => Err(()),
+    }
+}
+
+fn join_transcript_parts(prefix: &str, suffix: &str) -> String {
+    match (prefix.trim(), suffix.trim()) {
+        ("", s) => s.to_string(),
+        (p, "") => p.to_string(),
+        (p, s) => format!("{p} {s}"),
     }
 }
 
@@ -781,5 +845,13 @@ mod tests {
             scrub_secrets("author: Jane key: is fine"),
             "author: Jane key: is fine"
         );
+    }
+
+    #[test]
+    fn join_transcript_parts_handles_empty_and_nonempty() {
+        assert_eq!(join_transcript_parts("", "hello"), "hello");
+        assert_eq!(join_transcript_parts("hello", ""), "hello");
+        assert_eq!(join_transcript_parts("hello", "world"), "hello world");
+        assert_eq!(join_transcript_parts("  ", "  "), "");
     }
 }

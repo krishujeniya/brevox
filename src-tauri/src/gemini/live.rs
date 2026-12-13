@@ -131,6 +131,8 @@ struct ServerMessage {
 struct ServerContent {
     #[serde(rename = "inputTranscription", default)]
     input_transcription: Option<Transcription>,
+    #[serde(rename = "interimInputTranscription", default)]
+    interim_input_transcription: Option<Transcription>,
     #[serde(rename = "outputTranscription", default)]
     output_transcription: Option<Transcription>,
     #[serde(rename = "turnComplete", default)]
@@ -176,10 +178,11 @@ pub fn parse_server_frame(text: &str) -> ParsedFrame {
         return ParsedFrame::SetupComplete;
     }
     if let Some(sc) = msg.server_content {
-        // Prefer inputTranscription (the user's speech); fall back to
-        // outputTranscription for models that transcribe via output.
+        // Prefer finalized inputTranscription, then speculative
+        // interimInputTranscription, then outputTranscription.
         let tr = sc
             .input_transcription
+            .or(sc.interim_input_transcription)
             .or(sc.output_transcription)
             .map(|t| t.text)
             .unwrap_or_default();
@@ -671,6 +674,36 @@ mod tests {
             other => panic!("unexpected {other:?}"),
         }
         assert_eq!(t.transcript(), "add a retry loop");
+    }
+
+    #[test]
+    fn interim_transcription_updates_partial_and_final_replaces() {
+        let mut t = TranscriptTracker::new();
+        let f_interim = r#"{"serverContent":{"interimInputTranscription":{"text":"uh add"}}}"#;
+        let f_final = r#"{"serverContent":{"inputTranscription":{"text":"add"},"turnComplete":true}}"#;
+        match parse_server_frame(f_interim) {
+            ParsedFrame::Transcript {
+                cumulative,
+                turn_complete,
+                interrupted,
+            } => {
+                assert!(!turn_complete && !interrupted);
+                assert!(matches!(t.apply(&cumulative, false, false), Some(LiveEvent::Partial(p)) if p == "uh add"));
+            }
+            other => panic!("unexpected {other:?}"),
+        }
+        match parse_server_frame(f_final) {
+            ParsedFrame::Transcript {
+                cumulative,
+                turn_complete,
+                interrupted,
+            } => {
+                assert!(turn_complete && !interrupted);
+                assert!(matches!(t.apply(&cumulative, true, false), Some(LiveEvent::Final(p)) if p == "add"));
+            }
+            other => panic!("unexpected {other:?}"),
+        }
+        assert_eq!(t.transcript(), "add");
     }
 
     #[test]
