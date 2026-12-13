@@ -81,12 +81,14 @@ pub fn build_setup_message(cfg: &LiveConfig) -> serde_json::Value {
             "model": format!("models/{model}"),
             "generationConfig": {
                 "responseModalities": ["TEXT"],
-                "inputAudioTranscription": transcription,
             },
+            "inputAudioTranscription": transcription,
             "realtimeInputConfig": {
                 "activityHandling": if cfg.hybrid_vad { "START_OF_ACTIVITY_INTERRUPTS" } else { "NO_INTERRUPTION" },
+                // Hybrid VAD keeps server-side detection enabled so client
+                // audioStreamEnd finalizes turns early with server VAD fallback.
                 "automaticActivityDetection": {
-                    "disabled": cfg.hybrid_vad,
+                    "disabled": false,
                     "startOfSpeechSensitivity": "START_SENSITIVITY_HIGH",
                     "endOfSpeechSensitivity": "END_SENSITIVITY_HIGH",
                     "prefixPaddingMs": 20,
@@ -317,6 +319,14 @@ pub fn failure_action(ws_failures: u32, batch_attempted: bool) -> FailureAction 
 type WsStream =
     tokio_tungstenite::WebSocketStream<tokio_tungstenite::MaybeTlsStream<tokio::net::TcpStream>>;
 
+/// Build the Gemini Live API WebSocket endpoint URL.
+pub fn ws_url(api_key: &str) -> String {
+    let ws_base = API_BASE.replacen("https://", "wss://", 1);
+    format!(
+        "{ws_base}/ws/google.ai.generativelanguage.v1beta.GenerativeService.BidiGenerateContent?key={api_key}"
+    )
+}
+
 /// An active live transcription session.
 pub struct LiveSession {
     ws: WsStream,
@@ -330,10 +340,7 @@ pub struct LiveSession {
 impl LiveSession {
     /// Connect to the Live API and send the setup message.
     pub async fn connect(config: LiveConfig) -> Result<Self, LiveError> {
-        let url = format!(
-            "{API_BASE}/ws/google.ai.generativelanguage.v1beta.GenerativeService.BidiGenerateContent?key={}",
-            config.api_key
-        );
+        let url = ws_url(&config.api_key);
         let (ws, _resp) = tokio_tungstenite::connect_async(&url)
             .await
             .map_err(|e| LiveError::Connect(e.to_string()))?;
@@ -588,14 +595,23 @@ mod tests {
         };
         let v = build_setup_message(&cfg);
         assert_eq!(v["setup"]["model"], "models/gemini-3.5-transcribe-live");
+        assert!(v["setup"]["generationConfig"]["inputAudioTranscription"].is_null());
+        assert_eq!(v["setup"]["inputAudioTranscription"]["mode"], "smart");
         assert_eq!(
-            v["setup"]["generationConfig"]["inputAudioTranscription"]["mode"],
-            "smart"
-        );
-        assert_eq!(
-            v["setup"]["generationConfig"]["inputAudioTranscription"]["customVocabulary"][0],
+            v["setup"]["inputAudioTranscription"]["customVocabulary"][0],
             "tokio"
         );
+        assert_eq!(
+            v["setup"]["realtimeInputConfig"]["automaticActivityDetection"]["disabled"],
+            false
+        );
+    }
+
+    #[test]
+    fn ws_url_uses_wss_scheme() {
+        let url = ws_url("test-key");
+        assert!(url.starts_with("wss://generativelanguage.googleapis.com/ws/"));
+        assert!(url.ends_with("?key=test-key"));
     }
 
     #[test]
