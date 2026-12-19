@@ -116,4 +116,9 @@ jobs:
       - name: Python eval script and shell syntax
         run: |
           python3 -m py_compile scripts/eval-prompts.py
+          sh -n scripts/install.sh
+          sh scripts/install.sh --dry-run --version v0.1.0 --method appimage
           bash -n scripts/check-budgets.sh scripts/install-linux.sh scripts/run-dev.sh scripts/toggle-brevox.sh .github/TBs/ci-ephemeral.sh
+          if command -v pwsh >/dev/null 2>&1; then
+            pwsh -NoProfile -Command '$p = (Resolve-Path "scripts/install.ps1").Path; $errs = $null; [System.Management.Automation.Language.Parser]::ParseFile($p, [ref]$null, [ref]$errs) | Out-Null; if ($errs.Count -gt 0) { $errs | ForEach-Object { Write-Error $_ }; exit 1 }'
+          fi
