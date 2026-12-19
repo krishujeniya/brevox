@@ -41,7 +41,7 @@ export function HeroSection() {
       />
 
       <div className="relative mx-auto grid max-w-[1280px] items-center gap-12 px-5 sm:px-8 lg:grid-cols-[1.06fr_0.94fr] lg:gap-14 lg:px-12">
-        <div>
+        <div className="min-w-0">
           <span className="mb-5 inline-flex items-center gap-2 rounded-full border border-[var(--line-light)] bg-white/90 px-3.5 py-1.5 font-mono text-[11px] uppercase tracking-[0.12em] text-[var(--ink-muted-light)]">
             <span
               className="h-1.5 w-1.5 rounded-full bg-[#050505]"
@@ -105,7 +105,7 @@ export function HeroSection() {
             <button
               type="button"
               onClick={() => openInstall(target.installTab)}
-              className="font-medium text-[#050505] underline underline-offset-4 transition-opacity hover:opacity-70"
+              className="whitespace-nowrap font-medium text-[#050505] underline underline-offset-4 transition-opacity hover:opacity-70"
             >
               Other formats &amp; SHA-256
             </button>
@@ -113,13 +113,13 @@ export function HeroSection() {
         </div>
 
         {/* Interactive monochrome pill + copyable one-line install command */}
-        <div className="relative flex flex-col items-center justify-center rounded-3xl border border-[var(--line-light)] bg-white/85 px-5 py-10 backdrop-blur-sm sm:px-8 sm:py-12">
+        <div className="relative flex min-w-0 flex-col items-center justify-center rounded-3xl border border-[var(--line-light)] bg-white/85 px-5 py-10 backdrop-blur-sm sm:px-8 sm:py-12">
           <div
             aria-hidden="true"
             className="pointer-events-none absolute inset-x-10 top-6 h-px bg-gradient-to-r from-transparent via-black/10 to-transparent"
           />
 
-          <div className="mb-3 font-mono text-[10.5px] uppercase tracking-[0.14em] text-[var(--ink-muted-light)]">
+          <div className="mb-3 text-center font-mono text-[10.5px] uppercase tracking-[0.14em] text-[var(--ink-muted-light)]">
             Click pill to copy install command
           </div>
 
@@ -128,14 +128,14 @@ export function HeroSection() {
             onClick={copyOneLineCommand}
             aria-live="polite"
             title={`Copy ${target.commandLabel} one-line install command`}
-            className="pill-studio-shadow mb-6 inline-flex cursor-pointer items-center gap-3.5 rounded-full border border-[#262626] bg-[#050505] py-2.5 pr-5 pl-2.5 text-white transition-transform hover:-translate-y-0.5 active:translate-y-0"
+            className="pill-studio-shadow mb-6 inline-flex max-w-full shrink-0 cursor-pointer items-center gap-3 whitespace-nowrap rounded-full border border-[#262626] bg-[#050505] py-2.5 pr-7 pl-2.5 text-white transition-transform hover:-translate-y-0.5 active:translate-y-0"
           >
             <span className="inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-white font-display text-[15px] font-bold text-[#050505]">
               B
             </span>
             <span
               aria-hidden="true"
-              className="inline-flex h-4 items-center gap-[3px]"
+              className="inline-flex h-4 shrink-0 items-center gap-[3px]"
             >
               <span className="pill-wave-bar h-1.5 w-[2px] rounded-full bg-white" />
               <span className="pill-wave-bar h-3 w-[2px] rounded-full bg-white" />
@@ -143,11 +143,11 @@ export function HeroSection() {
               <span className="pill-wave-bar h-2.5 w-[2px] rounded-full bg-white" />
               <span className="pill-wave-bar h-1.5 w-[2px] rounded-full bg-white" />
             </span>
-            <span className="inline-flex items-center gap-1.5 whitespace-nowrap font-mono text-[11px] tracking-[0.04em] text-[#f4f4f5]">
+            <span className="inline-flex shrink-0 items-center gap-1.5 whitespace-nowrap pr-2 font-mono text-[11px] text-[#f4f4f5]">
               {hotkeyCopied ? (
                 <>
                   <Check className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
-                  <span>Command copied!</span>
+                  <span>Copied!</span>
                 </>
               ) : (
                 <span className="text-[#a8a8a8]">Ctrl+Shift+Space</span>
@@ -156,16 +156,16 @@ export function HeroSection() {
           </button>
 
           {/* Dark console box containing the OS-aware one-line install command */}
-          <div className="w-full max-w-[480px]">
+          <div className="w-full max-w-[480px] min-w-0">
             <div className="rounded-2xl border border-[#262626] bg-[#0c0c0c] p-3 shadow-[0_24px_40px_-24px_rgba(5,5,5,0.45)]">
-              <div className="rounded-xl border border-[#2a2a2a] bg-[#050505] p-4">
-                <div className="mb-2.5 flex items-center justify-between gap-3 border-b border-white/10 pb-2.5">
+              <div className="min-w-0 rounded-xl border border-[#2a2a2a] bg-[#050505] p-4">
+                <div className="mb-2.5 flex flex-wrap items-center justify-between gap-2 border-b border-white/10 pb-2.5">
                   <span className="font-mono text-[10.5px] uppercase tracking-[0.1em] text-[#a8a8a8]">
                     {target.commandLabel} · One-line install
                   </span>
                   <CopyButton text={target.oneLineCommand} />
                 </div>
-                <pre className="overflow-x-auto pb-0.5 font-mono text-[11.5px] leading-relaxed text-[#f5f5f5]">
+                <pre className="w-full max-w-full overflow-x-auto pb-0.5 font-mono text-[11.5px] leading-relaxed text-[#f5f5f5]">
                   <code>{target.oneLineCommand}</code>
                 </pre>
               </div>
