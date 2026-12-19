@@ -2,6 +2,7 @@
 
 import Link from "next/link";
 import { useEffect, useRef, useState } from "react";
+import { Check, Copy } from "lucide-react";
 import "@/app/original-stage.css";
 import { copyTextToClipboard } from "@/lib/clipboard";
 import { usePlatformTarget } from "@/lib/platform-download";
@@ -81,21 +82,51 @@ export function OriginalHome() {
   const [pipeStep, setPipeStep] = useState(PIPELINE_STAGES.length - 1);
   const pipeTimersRef = useRef<Array<ReturnType<typeof setTimeout>>>([]);
   const [selectedMode, setSelectedMode] = useState<string>(PROMPT_MODES[0].id);
-  const [copiedState, setCopiedState] = useState<"none" | "pill" | "bar">("none");
+  const [copied, setCopied] = useState(false);
   const copyTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const commandRef = useRef<string>(target.oneLineCommand);
 
   useEffect(() => {
+    commandRef.current = target.oneLineCommand;
+  }, [target.oneLineCommand]);
+
+  useEffect(() => {
+    const triggerCopy = async () => {
+      await copyTextToClipboard(commandRef.current);
+      setCopied(true);
+      if (copyTimerRef.current !== null) clearTimeout(copyTimerRef.current);
+      copyTimerRef.current = setTimeout(() => setCopied(false), 1800);
+    };
+
+    const onKeyDown = (ev: KeyboardEvent) => {
+      const el = ev.target as HTMLElement | null;
+      const isEditable =
+        el !== null &&
+        (el.tagName === "INPUT" ||
+          el.tagName === "TEXTAREA" ||
+          el.tagName === "SELECT" ||
+          el.isContentEditable);
+      if (isEditable) return;
+
+      if ((ev.ctrlKey || ev.metaKey) && ev.shiftKey && ev.code === "Space") {
+        ev.preventDefault();
+        void triggerCopy();
+      }
+    };
+
+    window.addEventListener("keydown", onKeyDown);
     return () => {
+      window.removeEventListener("keydown", onKeyDown);
       for (const id of pipeTimersRef.current) clearTimeout(id);
       if (copyTimerRef.current !== null) clearTimeout(copyTimerRef.current);
     };
   }, []);
 
-  async function handleCopyCommand(source: "pill" | "bar") {
-    await copyTextToClipboard(target.oneLineCommand);
-    setCopiedState(source);
+  async function handleCopyCommand() {
+    await copyTextToClipboard(commandRef.current);
+    setCopied(true);
     if (copyTimerRef.current !== null) clearTimeout(copyTimerRef.current);
-    copyTimerRef.current = setTimeout(() => setCopiedState("none"), 1600);
+    copyTimerRef.current = setTimeout(() => setCopied(false), 1800);
   }
 
   function runPipelineDemo() {
@@ -597,15 +628,16 @@ export function OriginalHome() {
             <div className="layer z-mid" ref={s1MidRef}>
               <div className="s1-console-wrap">
                 <div className="s1-desk-object">
-                  <div ref={s1InteractiveRef} className="s1-interactive flex flex-col items-center">
-                    <button
-                      type="button"
-                      className="brevox-pill-float"
-                      aria-live="polite"
-                      title={`Click to copy ${target.commandLabel} one-line install command`}
-                      onClick={() => handleCopyCommand("pill")}
+                  <div ref={s1InteractiveRef} className="s1-interactive">
+                    <div
+                      className={`brevox-single-bar${copied ? " is-copied" : ""}`}
+                      role="group"
+                      aria-label="One-line install command"
+                      title={`Click or press Ctrl+Shift+Space to copy (${target.commandLabel})`}
                     >
-                      <span className="pill-b-glyph">B</span>
+                      <span className="pill-b-glyph" aria-hidden="true">
+                        B
+                      </span>
                       <span className="pill-wave" aria-hidden="true">
                         <span />
                         <span />
@@ -613,68 +645,32 @@ export function OriginalHome() {
                         <span />
                         <span />
                       </span>
-                      <span
-                        className={`pill-hotkey${copiedState === "pill" ? " is-copied" : ""}`}
-                      >
-                        {copiedState === "pill" ? "Copied!" : "Ctrl+Shift+Space"}
-                      </span>
-                    </button>
-
-                    <div className="s1-cmd-bar" aria-label="One-line install command">
-                      <code className="s1-cmd-code">{target.oneLineCommand}</code>
                       <button
                         type="button"
-                        className="copy-btn"
-                        data-copied={copiedState === "bar" ? "true" : undefined}
-                        onClick={() => handleCopyCommand("bar")}
+                        className="s1-bar-cmd-btn"
+                        onClick={handleCopyCommand}
+                        aria-label={`Copy ${target.commandLabel} install command`}
                       >
-                        {copiedState === "bar" ? "Copied" : "Copy"}
+                        <code className="s1-bar-cmd">
+                          {copied ? "Copied to clipboard!" : target.oneLineCommand}
+                        </code>
+                      </button>
+                      <button
+                        type="button"
+                        className="s1-bar-copy-icon"
+                        onClick={handleCopyCommand}
+                        aria-label={copied ? "Copied" : "Copy install command"}
+                        aria-live="polite"
+                        data-copied={copied ? "true" : undefined}
+                      >
+                        {copied ? (
+                          <Check className="h-4 w-4" aria-hidden="true" />
+                        ) : (
+                          <Copy className="h-4 w-4" aria-hidden="true" />
+                        )}
                       </button>
                     </div>
                   </div>
-
-                  <svg
-                    viewBox="0 0 720 180"
-                    aria-hidden="true"
-                    style={{
-                      width: "100%",
-                      height: "auto",
-                      display: "block",
-                      filter: "drop-shadow(0 28px 40px rgba(5,5,5,0.14))",
-                    }}
-                  >
-                    <rect
-                      x="60"
-                      y="28"
-                      width="600"
-                      height="112"
-                      rx="18"
-                      fill="#0d0d0d"
-                      stroke="#262626"
-                      strokeWidth="1.5"
-                    />
-                    <rect
-                      x="84"
-                      y="48"
-                      width="552"
-                      height="72"
-                      rx="10"
-                      fill="#151515"
-                      stroke="#2a2a2a"
-                      strokeWidth="1"
-                    />
-                    <g stroke="#343434" strokeWidth="2" strokeLinecap="round">
-                      <line x1="118" y1="70" x2="118" y2="98" />
-                      <line x1="132" y1="64" x2="132" y2="104" />
-                      <line x1="146" y1="70" x2="146" y2="98" />
-                      <line x1="574" y1="70" x2="574" y2="98" />
-                      <line x1="588" y1="64" x2="588" y2="104" />
-                      <line x1="602" y1="70" x2="602" y2="98" />
-                    </g>
-                    <rect x="270" y="79" width="180" height="10" rx="5" fill="#262626" />
-                    <rect x="318" y="79" width="84" height="10" rx="5" fill="#ffffff" />
-                    <rect x="16" y="140" width="688" height="14" rx="7" fill="#dcdcdc" />
-                  </svg>
                 </div>
               </div>
             </div>
@@ -854,9 +850,9 @@ export function OriginalHome() {
               type="button"
               className="inline-kbd-btn"
               title={`Click to copy ${target.commandLabel} one-line install command`}
-              onClick={() => handleCopyCommand("pill")}
+              onClick={handleCopyCommand}
             >
-              {copiedState === "pill" ? "Copied!" : "Ctrl+Shift+Space"}
+              {copied ? "Copied!" : "Ctrl+Shift+Space"}
             </button>{" "}
             or click the top-center <strong>B</strong> pill to capture speech, format it
             cleanly, and paste straight into any app.
