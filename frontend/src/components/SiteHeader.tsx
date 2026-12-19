@@ -41,8 +41,8 @@ export function SiteHeader() {
     <header
       className={`fixed top-0 right-0 left-0 z-40 border-b backdrop-blur-md transition-colors duration-200 ${
         isDark
-          ? "border-white/10 bg-[#050505]/88 text-[#f4f4f5]"
-          : "border-[var(--line-light)] bg-[#f7f7f7]/90 text-[#050505]"
+          ? "border-white/10 bg-[#050505]/95 text-[#f4f4f5]"
+          : "border-[var(--line-light)] bg-[#f7f7f7]/96 text-[#050505]"
       }`}
     >
       <div className="mx-auto flex h-16 max-w-[1400px] items-center justify-between px-5 sm:px-8 lg:px-12">
@@ -99,7 +99,7 @@ export function SiteHeader() {
           <button
             type="button"
             onClick={() => openInstall()}
-            className={`rounded-full px-4 py-2 text-[13px] font-medium transition-all hover:-translate-y-px hover:opacity-90 ${
+            className={`whitespace-nowrap rounded-full px-4 py-2 text-[13px] font-medium transition-all hover:-translate-y-px hover:opacity-90 ${
               isDark ? "bg-white text-[#050505]" : "bg-[#050505] text-white"
             }`}
           >

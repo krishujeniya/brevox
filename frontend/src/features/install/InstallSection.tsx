@@ -69,16 +69,16 @@ export function InstallSection() {
             <button
               type="button"
               onClick={() => openInstall(activeTab)}
-              className="inline-flex items-center gap-2 rounded-full border border-[#050505] bg-[#050505] px-6 py-3 text-sm font-medium text-white transition-all hover:-translate-y-px hover:opacity-88"
+              className="inline-flex shrink-0 items-center gap-2 whitespace-nowrap rounded-full border border-[#050505] bg-[#050505] px-6 py-3 text-sm font-medium text-white transition-all hover:-translate-y-px hover:opacity-88"
             >
-              <Download className="h-4 w-4" aria-hidden="true" />
+              <Download className="h-4 w-4 shrink-0" aria-hidden="true" />
               <span>Download Brevox {VERSION_LABEL}</span>
             </button>
             <a
               href={LINKS.releases}
               target="_blank"
               rel="noopener noreferrer"
-              className="inline-flex items-center gap-1.5 rounded-full border border-[var(--line-light)] bg-white px-6 py-3 text-sm font-medium text-[#050505] transition-all hover:-translate-y-px hover:border-[#050505]"
+              className="inline-flex shrink-0 items-center gap-1.5 whitespace-nowrap rounded-full border border-[var(--line-light)] bg-white px-6 py-3 text-sm font-medium text-[#050505] transition-all hover:-translate-y-px hover:border-[#050505]"
             >
               <span>All Releases</span>
               <ArrowUpRight className="h-4 w-4" aria-hidden="true" />
@@ -105,7 +105,7 @@ export function InstallSection() {
                   tabIndex={selected ? 0 : -1}
                   onClick={() => setActiveTab(tab.id)}
                   onKeyDown={(e) => handleKeyDown(e, idx)}
-                  className={`rounded-full border px-3.5 py-1.5 text-[13px] font-medium transition-colors ${
+                  className={`whitespace-nowrap rounded-full border px-3.5 py-1.5 text-[13px] font-medium transition-colors ${
                     selected
                       ? "border-[#050505] bg-[#050505] text-white"
                       : "border-transparent text-[var(--ink-muted-light)] hover:border-[var(--line-light)] hover:text-[#050505]"
@@ -124,7 +124,7 @@ export function InstallSection() {
             className="p-5 sm:p-6"
           >
             <div className="mb-3.5 flex flex-col justify-between gap-3 rounded-xl bg-[#050505] px-4 py-3.5 text-[#f5f5f5] sm:flex-row sm:items-center">
-              <code className="break-all font-mono text-[12.5px] leading-relaxed">
+              <code className="overflow-x-auto whitespace-nowrap font-mono text-[12px] leading-relaxed">
                 {current.command}
               </code>
               <CopyButton text={current.command} />

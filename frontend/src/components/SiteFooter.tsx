@@ -157,7 +157,7 @@ export function SiteFooter() {
           <button
             type="button"
             onClick={scrollToTop}
-            className="inline-flex items-center gap-2 text-[13px] font-medium text-[var(--ink-muted-dark)] transition-all hover:-translate-y-px hover:text-white"
+            className="inline-flex shrink-0 items-center gap-2 whitespace-nowrap text-[13px] font-medium text-[var(--ink-muted-dark)] transition-all hover:-translate-y-px hover:text-white"
           >
             <span>Back to top</span>
             <ArrowUp className="h-3.5 w-3.5" aria-hidden="true" />

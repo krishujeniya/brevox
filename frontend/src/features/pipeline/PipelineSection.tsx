@@ -69,7 +69,7 @@ export function PipelineSection() {
               <button
                 type="button"
                 onClick={() => openInstall()}
-                className="inline-flex items-center rounded-full border border-white bg-white px-6 py-3 text-sm font-medium text-[#050505] transition-all hover:-translate-y-px hover:opacity-90"
+                className="inline-flex shrink-0 items-center whitespace-nowrap rounded-full border border-white bg-white px-6 py-3 text-sm font-medium text-[#050505] transition-all hover:-translate-y-px hover:opacity-90"
               >
                 Download {VERSION_LABEL}
               </button>
@@ -77,7 +77,7 @@ export function PipelineSection() {
                 href={LINKS.gettingStarted}
                 target="_blank"
                 rel="noopener noreferrer"
-                className="inline-flex items-center gap-1.5 rounded-full border border-[#333333] bg-[#0f0f0f] px-6 py-3 text-sm font-medium text-[#f4f4f5] transition-all hover:-translate-y-px hover:border-white"
+                className="inline-flex shrink-0 items-center gap-1.5 whitespace-nowrap rounded-full border border-[#333333] bg-[#0f0f0f] px-6 py-3 text-sm font-medium text-[#f4f4f5] transition-all hover:-translate-y-px hover:border-white"
               >
                 <span>Getting Started</span>
                 <ArrowUpRight className="h-4 w-4" aria-hidden="true" />
@@ -121,9 +121,9 @@ export function PipelineSection() {
               <button
                 type="button"
                 onClick={replayPipeline}
-                className="inline-flex items-center gap-1.5 rounded-full border border-[#333333] bg-[#141414] px-3.5 py-1.5 font-mono text-[11px] text-[#f4f4f5] transition-colors hover:border-white hover:bg-[#1e1e1e]"
+                className="inline-flex shrink-0 items-center gap-1.5 whitespace-nowrap rounded-full border border-[#333333] bg-[#141414] px-3.5 py-1.5 font-mono text-[11px] text-[#f4f4f5] transition-colors hover:border-white hover:bg-[#1e1e1e]"
               >
-                <RotateCcw className="h-3 w-3" aria-hidden="true" />
+                <RotateCcw className="h-3 w-3 shrink-0" aria-hidden="true" />
                 <span>Replay Pipeline</span>
               </button>
             </div>

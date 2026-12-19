@@ -186,7 +186,7 @@ export const INSTALL_TABS: readonly InstallTab[] = [
     label: "Linux & macOS",
     command:
       "curl -fsSL https://raw.githubusercontent.com/krishujeniya/brevox/main/brevox/scripts/install.sh | sh",
-    note: "Verifies SHA-256 against SHA256SUMS.txt. Supports .deb, .rpm, .AppImage (amd64/arm64), and macOS 12+ .dmg (Apple Silicon & Intel). Pass `sh -s -- --dry-run` to preview or `--method appimage` for no-sudo Linux installs. Wayland users need `wtype` or `ydotool`.",
+    note: "Verifies SHA-256 against SHA256SUMS.txt. Supports .deb, .rpm, .AppImage (amd64/arm64), and macOS 12+ .dmg (Apple Silicon & Intel). Pass sh -s -- --dry-run to preview or --method appimage for no-sudo Linux installs. Wayland users need wtype or ydotool.",
     links: [
       { label: `${BREVOX_TAG} Release Downloads`, href: LINKS.latestRelease },
       { label: "Getting Started Guide", href: LINKS.gettingStarted },

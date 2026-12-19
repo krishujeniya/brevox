@@ -61,16 +61,16 @@ export function HeroSection() {
             <button
               type="button"
               onClick={() => openInstall()}
-              className="inline-flex items-center gap-2 rounded-full border border-[#050505] bg-[#050505] px-6 py-3 text-sm font-medium text-white transition-all hover:-translate-y-px hover:opacity-88"
+              className="inline-flex shrink-0 items-center gap-2 whitespace-nowrap rounded-full border border-[#050505] bg-[#050505] px-6 py-3 text-sm font-medium text-white transition-all hover:-translate-y-px hover:opacity-88"
             >
-              <Download className="h-4 w-4" aria-hidden="true" />
+              <Download className="h-4 w-4 shrink-0" aria-hidden="true" />
               <span>Install Brevox</span>
             </button>
             <a
               href={LINKS.repo}
               target="_blank"
               rel="noopener noreferrer"
-              className="inline-flex items-center gap-1.5 rounded-full border border-[var(--line-light)] bg-white/90 px-6 py-3 text-sm font-medium text-[#050505] transition-all hover:-translate-y-px hover:border-[#050505]"
+              className="inline-flex shrink-0 items-center gap-1.5 whitespace-nowrap rounded-full border border-[var(--line-light)] bg-white/90 px-6 py-3 text-sm font-medium text-[#050505] transition-all hover:-translate-y-px hover:border-[#050505]"
             >
               <span>View Source</span>
               <ArrowUpRight className="h-4 w-4" aria-hidden="true" />

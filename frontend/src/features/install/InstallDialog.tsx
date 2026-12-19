@@ -109,7 +109,7 @@ export function InstallDialog({
               tabIndex={selected ? 0 : -1}
               onClick={() => onTabChange(tab.id)}
               onKeyDown={(e) => handleKeyDown(e, idx)}
-              className={`rounded-full border px-3.5 py-1.5 text-[13px] font-medium transition-colors ${
+              className={`whitespace-nowrap rounded-full border px-3.5 py-1.5 text-[13px] font-medium transition-colors ${
                 selected
                   ? "border-[#050505] bg-[#050505] text-white"
                   : "border-transparent text-[var(--ink-muted-light)] hover:border-[var(--line-light)] hover:text-[#050505]"
@@ -133,7 +133,7 @@ export function InstallDialog({
               hidden={!selected}
             >
               <div className="mb-3.5 flex items-center justify-between gap-3 rounded-xl bg-[#050505] px-4 py-3.5 text-[#f5f5f5]">
-                <code className="break-all font-mono text-[12.5px] leading-relaxed">
+                <code className="overflow-x-auto whitespace-nowrap font-mono text-[12px] leading-relaxed">
                   {tab.command}
                 </code>
                 <CopyButton text={tab.command} />

@@ -65,10 +65,14 @@ export function SceneRail() {
             className="group inline-flex items-center gap-2.5 py-1 font-mono text-[10px] uppercase tracking-[0.08em]"
           >
             <span
-              className={`whitespace-nowrap transition-all duration-150 ${
+              className={`pointer-events-none whitespace-nowrap rounded-full border px-2 py-0.5 transition-all duration-150 ${
+                isDark
+                  ? "border-white/15 bg-[#050505]/95 text-[#f4f4f5]"
+                  : "border-[var(--line-light)] bg-white/95 text-[#050505]"
+              } ${
                 isActive
-                  ? "translate-x-0 opacity-75"
-                  : "translate-x-1 opacity-0 group-hover:translate-x-0 group-hover:opacity-75 group-focus-visible:translate-x-0 group-focus-visible:opacity-75"
+                  ? "translate-x-0 opacity-0 group-hover:opacity-100 group-focus-visible:opacity-100 2xl:opacity-80"
+                  : "translate-x-1 opacity-0 group-hover:translate-x-0 group-hover:opacity-100 group-focus-visible:translate-x-0 group-focus-visible:opacity-100"
               }`}
             >
               {section.railLabel}
