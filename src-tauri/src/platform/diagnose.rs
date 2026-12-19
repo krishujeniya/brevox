@@ -24,11 +24,14 @@ pub struct DiagnoseReport {
     pub notes: Vec<String>,
 }
 
-/// Which input path will actually be used, and whether it works here.
+/// Which input path will actually be used, whether it works here, and an
+/// optional single-line remediation command.
 #[derive(Debug, Clone, serde::Serialize)]
 pub struct PathReport {
     pub ok: bool,
     pub detail: String,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub fix: Option<String>,
 }
 
 #[derive(Debug, Clone, serde::Serialize)]
@@ -56,6 +59,8 @@ pub struct PortalReport {
 pub struct MicReport {
     pub default_device: Option<String>,
     pub note: String,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub fix: Option<String>,
 }
 
 /// Run all diagnostics and return a structured report.
@@ -91,20 +96,29 @@ pub fn run_diagnose(gemini_check: bool) -> DiagnoseReport {
     let mic = probe_microphone();
 
     let paste_path = if info.session_type == "wayland" {
-        let detail = match (wtype, ydotool) {
-            (true, true) => "wtype (preferred on wlroots)".to_string(),
-            (true, false) => "wtype".to_string(),
-            (false, true) => "ydotool (needs ydotoold running)".to_string(),
-            (false, false) => "none — install wtype or ydotool".to_string(),
+        let (detail, fix) = match (wtype, ydotool) {
+            (true, true) => ("wtype (preferred on wlroots)".to_string(), None),
+            (true, false) => ("wtype".to_string(), None),
+            (false, true) => ("ydotool (needs ydotoold running)".to_string(), None),
+            (false, false) => (
+                "none — install wtype or ydotool".to_string(),
+                Some(if info.wlroots_hint {
+                    "sudo apt install wtype".to_string()
+                } else {
+                    "sudo apt install ydotool && sudo systemctl enable --now ydotoold".to_string()
+                }),
+            ),
         };
         PathReport {
             ok: wtype || ydotool,
             detail,
+            fix,
         }
     } else {
         PathReport {
             ok: true,
             detail: "enigo (built-in, no external tools needed)".to_string(),
+            fix: None,
         }
     };
 
@@ -116,11 +130,17 @@ pub fn run_diagnose(gemini_check: bool) -> DiagnoseReport {
             } else {
                 "no reliable global hotkey on this compositor".to_string()
             },
+            fix: if gs_likely {
+                None
+            } else {
+                Some("bind your compositor shortcut to: brevox --toggle".to_string())
+            },
         }
     } else {
         PathReport {
             ok: true,
             detail: "built-in global shortcut".to_string(),
+            fix: None,
         }
     };
 
@@ -163,6 +183,7 @@ fn probe_microphone() -> MicReport {
                 return MicReport {
                     default_device: Some(name),
                     note: "PipeWire/PulseAudio default source (pactl)".into(),
+                    fix: None,
                 };
             }
         }
@@ -179,6 +200,7 @@ fn probe_microphone() -> MicReport {
                 return MicReport {
                     default_device: Some(name),
                     note: "capture source via PipeWire/PulseAudio (pactl)".into(),
+                    fix: None,
                 };
             }
         }
@@ -191,6 +213,7 @@ fn probe_microphone() -> MicReport {
                 return MicReport {
                     default_device: Some(first.to_string()),
                     note: "ALSA devices enumerated via arecord".into(),
+                    fix: None,
                 };
             }
         }
@@ -198,6 +221,7 @@ fn probe_microphone() -> MicReport {
     MicReport {
         default_device: None,
         note: "no ALSA/PipeWire capture source found — check audio settings".into(),
+        fix: Some("arecord -l".into()),
     }
 }
 
@@ -253,5 +277,32 @@ mod tests {
         let r = run_diagnose(true);
         // gemini_reachable may be true/false; structure must be complete.
         assert!(!r.notes.is_empty() || r.tools.wtype || r.tools.ydotool || r.tools.xdotool || true);
+    }
+
+    #[test]
+    fn path_and_mic_fix_fields_omit_when_none_and_emit_when_set() {
+        let ok_path = PathReport {
+            ok: true,
+            detail: "enigo".into(),
+            fix: None,
+        };
+        assert!(!serde_json::to_string(&ok_path).unwrap().contains("\"fix\""));
+
+        let missing_path = PathReport {
+            ok: false,
+            detail: "none".into(),
+            fix: Some("sudo apt install wtype".into()),
+        };
+        let json = serde_json::to_string(&missing_path).unwrap();
+        assert!(json.contains("\"fix\":\"sudo apt install wtype\""));
+
+        let missing_mic = MicReport {
+            default_device: None,
+            note: "no capture source".into(),
+            fix: Some("arecord -l".into()),
+        };
+        assert!(serde_json::to_string(&missing_mic)
+            .unwrap()
+            .contains("\"fix\":\"arecord -l\""));
     }
 }
