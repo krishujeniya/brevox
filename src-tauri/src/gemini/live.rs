@@ -334,9 +334,26 @@ pub fn failure_action(ws_failures: u32, batch_attempted: bool) -> FailureAction 
 type WsStream =
     tokio_tungstenite::WebSocketStream<tokio_tungstenite::MaybeTlsStream<tokio::net::TcpStream>>;
 
+/// Maximum raw PCM bytes per inline batch fallback request: 3 min at 16 kHz mono s16le
+/// (~5.49 MiB raw / ~7.32 MiB base64, safely under the 20 MB inline limit).
+pub const BATCH_CHUNK_MAX_BYTES: usize = 16_000 * 2 * 180;
+
+/// Split raw s16le PCM into frame-aligned (even byte length) slices of at most `max_bytes`.
+pub fn split_pcm_chunks(pcm: &[u8], max_bytes: usize) -> Vec<&[u8]> {
+    if pcm.is_empty() {
+        return Vec::new();
+    }
+    let aligned_max = (max_bytes & !1).max(2);
+    pcm.chunks(aligned_max).collect()
+}
+
 /// Build the Gemini Live API WebSocket endpoint URL.
 pub fn ws_url(api_key: &str) -> String {
     let ws_base = API_BASE.replacen("https://", "wss://", 1);
+    ws_url_with_base(&ws_base, api_key)
+}
+
+fn ws_url_with_base(ws_base: &str, api_key: &str) -> String {
     format!(
         "{ws_base}/ws/google.ai.generativelanguage.v1beta.GenerativeService.BidiGenerateContent?key={api_key}"
     )
@@ -369,7 +386,11 @@ impl LiveSession {
     /// Connect to the Live API and send the setup message.
     pub async fn connect(config: LiveConfig) -> Result<Self, LiveError> {
         let url = ws_url(&config.api_key);
-        let (ws, _resp) = tokio_tungstenite::connect_async(&url)
+        Self::connect_url(config, &url).await
+    }
+
+    async fn connect_url(config: LiveConfig, url: &str) -> Result<Self, LiveError> {
+        let (ws, _resp) = tokio_tungstenite::connect_async(url)
             .await
             .map_err(|e| LiveError::Connect(e.to_string()))?;
         let mut session = Self {
@@ -578,35 +599,94 @@ pub async fn batch_transcribe(api_key: &str, pcm: &[u8]) -> Result<String, Batch
 }
 
 /// Batch transcription with an optional model override.
+/// Slices audio into <= 3 min RAM chunks so a 10-min fallback never exceeds
+/// the 20 MB inline payload limit. Audio never touches disk.
 pub async fn batch_transcribe_model(
+    api_key: &str,
+    pcm: &[u8],
+    model: Option<&str>,
+) -> Result<String, BatchError> {
+    let client = reqwest::Client::builder()
+        .timeout(Duration::from_secs(60))
+        .build()
+        .map_err(|e| BatchError::Http(e.to_string()))?;
+    batch_transcribe_with_client(&client, API_BASE, api_key, pcm, model).await
+}
+
+/// Batch transcription using a caller-owned HTTP client and base URL.
+pub async fn batch_transcribe_with_client(
+    client: &reqwest::Client,
+    api_base: &str,
     api_key: &str,
     pcm: &[u8],
     model: Option<&str>,
 ) -> Result<String, BatchError> {
     use crate::gemini::MODEL_TRANSCRIBE_BATCH;
 
+    let chunks = split_pcm_chunks(pcm, BATCH_CHUNK_MAX_BYTES);
+    if chunks.is_empty() {
+        return Err(BatchError::Malformed("empty audio buffer".into()));
+    }
     let model = model.unwrap_or(MODEL_TRANSCRIBE_BATCH);
     let model = model.strip_prefix("models/").unwrap_or(model);
-    let url = format!("{API_BASE}/v1beta/models/{model}:generateContent");
-    let client = reqwest::Client::builder()
-        .timeout(Duration::from_secs(60))
-        .build()
-        .map_err(|e| BatchError::Http(e.to_string()))?;
-    let resp = client
-        .post(&url)
-        .header("x-goog-api-key", api_key)
-        .json(&build_batch_request(pcm))
-        .send()
-        .await
-        .map_err(|e| BatchError::Http(e.to_string()))?;
-    if !resp.status().is_success() {
-        return Err(BatchError::Http(format!("HTTP {}", resp.status())));
+    let url = format!("{api_base}/v1beta/models/{model}:generateContent");
+    let mut parts = Vec::with_capacity(chunks.len());
+    for chunk in chunks {
+        let text = post_batch_chunk_with_retry(client, &url, api_key, chunk).await?;
+        let trimmed = text.trim();
+        if !trimmed.is_empty() {
+            parts.push(trimmed.to_string());
+        }
     }
-    let body: serde_json::Value = resp
-        .json()
-        .await
-        .map_err(|e| BatchError::Malformed(e.to_string()))?;
-    parse_batch_response(&body)
+    let combined = parts.join(" ");
+    if combined.is_empty() {
+        return Err(BatchError::Malformed("empty transcript".into()));
+    }
+    Ok(combined)
+}
+
+async fn post_batch_chunk_with_retry(
+    client: &reqwest::Client,
+    url: &str,
+    api_key: &str,
+    chunk: &[u8],
+) -> Result<String, BatchError> {
+    let req_body = build_batch_request(chunk);
+    let mut last_err = None;
+    for attempt in 0..2u32 {
+        let resp = match client
+            .post(url)
+            .header("x-goog-api-key", api_key)
+            .json(&req_body)
+            .send()
+            .await
+        {
+            Ok(r) => r,
+            Err(e) => {
+                last_err = Some(BatchError::Http(e.to_string()));
+                if attempt == 0 {
+                    tokio::time::sleep(Duration::from_millis(250)).await;
+                    continue;
+                }
+                break;
+            }
+        };
+        if resp.status().is_success() {
+            let body: serde_json::Value = resp
+                .json()
+                .await
+                .map_err(|e| BatchError::Malformed(e.to_string()))?;
+            return parse_batch_response(&body);
+        }
+        let status = resp.status();
+        let retryable = status.as_u16() == 429 || status.is_server_error();
+        last_err = Some(BatchError::Http(format!("HTTP {status}")));
+        if !retryable || attempt == 1 {
+            break;
+        }
+        tokio::time::sleep(Duration::from_millis(250)).await;
+    }
+    Err(last_err.unwrap_or_else(|| BatchError::Http("batch request failed".into())))
 }
 
 #[derive(Debug, thiserror::Error)]
@@ -913,5 +993,151 @@ mod tests {
         assert!(parse_batch_response(&serde_json::json!({})).is_err());
         let empty = serde_json::json!({"candidates":[{"content":{"parts":[{"text":"  "}]}}]});
         assert!(parse_batch_response(&empty).is_err());
+    }
+
+    #[test]
+    fn split_pcm_chunks_aligns_and_caps_ten_minute_buffer() {
+        assert!(split_pcm_chunks(&[], BATCH_CHUNK_MAX_BYTES).is_empty());
+        let ten_min = vec![0u8; 16_000 * 2 * 600];
+        let chunks = split_pcm_chunks(&ten_min, BATCH_CHUNK_MAX_BYTES);
+        assert_eq!(chunks.len(), 4);
+        assert!(chunks.iter().all(|c| c.len() <= BATCH_CHUNK_MAX_BYTES));
+        assert!(chunks.iter().all(|c| c.len() % 2 == 0));
+        // Odd max_bytes still yields even-length slices.
+        let tiny = vec![1u8; 9];
+        let aligned = split_pcm_chunks(&tiny, 5);
+        assert_eq!(
+            aligned.iter().map(|c| c.len()).collect::<Vec<_>>(),
+            vec![4, 4, 1]
+        );
+    }
+
+    #[tokio::test]
+    async fn live_session_mock_ws_streams_cumulative_and_drains() {
+        let listener = tokio::net::TcpListener::bind("127.0.0.1:0").await.unwrap();
+        let addr = listener.local_addr().unwrap();
+        let server = tokio::spawn(async move {
+            let (stream, _) = listener.accept().await.unwrap();
+            let mut ws = tokio_tungstenite::accept_async(stream).await.unwrap();
+            // 1. Expect setup JSON and ack with setupComplete.
+            let setup = ws.next().await.unwrap().unwrap().into_text().unwrap();
+            assert!(setup.contains("gemini-3.5-transcribe-live"));
+            ws.send(Message::Text(r#"{"setupComplete":{}}"#.into()))
+                .await
+                .unwrap();
+            // 2. Receive one PCM chunk.
+            let audio_frame = ws.next().await.unwrap().unwrap().into_text().unwrap();
+            assert!(audio_frame.contains("audio/pcm;rate=16000"));
+            // 3. Emit cumulative partials.
+            ws.send(Message::Text(
+                r#"{"serverContent":{"inputTranscription":{"text":"hello"}}}"#.into(),
+            ))
+            .await
+            .unwrap();
+            ws.send(Message::Text(
+                r#"{"serverContent":{"inputTranscription":{"text":"hello world"}}}"#.into(),
+            ))
+            .await
+            .unwrap();
+            // 4. Expect stream end, emit separate generationComplete frame.
+            let end_frame = ws.next().await.unwrap().unwrap().into_text().unwrap();
+            assert!(end_frame.contains("audioStreamEnd"));
+            ws.send(Message::Text(
+                r#"{"serverContent":{"generationComplete":true}}"#.into(),
+            ))
+            .await
+            .unwrap();
+        });
+
+        let url = ws_url_with_base(&format!("ws://{addr}"), "mock-key");
+        let cfg = LiveConfig {
+            api_key: "mock-key".into(),
+            ..LiveConfig::default()
+        };
+        let mut session = LiveSession::connect_url(cfg, &url).await.unwrap();
+        session.send_audio(&[0u8; 64]).await.unwrap();
+        assert_eq!(
+            session.next_event().await.unwrap(),
+            LiveEvent::Partial("hello".into())
+        );
+        assert_eq!(
+            session.next_event().await.unwrap(),
+            LiveEvent::Partial("hello world".into())
+        );
+        session.send_stream_end().await.unwrap();
+        let drained = session.drain().await.unwrap();
+        assert!(matches!(drained.as_slice(), [LiveEvent::Final(t)] if t == "hello world"));
+        assert_eq!(session.transcript(), "hello world");
+        session.close().await;
+        server.await.unwrap();
+    }
+
+    #[tokio::test]
+    async fn live_session_mock_ws_surfaces_server_close_error() {
+        use tokio_tungstenite::tungstenite::protocol::{frame::coding::CloseCode, CloseFrame};
+
+        let listener = tokio::net::TcpListener::bind("127.0.0.1:0").await.unwrap();
+        let addr = listener.local_addr().unwrap();
+        let server = tokio::spawn(async move {
+            let (stream, _) = listener.accept().await.unwrap();
+            let mut ws = tokio_tungstenite::accept_async(stream).await.unwrap();
+            let _ = ws.next().await;
+            ws.send(Message::Close(Some(CloseFrame {
+                code: CloseCode::Invalid,
+                reason: "invalid setup".into(),
+            })))
+            .await
+            .unwrap();
+        });
+
+        let url = ws_url_with_base(&format!("ws://{addr}"), "mock-key");
+        let err = LiveSession::connect_url(LiveConfig::default(), &url)
+            .await
+            .err()
+            .expect("expected close error");
+        assert!(matches!(err, LiveError::Protocol(m) if m.contains("invalid setup")));
+        server.await.unwrap();
+    }
+
+    #[tokio::test]
+    async fn batch_transcribe_retries_429_and_succeeds() {
+        use tokio::io::{AsyncReadExt, AsyncWriteExt};
+
+        let listener = tokio::net::TcpListener::bind("127.0.0.1:0").await.unwrap();
+        let addr = listener.local_addr().unwrap();
+        let server = tokio::spawn(async move {
+            for attempt in 0..2 {
+                let (mut sock, _) = listener.accept().await.unwrap();
+                let mut buf = vec![0u8; 4096];
+                let _ = sock.read(&mut buf).await.unwrap();
+                let resp = if attempt == 0 {
+                    "HTTP/1.1 429 Too Many Requests\r\nContent-Length: 2\r\nConnection: close\r\n\r\n{}"
+                        .to_string()
+                } else {
+                    let body = r#"{"candidates":[{"content":{"parts":[{"text":"mocked ok"}]}}]}"#;
+                    format!(
+                        "HTTP/1.1 200 OK\r\nContent-Type: application/json\r\nContent-Length: {}\r\nConnection: close\r\n\r\n{body}",
+                        body.len()
+                    )
+                };
+                sock.write_all(resp.as_bytes()).await.unwrap();
+            }
+        });
+
+        let client = reqwest::Client::builder()
+            .timeout(Duration::from_secs(5))
+            .build()
+            .unwrap();
+        let out = batch_transcribe_with_client(
+            &client,
+            &format!("http://{addr}"),
+            "mock-key",
+            &[0u8; 32],
+            None,
+        )
+        .await
+        .unwrap();
+        assert_eq!(out, "mocked ok");
+        server.await.unwrap();
     }
 }
