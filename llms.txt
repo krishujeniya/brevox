@@ -7,7 +7,7 @@
 - Repository: https://github.com/krishujeniya/brevox
 - Latest release: https://github.com/krishujeniya/brevox/releases/latest
 - License: MIT
-- Platforms: Linux (X11 & Wayland, x86_64), macOS 12+ (Apple Silicon & Intel), Windows 10+ (x64)
+- Platforms: Linux (X11 & Wayland, x86_64 & ARM64), macOS 12+ (Apple Silicon & Intel), Windows 10+ (x64)
 - Footprint: < 15 MiB stripped binary, < 80 MiB idle RAM target
 - Privacy: RAM-only audio ring buffer (~18.3 MiB cap, never written to disk), API key in OS keychain, local secret scrubber, zero telemetry, single outbound host (`generativelanguage.googleapis.com`)
 

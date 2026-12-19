@@ -3,6 +3,20 @@
 All notable changes to Brevox are documented here.
 Format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
+## [0.1.1] — 2026-12-19
+
+### Added
+
+- Native Linux ARM64 (`aarch64`) release bundles (`.deb`, `.rpm`, `.AppImage`) built on `ubuntu-24.04-arm` (GLIBC 2.39 baseline)
+- Linux `aarch64` asset matching in `scripts/install.sh`
+- Optional single-line `fix` hints on `PathReport` and `MicReport` in `brevox --diagnose`
+- Brand visuals (`assets/brevox-logo-{dark,light}.png`, `assets/brevox-how-it-works.png`, `assets/brevox-social-preview.png`), `llms.txt`, `skills/brevox/SKILL.md`, and `.github/ISSUE_TEMPLATE/platform_field_report.yml`
+
+### Changed
+
+- Hardened `CI` (`--locked`, `timeout-minutes`, `persist-credentials: false`), `Release` (`MACOSX_DEPLOYMENT_TARGET=12.0`, bundle flattening collision guard), and installers (strict single-match checksum validation)
+- Expanded `.github/SECURITY.md` with official distribution channels and code signing policy
+
 ## [0.1.0] — 2026-12-19
 
 ### Added

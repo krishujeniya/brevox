@@ -49,7 +49,7 @@ curl -fsSL https://raw.githubusercontent.com/krishujeniya/brevox/main/scripts/in
 curl -fsSL https://raw.githubusercontent.com/krishujeniya/brevox/main/scripts/install.sh | sh -s -- --method appimage
 
 # Pin a specific version
-curl -fsSL https://raw.githubusercontent.com/krishujeniya/brevox/main/scripts/install.sh | sh -s -- --version v0.1.0
+curl -fsSL https://raw.githubusercontent.com/krishujeniya/brevox/main/scripts/install.sh | sh -s -- --version v0.1.1
 
 # Uninstall AppImage or macOS .app install
 curl -fsSL https://raw.githubusercontent.com/krishujeniya/brevox/main/scripts/install.sh | sh -s -- --uninstall
@@ -61,25 +61,29 @@ curl -fsSL https://raw.githubusercontent.com/krishujeniya/brevox/main/scripts/in
 irm https://raw.githubusercontent.com/krishujeniya/brevox/main/scripts/install.ps1 | iex
 ```
 
-Optional env vars: `$env:BREVOX_VERSION = "v0.1.0"`, `$env:BREVOX_SILENT = "1"`, `$env:BREVOX_DRY_RUN = "1"`.
+Optional env vars: `$env:BREVOX_VERSION = "v0.1.1"`, `$env:BREVOX_SILENT = "1"`, `$env:BREVOX_DRY_RUN = "1"`.
 
 Official binaries, install scripts, and `SHA256SUMS.txt` are published only on [GitHub Releases](https://github.com/krishujeniya/brevox/releases). Always verify checksums before running unsigned builds.
 
 <details>
-<summary>Manual v0.1.0 release downloads and first-run platform notes</summary>
+<summary>Manual v0.1.1 release downloads and first-run platform notes</summary>
 
 | Platform | Artifact (`SHA256SUMS.txt` alongside) | Install |
 |---|---|---|
-| Debian / Ubuntu | [`Brevox_0.1.0_amd64.deb`](https://github.com/krishujeniya/brevox/releases/download/v0.1.0/Brevox_0.1.0_amd64.deb) | `sudo apt install ./Brevox_0.1.0_amd64.deb` |
-| Fedora / RHEL | [`Brevox-0.1.0-1.x86_64.rpm`](https://github.com/krishujeniya/brevox/releases/download/v0.1.0/Brevox-0.1.0-1.x86_64.rpm) | `sudo dnf install ./Brevox-0.1.0-1.x86_64.rpm` |
-| Any Linux (x86_64) | [`Brevox_0.1.0_amd64.AppImage`](https://github.com/krishujeniya/brevox/releases/download/v0.1.0/Brevox_0.1.0_amd64.AppImage) | `chmod +x Brevox_0.1.0_amd64.AppImage && ./Brevox_0.1.0_amd64.AppImage` |
-| macOS (Apple Silicon) | [`Brevox_0.1.0_aarch64.dmg`](https://github.com/krishujeniya/brevox/releases/download/v0.1.0/Brevox_0.1.0_aarch64.dmg) | Open DMG → drag `Brevox.app` to Applications |
-| macOS (Intel) | [`Brevox_0.1.0_x64.dmg`](https://github.com/krishujeniya/brevox/releases/download/v0.1.0/Brevox_0.1.0_x64.dmg) | Open DMG → drag `Brevox.app` to Applications |
-| Windows (x64) | [`Brevox_0.1.0_x64-setup.exe`](https://github.com/krishujeniya/brevox/releases/download/v0.1.0/Brevox_0.1.0_x64-setup.exe) / [`.msi`](https://github.com/krishujeniya/brevox/releases/download/v0.1.0/Brevox_0.1.0_x64_en-US.msi) | Run installer |
+| Debian / Ubuntu (x86_64) | [`Brevox_0.1.1_amd64.deb`](https://github.com/krishujeniya/brevox/releases/download/v0.1.1/Brevox_0.1.1_amd64.deb) | `sudo apt install ./Brevox_0.1.1_amd64.deb` |
+| Debian / Ubuntu (ARM64) | [`Brevox_0.1.1_arm64.deb`](https://github.com/krishujeniya/brevox/releases/download/v0.1.1/Brevox_0.1.1_arm64.deb) | `sudo apt install ./Brevox_0.1.1_arm64.deb` |
+| Fedora / RHEL (x86_64) | [`Brevox-0.1.1-1.x86_64.rpm`](https://github.com/krishujeniya/brevox/releases/download/v0.1.1/Brevox-0.1.1-1.x86_64.rpm) | `sudo dnf install ./Brevox-0.1.1-1.x86_64.rpm` |
+| Fedora / RHEL (ARM64) | [`Brevox-0.1.1-1.aarch64.rpm`](https://github.com/krishujeniya/brevox/releases/download/v0.1.1/Brevox-0.1.1-1.aarch64.rpm) | `sudo dnf install ./Brevox-0.1.1-1.aarch64.rpm` |
+| Any Linux (x86_64) | [`Brevox_0.1.1_amd64.AppImage`](https://github.com/krishujeniya/brevox/releases/download/v0.1.1/Brevox_0.1.1_amd64.AppImage) | `chmod +x Brevox_0.1.1_amd64.AppImage && ./Brevox_0.1.1_amd64.AppImage` |
+| Any Linux (ARM64) | [`Brevox_0.1.1_aarch64.AppImage`](https://github.com/krishujeniya/brevox/releases/download/v0.1.1/Brevox_0.1.1_aarch64.AppImage) | `chmod +x Brevox_0.1.1_aarch64.AppImage && ./Brevox_0.1.1_aarch64.AppImage` |
+| macOS (Apple Silicon) | [`Brevox_0.1.1_aarch64.dmg`](https://github.com/krishujeniya/brevox/releases/download/v0.1.1/Brevox_0.1.1_aarch64.dmg) | Open DMG → drag `Brevox.app` to Applications |
+| macOS (Intel) | [`Brevox_0.1.1_x64.dmg`](https://github.com/krishujeniya/brevox/releases/download/v0.1.1/Brevox_0.1.1_x64.dmg) | Open DMG → drag `Brevox.app` to Applications |
+| Windows (x64) | [`Brevox_0.1.1_x64-setup.exe`](https://github.com/krishujeniya/brevox/releases/download/v0.1.1/Brevox_0.1.1_x64-setup.exe) / [`.msi`](https://github.com/krishujeniya/brevox/releases/download/v0.1.1/Brevox_0.1.1_x64_en-US.msi) | Run installer |
 
-> **First launch on unsigned builds (`v0.1.0`):**
-> - **macOS Gatekeeper**: if blocked, run `xattr -cr /Applications/Brevox.app && open /Applications/Brevox.app`.
-> - **Windows SmartScreen**: click **More info** → **Run anyway**.
+> **Notes:**
+> - **Linux ARM64**: built on `ubuntu-24.04-arm` (GLIBC 2.39 baseline); Linux x86_64 builds target `ubuntu-22.04` (GLIBC 2.35).
+> - **macOS Gatekeeper** (unsigned builds): if blocked, run `xattr -cr /Applications/Brevox.app && open /Applications/Brevox.app`.
+> - **Windows SmartScreen** (unsigned builds): click **More info** → **Run anyway**.
 
 </details>
 

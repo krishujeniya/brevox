@@ -22,9 +22,9 @@ Or download an installer manually from
 
 | Platform | Artifact |
 |---|---|
-| Ubuntu/Debian | `Brevox_*_amd64.deb` |
-| Fedora/RHEL | `Brevox-*.x86_64.rpm` |
-| Any Linux (x86_64) | `Brevox_*_amd64.AppImage` |
+| Ubuntu/Debian | `Brevox_*_amd64.deb` (x86_64) / `Brevox_*_arm64.deb` (ARM64) |
+| Fedora/RHEL | `Brevox-*.x86_64.rpm` / `Brevox-*.aarch64.rpm` |
+| Any Linux | `Brevox_*_amd64.AppImage` (x86_64, GLIBC 2.35+) / `Brevox_*_aarch64.AppImage` (ARM64, GLIBC 2.39+) |
 | macOS | `Brevox_*_aarch64.dmg` (Apple Silicon) / `Brevox_*_x64.dmg` (Intel) |
 | Windows | `Brevox_*_x64-setup.exe` (NSIS) or `.msi` |
 
