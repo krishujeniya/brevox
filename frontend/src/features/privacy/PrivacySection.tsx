@@ -1,3 +1,4 @@
+import Link from "next/link";
 import { ArrowUpRight } from "lucide-react";
 import { CopyButton } from "@/components/CopyButton";
 import { Reveal } from "@/components/Reveal";
@@ -56,15 +57,13 @@ export function PrivacySection() {
             </div>
 
             <div className="mt-6">
-              <a
+              <Link
                 href={LINKS.privacy}
-                target="_blank"
-                rel="noopener noreferrer"
                 className="inline-flex shrink-0 items-center gap-1.5 whitespace-nowrap rounded-full border border-[#333333] bg-[#0f0f0f] px-6 py-3 text-sm font-medium text-[#f4f4f5] transition-all hover:-translate-y-px hover:border-white"
               >
                 <span>Read Privacy Architecture</span>
                 <ArrowUpRight className="h-4 w-4" aria-hidden="true" />
-              </a>
+              </Link>
             </div>
           </div>
         </Reveal>

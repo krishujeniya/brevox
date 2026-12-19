@@ -5,6 +5,7 @@ on:
     branches: [main]
     paths:
       - "frontend/**"
+      - "docs/privacy.md"
       - "llms.txt"
       - "assets/**"
       - "brevox/src-tauri/tauri.conf.json"
@@ -39,6 +40,9 @@ jobs:
       - name: Install website deps
         run: npm --prefix frontend ci
 
+      - name: Sync website metadata and docs
+        run: node frontend/scripts/sync-meta.mjs
+
       - name: Website typecheck
         run: npm --prefix frontend run typecheck
 
@@ -51,7 +55,7 @@ jobs:
       - name: Verify static export outputs
         run: |
           set -euo pipefail
-          for f in index.html 404.html _headers robots.txt sitemap.xml manifest.webmanifest llms.txt favicon.png og-image.png images/brevox-how-it-works.png; do
+          for f in index.html privacy.html 404.html _headers robots.txt sitemap.xml manifest.webmanifest llms.txt favicon.png og-image.png images/brevox-how-it-works.png; do
             test -f "frontend/out/${f}" || { echo "Missing frontend/out/${f}" >&2; exit 1; }
           done
 

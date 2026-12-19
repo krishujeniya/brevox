@@ -1,5 +1,6 @@
 "use client";
 
+import Link from "next/link";
 import { useEffect, useState } from "react";
 import { LINKS } from "@/lib/site-data";
 import { useInstallDialog } from "@/features/install/InstallProvider";
@@ -46,8 +47,8 @@ export function SiteHeader() {
       }`}
     >
       <div className="mx-auto flex h-16 max-w-[1400px] items-center justify-between px-5 sm:px-8 lg:px-12">
-        <a
-          href="#overview"
+        <Link
+          href="/#overview"
           className="inline-flex items-center gap-2.5 font-display text-[15px] font-semibold uppercase tracking-[0.08em]"
         >
           <span
@@ -59,27 +60,27 @@ export function SiteHeader() {
             B
           </span>
           <span>Brevox</span>
-        </a>
+        </Link>
 
         <nav aria-label="Primary navigation" className="flex items-center gap-4 sm:gap-6">
-          <a
-            href="#pipeline"
+          <Link
+            href="/#pipeline"
             className="hidden text-[13.5px] font-medium opacity-75 transition-opacity hover:opacity-100 md:inline"
           >
             Pipeline
-          </a>
-          <a
-            href="#modes"
+          </Link>
+          <Link
+            href="/#modes"
             className="hidden text-[13.5px] font-medium opacity-75 transition-opacity hover:opacity-100 md:inline"
           >
             Modes
-          </a>
-          <a
-            href="#privacy"
+          </Link>
+          <Link
+            href="/privacy"
             className="hidden text-[13.5px] font-medium opacity-75 transition-opacity hover:opacity-100 md:inline"
           >
             Privacy
-          </a>
+          </Link>
           <a
             href={LINKS.docs}
             target="_blank"

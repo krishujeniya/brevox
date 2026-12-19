@@ -121,42 +121,88 @@ function extractInlineScripts(html) {
   return scripts;
 }
 
-const hashes = new Set();
-const htmlFiles = walkHtmlFiles(outDir);
+function buildCsp(scriptHashes) {
+  const scriptSrc = ["'self'", ...Array.from(scriptHashes).sort()].join(" ");
+  const csp = [
+    "default-src 'self'",
+    `script-src ${scriptSrc}`,
+    "style-src 'self' 'unsafe-inline'",
+    "font-src 'self'",
+    "img-src 'self' data:",
+    "connect-src 'none'",
+    "frame-ancestors 'none'",
+    "base-uri 'self'",
+    "form-action 'none'",
+    "object-src 'none'",
+    "upgrade-insecure-requests",
+  ].join("; ");
+
+  const MAX_HEADER_VALUE_LEN = 1900;
+  if (csp.length > MAX_HEADER_VALUE_LEN) {
+    throw new Error(
+      `Generated CSP exceeds Cloudflare Pages safe limit (${csp.length} > ${MAX_HEADER_VALUE_LEN}) with ${scriptHashes.size} script hashes.`,
+    );
+  }
+  return csp;
+}
+
+const htmlFiles = walkHtmlFiles(outDir).sort();
 if (htmlFiles.length === 0) {
   throw new Error(`No HTML files found in ${outDir}`);
 }
 
+const routeHashes = new Map();
 for (const file of htmlFiles) {
+  const rel = path.relative(outDir, file).split(path.sep).join("/");
   const html = readFileSync(file, "utf8");
+  const hashes = new Set();
   for (const body of extractInlineScripts(html)) {
     const digest = createHash("sha256").update(body, "utf8").digest("base64");
     hashes.add(`'sha256-${digest}'`);
   }
+  routeHashes.set(rel, hashes);
 }
 
-const sortedHashes = Array.from(hashes).sort();
-const scriptSrc = ["'self'", ...sortedHashes].join(" ");
-const csp = [
-  "default-src 'self'",
-  `script-src ${scriptSrc}`,
-  "style-src 'self' 'unsafe-inline'",
-  "font-src 'self'",
-  "img-src 'self' data:",
-  "connect-src 'none'",
-  "frame-ancestors 'none'",
-  "base-uri 'self'",
-  "form-action 'none'",
-  "object-src 'none'",
-  "upgrade-insecure-requests",
-].join("; ");
-
-const MAX_HEADER_VALUE_LEN = 1900;
-if (csp.length > MAX_HEADER_VALUE_LEN) {
-  throw new Error(
-    `Generated CSP exceeds Cloudflare Pages safe limit (${csp.length} > ${MAX_HEADER_VALUE_LEN}) with ${sortedHashes.length} script hashes.`,
-  );
+// Use index.html's exact script hashes as the default policy for /*
+const defaultHashes = routeHashes.get("index.html");
+if (!defaultHashes) {
+  throw new Error(`Missing index.html in ${outDir}`);
 }
+const defaultCsp = buildCsp(defaultHashes);
+
+// Build per-route detach/override blocks for any route whose inline script hash set differs
+const overrideBlocks = [];
+let maxLen = defaultCsp.length;
+
+for (const [rel, hashes] of routeHashes.entries()) {
+  if (rel === "index.html") continue;
+  // Skip Next.js internal error placeholder directories that aren't public routes
+  if (rel.startsWith("_not-found")) continue;
+
+  const routeCsp = buildCsp(hashes);
+  if (routeCsp === defaultCsp) continue;
+  if (routeCsp.length > maxLen) maxLen = routeCsp.length;
+
+  const paths = [];
+  if (rel.endsWith("/index.html")) {
+    const base = `/${rel.slice(0, -"/index.html".length)}`;
+    paths.push(base, `${base}/`);
+  } else if (rel.endsWith(".html")) {
+    const stem = `/${rel.slice(0, -".html".length)}`;
+    paths.push(stem, `/${rel}`);
+  } else {
+    paths.push(`/${rel}`);
+  }
+
+  for (const routePath of paths) {
+    overrideBlocks.push(
+      `${routePath}\n  ! Content-Security-Policy\n  Content-Security-Policy: ${routeCsp}`,
+    );
+  }
+}
+
+const overridesSection =
+  overrideBlocks.length > 0 ? `\n${overrideBlocks.join("\n\n")}\n` : "";
 
 const headersFile = `/*
   X-Content-Type-Options: nosniff
@@ -164,8 +210,8 @@ const headersFile = `/*
   Referrer-Policy: strict-origin-when-cross-origin
   Permissions-Policy: camera=(), microphone=(), geolocation=(), payment=()
   Strict-Transport-Security: max-age=31536000; includeSubDomains
-  Content-Security-Policy: ${csp}
-
+  Content-Security-Policy: ${defaultCsp}
+${overridesSection}
 /*.html
   Cache-Control: public, max-age=0, must-revalidate
 
@@ -200,5 +246,5 @@ const headersFile = `/*
 
 writeFileSync(path.join(outDir, "_headers"), headersFile, "utf8");
 console.log(
-  `Generated out/_headers (${sortedHashes.length} unique inline script hashes, CSP length ${csp.length}).`,
+  `Generated out/_headers (${routeHashes.size} HTML files, ${overrideBlocks.length} per-route CSP overrides, max CSP length ${maxLen}).`,
 );

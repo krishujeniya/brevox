@@ -1,5 +1,6 @@
 "use client";
 
+import Link from "next/link";
 import { useState } from "react";
 import { ArrowUpRight, ChevronDown, Download } from "lucide-react";
 import { CopyButton } from "@/components/CopyButton";
@@ -203,14 +204,12 @@ export function InstallSection() {
           >
             Troubleshooting
           </a>
-          <a
+          <Link
             href={LINKS.privacy}
-            target="_blank"
-            rel="noopener noreferrer"
             className="transition-colors hover:text-[#050505]"
           >
             Privacy
-          </a>
+          </Link>
           <a
             href={LINKS.llms}
             className="transition-colors hover:text-[#050505]"

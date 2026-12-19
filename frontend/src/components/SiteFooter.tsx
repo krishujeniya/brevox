@@ -1,5 +1,6 @@
 "use client";
 
+import Link from "next/link";
 import { useEffect, useRef, useState } from "react";
 import { ArrowUp } from "lucide-react";
 import { LINKS } from "@/lib/site-data";
@@ -71,14 +72,12 @@ export function SiteFooter() {
             >
               Docs
             </a>
-            <a
+            <Link
               href={LINKS.privacy}
-              target="_blank"
-              rel="noopener noreferrer"
               className="transition-colors hover:text-white"
             >
               Privacy
-            </a>
+            </Link>
             <a
               href={LINKS.troubleshooting}
               target="_blank"
