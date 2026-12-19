@@ -251,6 +251,15 @@ match_asset_name() {
     linux:x86_64:appimage)
       pattern='^[A-Za-z0-9._-]+(_amd64|_x86_64)\.AppImage$'
       ;;
+    linux:aarch64:deb)
+      pattern='^[A-Za-z0-9._-]+(_arm64|_aarch64)\.deb$'
+      ;;
+    linux:aarch64:rpm)
+      pattern='^[A-Za-z0-9._-]+(\.aarch64|_aarch64|\.arm64|_arm64)\.rpm$'
+      ;;
+    linux:aarch64:appimage)
+      pattern='^[A-Za-z0-9._-]+(_aarch64|_arm64)\.AppImage$'
+      ;;
     macos:aarch64:*)
       pattern='^[A-Za-z0-9._-]+(_aarch64|_arm64)\.dmg$'
       ;;
@@ -459,9 +468,6 @@ fi
 OS="$(detect_os)"
 ARCH="$(detect_arch)"
 if [ "$OS" = "linux" ]; then
-  if [ "$ARCH" != "x86_64" ]; then
-    err "Linux release binaries are currently published for x86_64 only (detected ${ARCH})"
-  fi
   CHOSEN_METHOD="$(choose_linux_method)"
 else
   CHOSEN_METHOD="dmg"

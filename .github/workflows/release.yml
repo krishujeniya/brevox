@@ -57,6 +57,7 @@ jobs:
 
   build:
     needs: prepare
+    timeout-minutes: 45
     permissions:
       contents: read
     strategy:
@@ -65,6 +66,15 @@ jobs:
         include:
           - name: linux-x86_64
             platform: ubuntu-22.04
+            target: ""
+            args: --bundles deb,rpm,appimage
+            artifacts: |
+              src-tauri/target/release/bundle/deb/*.deb
+              src-tauri/target/release/bundle/rpm/*.rpm
+              src-tauri/target/release/bundle/appimage/*.AppImage
+          - name: linux-aarch64
+            # Native ARM64 runner (linuxdeploy cannot cross-compile AppImages); GLIBC 2.39 baseline.
+            platform: ubuntu-24.04-arm
             target: ""
             args: --bundles deb,rpm,appimage
             artifacts: |
@@ -160,7 +170,13 @@ jobs:
           set -euo pipefail
           rm -rf dist-flat
           mkdir -p dist-flat
+          src_count="$(find dist -type f | wc -l)"
           find dist -type f -exec cp -n -t dist-flat -- {} +
+          flat_count="$(find dist-flat -maxdepth 1 -type f | wc -l)"
+          if [[ "$flat_count" -ne "$src_count" ]]; then
+            echo "Filename collision while flattening bundles (src=${src_count}, flat=${flat_count})" >&2
+            exit 1
+          fi
           cd dist-flat
           shopt -s nullglob
           files=(*)
