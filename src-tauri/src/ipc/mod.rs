@@ -8,7 +8,7 @@
 //! a JSON response and closes.
 
 #[cfg(unix)]
-use std::io::{BufReader, Write};
+use std::io::{BufRead, BufReader, Write};
 use std::path::PathBuf;
 
 /// Commands accepted over the IPC socket / CLI.
@@ -244,7 +244,6 @@ mod tests {
     #[cfg(unix)]
     #[test]
     fn socket_round_trip() {
-        use std::io::BufRead as _;
         // Bind on an ephemeral path to avoid clashing with a live daemon.
         let dir = std::env::temp_dir().join(format!("brevox-ipc-test-{}", std::process::id()));
         std::fs::create_dir_all(&dir).unwrap();
