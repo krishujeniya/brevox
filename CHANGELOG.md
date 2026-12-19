@@ -3,6 +3,20 @@
 All notable changes to Brevox are documented here.
 Format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
+## [0.1.2] — 2026-12-19
+
+### Added
+
+- Static marketing website under `frontend/` deployed to Cloudflare Pages (`https://brevox.pages.dev`) with strict SHA-256 CSP headers, SEO/OG metadata, `robots.txt`, `sitemap.xml`, and `deploy/wrangler.toml`
+- Automated Cloudflare Pages deployment workflow (`.github/workflows/deploy.yml`)
+
+### Changed
+
+- Reorganized the desktop project under `brevox/` (`brevox/app/`, `brevox/src-tauri/`, `brevox/scripts/`, `brevox/skills/brevox/SKILL.md`, `brevox/rust-toolchain.toml`) while keeping GitHub config, docs, website, and assets at repo root
+- Updated all CI, release, Dependabot, installer, documentation, and Tauri paths (`frontendDist: "../app/dist"`, `beforeBuildCommand: "npm --prefix brevox/app run build"`)
+- Added backward-compatible icon fetch fallback in `brevox/scripts/install.sh` for pre-`v0.1.2` tags
+- Upgraded GitHub Actions workflows to Node 24-native majors (`actions/checkout@v7`, `actions/setup-node@v7`, `actions/upload-artifact@v7`, `actions/download-artifact@v8`, `cloudflare/wrangler-action@v4`)
+
 ## [0.1.1] — 2026-12-19
 
 ### Added
