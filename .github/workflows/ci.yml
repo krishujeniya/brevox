@@ -15,6 +15,7 @@ concurrency:
 
 jobs:
   check:
+    timeout-minutes: 30
     strategy:
       fail-fast: false
       matrix:
@@ -22,6 +23,8 @@ jobs:
     runs-on: ${{ matrix.os }}
     steps:
       - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
 
       - name: Install Linux Tauri deps
         if: runner.os == 'Linux'
@@ -56,22 +59,25 @@ jobs:
 
       - name: cargo check
         working-directory: src-tauri
-        run: cargo check --all-targets
+        run: cargo check --locked --all-targets
 
       - name: cargo test
         working-directory: src-tauri
-        run: cargo test
+        run: cargo test --locked
 
       - name: clippy
         working-directory: src-tauri
-        run: cargo clippy --all-targets -- -D warnings
+        run: cargo clippy --locked --all-targets -- -D warnings
 
   budgets:
     # Binary-size budget gate (Linux release build). RAM and latency
     # budgets require real hardware — tracked in docs/release-checklist.md.
     runs-on: ubuntu-latest
+    timeout-minutes: 30
     steps:
       - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
 
       - name: Install Linux Tauri deps
         run: |
@@ -94,17 +100,20 @@ jobs:
         run: npm --prefix frontend ci
 
       - name: Release build
-        run: npm --prefix frontend run build && cd src-tauri && cargo build --release
+        run: npm --prefix frontend run build && cd src-tauri && cargo build --locked --release
 
       - name: Binary size budget (<15 MiB)
         run: bash scripts/check-budgets.sh src-tauri/target/release/brevox
 
   audit:
     runs-on: ubuntu-latest
+    timeout-minutes: 10
     permissions:
       contents: read
     steps:
       - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
 
       - name: Install cargo-audit
         uses: taiki-e/install-action@cargo-audit

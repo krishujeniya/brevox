@@ -120,6 +120,10 @@ jobs:
       - name: Install frontend deps
         run: npm --prefix frontend ci
 
+      - name: Match macOS deployment target (macOS 12+)
+        if: runner.os == 'macOS'
+        run: echo "MACOSX_DEPLOYMENT_TARGET=12.0" >> "$GITHUB_ENV"
+
       - name: Build bundles
         uses: tauri-apps/tauri-action@v1
         env:

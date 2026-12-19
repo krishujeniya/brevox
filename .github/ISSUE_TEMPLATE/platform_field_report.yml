@@ -1,0 +1,54 @@
+name: Platform Field Report (Linux / macOS / Windows)
+description: Share real-machine microphone, Wayland/X11, hotkey, pill focus, and paste results
+title: "[Field Report]: "
+labels: [platform]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Real-hardware reports on Linux Wayland compositors, macOS, and Windows help verify paste tools, pill focus, microphone capture, and hotkeys across setups. Strip any private text or credentials before submitting.
+  - type: input
+    id: env
+    attributes:
+      label: OS version, compositor / WM, and Brevox version
+      placeholder: "e.g. Ubuntu 24.04 (GNOME Wayland), macOS 15.2 (M4), Windows 11 24H2 / Brevox v0.1.0"
+    validations:
+      required: true
+  - type: input
+    id: monitors
+    attributes:
+      label: Monitor layout and display scaling
+      placeholder: "e.g. 2560x1440 @ 125% (primary), 1920x1080 @ 100%"
+    validations:
+      required: true
+  - type: input
+    id: audio_hw
+    attributes:
+      label: Microphone / headset hardware
+      placeholder: "e.g. Built-in mic, Bluetooth HFP headset (PipeWire / WASAPI / CoreAudio)"
+  - type: textarea
+    id: checks
+    attributes:
+      label: Checklist of behaviors observed
+      value: |
+        - [ ] One-line installer passed SHA-256 verification and launched cleanly
+        - [ ] `brevox --diagnose` accurately detected session, mic, and paste tools
+        - [ ] Top-center `B` pill stays visible, always-on-top, and never steals focus
+        - [ ] `Ctrl+Shift+Space` toggles recording on and off; `Esc` cancels cleanly
+        - [ ] Pasting works in an editor (`Ctrl+V` / `Cmd+V`) and terminal (`Ctrl+Shift+V` / `Cmd+V`)
+        - [ ] Clipboard restore returns previous clipboard content after paste
+        - [ ] Live dictation + fallback behavior worked without audio dropouts
+    validations:
+      required: true
+  - type: textarea
+    id: diagnose
+    attributes:
+      label: Output of `brevox --diagnose` (no secrets)
+    validations:
+      required: false
+  - type: textarea
+    id: notes
+    attributes:
+      label: Additional notes or sanitized logs
+    validations:
+      required: false

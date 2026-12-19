@@ -261,7 +261,7 @@ match_asset_name() {
       err "no release artifact for ${os} (${arch}, method=${method}) — see https://github.com/${REPO}/releases"
       ;;
   esac
-  asset="$(awk '{print $2}' "$sums_file" | sed 's/^\*//' | grep -E "$pattern" | head -n 1 || true)"
+  asset="$(awk '{sub(/\r$/, ""); sub(/^\*/, "", $2); sub(/^\.\//, "", $2); if (NF == 2) print $2}' "$sums_file" | grep -E "$pattern" | head -n 1 || true)"
   [ -n "$asset" ] || err "no matching artifact for ${os}/${arch} (${method}) in release ${VERSION}"
   validate_asset_name "$asset"
   printf '%s' "$asset"
@@ -285,11 +285,17 @@ verify_checksum() {
   asset_name="$2"
   file_path="$3"
   # Pass via ENVIRON to avoid awk -v backslash escape interpretation.
-  expected="$(ASSET_NAME="$asset_name" awk '{
-    f = $2
-    sub(/^\*/, "", f)
-    if (f == ENVIRON["ASSET_NAME"]) { print tolower($1); exit }
-  }' "$sums_file")"
+  # Require exactly one matching line so duplicate entries fail closed.
+  expected="$(ASSET_NAME="$asset_name" awk '
+    {
+      sub(/\r$/, "")
+      f = $2
+      sub(/^\*/, "", f)
+      sub(/^\.\//, "", f)
+      if (NF == 2 && f == ENVIRON["ASSET_NAME"]) { n++; h = tolower($1) }
+    }
+    END { if (n != 1) exit 1; print h }
+  ' "$sums_file")" || err "missing or duplicate checksum entry for '${asset_name}' in SHA256SUMS.txt"
   case "$expected" in
     *[!0-9a-f]*) err "malformed SHA-256 entry for '${asset_name}' in SHA256SUMS.txt" ;;
   esac

@@ -77,22 +77,24 @@
         Invoke-WebRequest -Uri "$ReleaseBase/SHA256SUMS.txt" -OutFile $SumsPath -TimeoutSec 30 -MaximumRedirection 5 -UseBasicParsing
 
         $Lines = Get-Content -Path $SumsPath -Encoding UTF8
-        $Expected = $null
-        $AssetName = $null
+        $MatchesList = @()
         foreach ($Line in $Lines) {
-            if ($Line -match '^([0-9a-fA-F]{64})\s+\*?([A-Za-z0-9._-]+_x64-setup\.exe)\z') {
+            if ($Line -match '^([0-9a-fA-F]{64})\s+\*?(?:\./)?([A-Za-z0-9._-]+_x64-setup\.exe)\z') {
                 $Candidate = $Matches[2]
                 if ($Candidate -like "-*" -or $Candidate -like "*..*") {
                     continue
                 }
-                $Expected = $Matches[1].ToLowerInvariant()
-                $AssetName = $Candidate
-                break
+                $MatchesList += [PSCustomObject]@{
+                    Hash = $Matches[1].ToLowerInvariant()
+                    Name = $Candidate
+                }
             }
         }
-        if (-not $AssetName -or -not $Expected) {
-            Fail "No valid Windows x64 NSIS installer (*_x64-setup.exe) found in SHA256SUMS.txt for $Version."
+        if ($MatchesList.Count -ne 1) {
+            Fail "Expected exactly one Windows x64 NSIS installer (*_x64-setup.exe) in SHA256SUMS.txt for $Version (found $($MatchesList.Count))."
         }
+        $Expected = $MatchesList[0].Hash
+        $AssetName = $MatchesList[0].Name
 
         $AssetPath = [IO.Path]::GetFullPath((Join-Path $TmpDir $AssetName))
         $TmpPrefix = [IO.Path]::GetFullPath($TmpDir) + [IO.Path]::DirectorySeparatorChar
