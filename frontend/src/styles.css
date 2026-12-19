@@ -76,7 +76,7 @@ body.pill-mode {
   justify-content: center;
   /* Dual-layer opaque smoked-glass dome + neutral grey Fresnel bevel rim.
      Opaque hex stops avoid black fringes on uncomposited X11 (e.g. Openbox). */
-  border: 1px solid transparent;
+  border: 1.5px solid transparent;
   background:
     radial-gradient(circle at 30% 22%, #4a4a50 0%, #27272a 48%, #18181b 82%, #222226 100%) padding-box,
     linear-gradient(145deg, #b4b4bc 0%, #63636b 34%, #323237 68%, #7c7c85 100%) border-box;
@@ -145,11 +145,11 @@ body.pill-mode {
 #pill .b-mark {
   position: relative;
   z-index: 1;
-  width: 70%;
-  height: 70%;
+  width: 62%;
+  height: 62%;
   fill: currentColor;
   display: block;
-  filter: drop-shadow(0 0.5px 0.8px rgba(0, 0, 0, 0.78));
+  filter: drop-shadow(0 1px 1.2px rgba(0, 0, 0, 0.78));
 }
 
 #pill.phase-recording {
