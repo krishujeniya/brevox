@@ -1294,10 +1294,10 @@
       display: flex;
       align-items: center;
       gap: 12px;
-      width: fit-content;
+      width: min(840px, 92vw);
       max-width: 100%;
       min-width: 0;
-      padding: 9px 10px 9px 10px;
+      padding: 9px 10px;
       border-radius: 999px;
       background: var(--ink-dark);
       color: var(--ink-pure-white);
@@ -1320,7 +1320,7 @@
     }
 
     .original-stage-root .s1-bar-cmd-btn {
-      flex: 1 1 auto;
+      flex: 1 1 0%;
       min-width: 0;
       display: flex;
       align-items: center;
