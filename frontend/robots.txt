@@ -1,4 +1,0 @@
-User-agent: *
-Allow: /
-
-Sitemap: https://brevox.pages.dev/sitemap.xml

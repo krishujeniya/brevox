@@ -5,6 +5,9 @@ on:
     branches: [main]
     paths:
       - "frontend/**"
+      - "llms.txt"
+      - "assets/**"
+      - "brevox/src-tauri/tauri.conf.json"
       - "deploy/wrangler.toml"
       - ".github/workflows/deploy.yml"
   workflow_dispatch:
@@ -19,26 +22,42 @@ concurrency:
 
 jobs:
   deploy:
-    name: Deploy Cloudflare Pages
+    name: Build & Deploy Cloudflare Pages
     runs-on: ubuntu-latest
-    timeout-minutes: 10
+    timeout-minutes: 15
     steps:
       - uses: actions/checkout@v7
         with:
           persist-credentials: false
 
-      - name: Verify site files
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 24
+          cache: npm
+          cache-dependency-path: frontend/package-lock.json
+
+      - name: Install website deps
+        run: npm --prefix frontend ci
+
+      - name: Website typecheck
+        run: npm --prefix frontend run typecheck
+
+      - name: Website lint
+        run: npm --prefix frontend run lint
+
+      - name: Build static export
+        run: npm --prefix frontend run build
+
+      - name: Verify static export outputs
         run: |
-          test -f frontend/index.html
-          test -f frontend/_headers
-          test -f frontend/robots.txt
-          test -f frontend/sitemap.xml
-          test -f frontend/favicon.png
-          test -f frontend/og-image.png
+          set -euo pipefail
+          for f in index.html 404.html _headers robots.txt sitemap.xml manifest.webmanifest llms.txt favicon.png og-image.png images/brevox-how-it-works.png; do
+            test -f "frontend/out/${f}" || { echo "Missing frontend/out/${f}" >&2; exit 1; }
+          done
 
       - name: Deploy to Cloudflare Pages
         uses: cloudflare/wrangler-action@v4
         with:
           apiToken: ${{ secrets.CLOUDFLARE_API_TOKEN }}
           accountId: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
-          command: pages deploy frontend --project-name=brevox --branch=main
+          command: pages deploy frontend/out --project-name=brevox --branch=main
