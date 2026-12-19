@@ -52,15 +52,24 @@ impl AudioRingBuffer {
         Self::with_capacity(capacity)
     }
 
-    /// Append PCM bytes; oldest data is dropped when full.
+    /// Append PCM bytes using wrapped slice copies; oldest data is dropped when full.
     pub fn push(&mut self, data: &[u8]) {
-        for &b in data {
-            if self.len < self.capacity {
-                self.len += 1;
-            }
-            self.buf[self.write_pos] = b;
-            self.write_pos = (self.write_pos + 1) % self.capacity;
+        if data.is_empty() || self.capacity == 0 {
+            return;
         }
+        let src = if data.len() > self.capacity {
+            &data[data.len() - self.capacity..]
+        } else {
+            data
+        };
+        let first = (self.capacity - self.write_pos).min(src.len());
+        self.buf[self.write_pos..self.write_pos + first].copy_from_slice(&src[..first]);
+        let rem = src.len() - first;
+        if rem > 0 {
+            self.buf[..rem].copy_from_slice(&src[first..]);
+        }
+        self.write_pos = (self.write_pos + src.len()) % self.capacity;
+        self.len = (self.len + src.len()).min(self.capacity);
     }
 
     /// Copy buffered bytes in order without clearing (for speech-energy checks).

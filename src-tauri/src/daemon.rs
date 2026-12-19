@@ -15,7 +15,7 @@ use tokio::sync::mpsc;
 use crate::audio;
 use crate::gemini::architect::{ArchitectClient, StructureRequest};
 use crate::gemini::live::{
-    batch_transcribe_model, failure_action, FailureAction, LiveConfig, LiveEvent, LiveSession,
+    batch_transcribe_with_client, failure_action, FailureAction, LiveConfig, LiveEvent, LiveSession,
 };
 use crate::modes;
 use crate::platform::{self, input, ActiveWindow};
@@ -64,6 +64,19 @@ pub struct Daemon {
     app: Mutex<Option<AppHandle>>,
     /// Model IDs confirmed by the startup validation (None until checked).
     available_models: Mutex<Option<Vec<String>>>,
+    /// Shared HTTP client pooling TLS connections across Stage 1/2 calls.
+    http: reqwest::Client,
+}
+
+fn lock_unpoisoned<T>(m: &Mutex<T>) -> std::sync::MutexGuard<'_, T> {
+    m.lock().unwrap_or_else(|e| e.into_inner())
+}
+
+fn build_http_client() -> reqwest::Client {
+    reqwest::Client::builder()
+        .timeout(Duration::from_secs(30))
+        .build()
+        .unwrap_or_default()
 }
 
 struct Inner {
@@ -96,6 +109,7 @@ impl Daemon {
             cmd_tx,
             app: Mutex::new(None),
             available_models: Mutex::new(None),
+            http: build_http_client(),
         });
         let worker = Arc::clone(&daemon);
         std::thread::Builder::new()
@@ -123,17 +137,22 @@ impl Daemon {
 
     /// Attach the Tauri app handle (called once in setup).
     pub fn attach_app(&self, app: AppHandle) {
-        *self.app.lock().unwrap() = Some(app);
+        *lock_unpoisoned(&self.app) = Some(app);
+    }
+
+    /// Shared HTTP client handle (reused across commands and pipeline).
+    pub fn http_client(&self) -> reqwest::Client {
+        self.http.clone()
     }
 
     /// Model list confirmed by startup validation.
     pub fn available_models(&self) -> Option<Vec<String>> {
-        self.available_models.lock().unwrap().clone()
+        lock_unpoisoned(&self.available_models).clone()
     }
 
     /// Emit a non-fatal notice to the frontend (warnings, model status).
     pub fn emit_notice(&self, level: &str, message: &str) {
-        if let Some(app) = self.app.lock().unwrap().as_ref() {
+        if let Some(app) = lock_unpoisoned(&self.app).as_ref() {
             let _ = app.emit(
                 "brevox://notice",
                 serde_json::json!({ "level": level, "message": message }),
@@ -148,6 +167,7 @@ impl Daemon {
             return;
         };
         let required = self.effective_models();
+        let http = self.http.clone();
         let worker = Arc::clone(self);
         std::thread::spawn(move || {
             let rt = match tokio::runtime::Builder::new_current_thread()
@@ -157,12 +177,12 @@ impl Daemon {
                 Ok(r) => r,
                 Err(_) => return,
             };
-            match rt.block_on(crate::gemini::architect::validate_model_ids(
-                &key, &required,
+            match rt.block_on(crate::gemini::architect::validate_model_ids_with_client(
+                &http, &key, &required,
             )) {
                 Ok(models) => {
-                    *worker.available_models.lock().unwrap() = Some(models.clone());
-                    if let Some(app) = worker.app.lock().unwrap().as_ref() {
+                    *lock_unpoisoned(&worker.available_models) = Some(models.clone());
+                    if let Some(app) = lock_unpoisoned(&worker.app).as_ref() {
                         let _ = app.emit(
                             "brevox://models",
                             serde_json::json!({ "available": models }),
@@ -178,14 +198,14 @@ impl Daemon {
 
     fn emit_state(&self) {
         let snap = self.snapshot();
-        if let Some(app) = self.app.lock().unwrap().as_ref() {
+        if let Some(app) = lock_unpoisoned(&self.app).as_ref() {
             let _ = app.emit("brevox://state", &snap);
         }
     }
 
     fn set_phase(&self, phase: Phase, error: Option<String>) {
         {
-            let mut inner = self.inner.lock().unwrap();
+            let mut inner = lock_unpoisoned(&self.inner);
             inner.phase = phase;
             inner.error = error;
             if phase != Phase::Recording {
@@ -197,7 +217,7 @@ impl Daemon {
 
     fn set_partial(&self, text: &str) {
         {
-            let mut inner = self.inner.lock().unwrap();
+            let mut inner = lock_unpoisoned(&self.inner);
             inner.partial = text.to_string();
         }
         self.emit_state();
@@ -205,7 +225,7 @@ impl Daemon {
 
     /// Current snapshot for IPC --status.
     pub fn snapshot(&self) -> DaemonSnapshot {
-        let inner = self.inner.lock().unwrap();
+        let inner = lock_unpoisoned(&self.inner);
         DaemonSnapshot {
             phase: inner.phase.as_str().into(),
             mode: inner.mode_slug.clone(),
@@ -215,13 +235,13 @@ impl Daemon {
     }
 
     pub fn config(&self) -> Config {
-        self.inner.lock().unwrap().config.clone()
+        lock_unpoisoned(&self.inner).config.clone()
     }
 
     /// Toggle recording (hotkey / tray / IPC).
     pub fn toggle(&self) {
         let cmd = {
-            let mut inner = self.inner.lock().unwrap();
+            let mut inner = lock_unpoisoned(&self.inner);
             if inner.phase == Phase::Recording || inner.connecting {
                 Some(Command::Stop)
             } else if inner.phase == Phase::Processing {
@@ -237,7 +257,7 @@ impl Daemon {
     }
 
     fn set_connecting(&self, connecting: bool) {
-        self.inner.lock().unwrap().connecting = connecting;
+        lock_unpoisoned(&self.inner).connecting = connecting;
     }
 
     pub fn stop(&self) {
@@ -255,7 +275,7 @@ impl Daemon {
             return Err(format!("unknown mode '{slug}'"));
         }
         {
-            let mut inner = self.inner.lock().unwrap();
+            let mut inner = lock_unpoisoned(&self.inner);
             inner.mode_slug = slug.to_string();
             inner.config.active_mode = Some(slug.to_string());
         }
@@ -268,7 +288,7 @@ impl Daemon {
     pub fn update_config(&self, cfg: Config) -> Result<(), String> {
         storage::save_config(&cfg)?;
         {
-            let mut inner = self.inner.lock().unwrap();
+            let mut inner = lock_unpoisoned(&self.inner);
             inner.config = cfg;
         }
         self.emit_state();
@@ -550,7 +570,15 @@ impl Daemon {
             None => return SessionOutcome::Failed("API key unavailable for batch fallback".into()),
         };
         let model = self.config().batch_model.clone();
-        match batch_transcribe_model(&api_key, &pcm, model.as_deref()).await {
+        match batch_transcribe_with_client(
+            &self.http,
+            crate::gemini::API_BASE,
+            &api_key,
+            &pcm,
+            model.as_deref(),
+        )
+        .await
+        {
             Ok(text) if !text.trim().is_empty() => SessionOutcome::Finalized(text),
             Ok(_) => SessionOutcome::Failed("batch fallback returned empty transcript".into()),
             Err(e) => SessionOutcome::Failed(format!("batch fallback failed: {e}")),
@@ -565,7 +593,7 @@ impl Daemon {
         // the machine in cleartext.
         let transcript = scrub_secrets(&transcript);
         let (mode_slug, cfg) = {
-            let inner = self.inner.lock().unwrap();
+            let inner = lock_unpoisoned(&self.inner);
             (inner.mode_slug.clone(), inner.config.clone())
         };
         let mode = modes::resolve_mode(&mode_slug, &cfg.custom_modes)
@@ -581,9 +609,9 @@ impl Daemon {
                 .available_models()
                 .is_some_and(|m| m.iter().any(|id| id == &model));
             let mut client = if already_validated {
-                ArchitectClient::new_with_model(api_key, model).map_err(|e| e.to_string())?
+                ArchitectClient::with_client(self.http.clone(), api_key, model)
             } else {
-                ArchitectClient::connect_with_model(api_key, model)
+                ArchitectClient::connect_with_client(self.http.clone(), api_key, model)
                     .await
                     .map_err(|e| e.to_string())?
             };
@@ -723,13 +751,17 @@ pub fn scrub_secrets(text: &str) -> String {
     out
 }
 
-/// Is this token a sensitive-field label ending in ':' or '='?
+/// Is this token a sensitive-field label ending in ':' or '=', or an HTTP auth scheme?
 /// Matches explicit field names only — bare "key"/"monkey" won't trip it.
 fn is_sensitive_label(tok: &str) -> bool {
+    let lower = tok.to_lowercase();
+    if lower == "bearer" || lower == "basic" {
+        return true;
+    }
     if !(tok.ends_with(':') || tok.ends_with('=')) {
         return false;
     }
-    let t = tok.trim_end_matches([':', '=']).to_lowercase();
+    let t = lower.trim_end_matches([':', '=']);
     const LABELS: &[&str] = &[
         "api_key",
         "apikey",
@@ -805,26 +837,33 @@ fn is_secret_token(tok: &str) -> bool {
         "AKIA",
         "AIza",
         "ya29.",
+        "hf_",
     ];
     if PREFIXES.iter().any(|p| t.starts_with(p)) {
         return true;
     }
-    // key=value / key: value shapes embedded in a token.
+    // JWT shape: header.payload.signature starting with eyJ.
+    if t.starts_with("eyJ") && t.len() >= 24 && t.split('.').count() == 3 {
+        return true;
+    }
+    // key=value / key:value shapes embedded in a token.
     for sep in ['=', ':'] {
         if let Some((k, v)) = t.split_once(sep) {
             let kl = k.to_lowercase();
-            let sensitive = [
-                "key",
-                "token",
-                "secret",
+            let vlen = v.trim_matches(['"', '\'']).trim().len();
+            let strict_label = [
+                "api_key",
+                "apikey",
                 "password",
                 "passwd",
-                "auth",
+                "secret",
+                "token",
                 "credential",
             ]
             .iter()
             .any(|w| kl.contains(w));
-            if sensitive && v.trim().len() >= 12 {
+            let broad_label = ["key", "auth"].iter().any(|w| kl.contains(w));
+            if (strict_label && vlen >= 6) || (broad_label && vlen >= 12) {
                 return true;
             }
         }
@@ -948,6 +987,15 @@ mod tests {
     }
 
     #[test]
+    fn scrub_masks_jwt_bearer_hf_and_short_password() {
+        let jwt = "eyJhbGciOiJIUzI1NiJ9.eyJzdWIiOiIxMjM0NTY3ODkwIn0.signaturepart";
+        assert!(!scrub_secrets(&format!("auth {jwt}")).contains(jwt));
+        assert!(scrub_secrets("Authorization: Bearer abc123secret").contains("Bearer [REDACTED]"));
+        assert!(!scrub_secrets("use hf_abcdef1234567890").contains("hf_abcdef1234567890"));
+        assert!(!scrub_secrets("password=abc12345").contains("abc12345"));
+    }
+
+    #[test]
     fn join_transcript_parts_handles_empty_and_nonempty() {
         assert_eq!(join_transcript_parts("", "hello"), "hello");
         assert_eq!(join_transcript_parts("hello", ""), "hello");
@@ -970,6 +1018,7 @@ mod tests {
             cmd_tx,
             app: Mutex::new(None),
             available_models: Mutex::new(None),
+            http: build_http_client(),
         };
         d.toggle();
         assert!(matches!(cmd_rx.try_recv(), Ok(Command::Start)));

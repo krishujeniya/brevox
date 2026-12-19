@@ -244,10 +244,25 @@ pub fn build_tray(app: &AppHandle, daemon: &std::sync::Arc<Daemon>) -> tauri::Re
     Ok(())
 }
 
-/// Recolor the tray icon + rebuild the menu to match current state.
+/// Recolor the tray icon + rebuild the menu only when phase/mode changes
+/// (partial transcript frames must not re-read history.json from disk).
 pub fn update_tray(app: &AppHandle, daemon: &Daemon, snapshot: &DaemonSnapshot) {
+    use std::sync::{Mutex, OnceLock};
+    static LAST_SIG: OnceLock<Mutex<(String, String)>> = OnceLock::new();
+    let sig = (snapshot.phase.clone(), snapshot.mode.clone());
+    let menu_changed = {
+        let mut last = LAST_SIG
+            .get_or_init(|| Mutex::new((String::new(), String::new())))
+            .lock()
+            .unwrap_or_else(|e| e.into_inner());
+        if *last == sig {
+            false
+        } else {
+            *last = sig;
+            true
+        }
+    };
     if let Some(tray) = app.tray_by_id("main") {
-        let _ = tray.set_icon(Some(phase_icon(&snapshot.phase)));
         let tip = match snapshot.phase.as_str() {
             "recording" => format!("Brevox — recording ({})", snapshot.mode),
             "processing" => "Brevox — processing…".into(),
@@ -258,13 +273,18 @@ pub fn update_tray(app: &AppHandle, daemon: &Daemon, snapshot: &DaemonSnapshot) 
             _ => "Brevox — voice to prompt".into(),
         };
         let _ = tray.set_tooltip(Some(tip));
-        if let Ok(menu) = build_menu(app, daemon) {
-            let _ = tray.set_menu(Some(menu));
+        if menu_changed {
+            let _ = tray.set_icon(Some(phase_icon(&snapshot.phase)));
+            if let Ok(menu) = build_menu(app, daemon) {
+                let _ = tray.set_menu(Some(menu));
+            }
         }
     }
-    // Keep the pill title in sync cheaply (no-op cost).
-    if let Some(pill) = app.get_webview_window(WINDOW_PILL) {
-        let _ = pill.set_title(&format!("Brevox {}", snapshot.phase));
+    // Keep the pill title in sync cheaply only on phase change.
+    if menu_changed {
+        if let Some(pill) = app.get_webview_window(WINDOW_PILL) {
+            let _ = pill.set_title(&format!("Brevox {}", snapshot.phase));
+        }
     }
 }
 

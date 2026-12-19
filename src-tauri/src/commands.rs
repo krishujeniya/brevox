@@ -78,30 +78,22 @@ pub fn clear_api_key() {
 }
 
 #[tauri::command]
-pub fn validate_api_key(key: String) -> Result<bool, String> {
+pub async fn validate_api_key(daemon: State<'_, Arc<Daemon>>, key: String) -> Result<bool, String> {
     // Lightweight check: GET /v1beta/models must return 200.
     let key = key.trim().to_string();
     if key.is_empty() {
         return Ok(false);
     }
     let url = format!("{}/v1beta/models?pageSize=1", crate::gemini::API_BASE);
-    let rt = tokio::runtime::Builder::new_current_thread()
-        .enable_all()
-        .build()
+    let resp = daemon
+        .http_client()
+        .get(&url)
+        .header("x-goog-api-key", &key)
+        .timeout(std::time::Duration::from_secs(15))
+        .send()
+        .await
         .map_err(|e| e.to_string())?;
-    rt.block_on(async move {
-        let client = reqwest::Client::builder()
-            .timeout(std::time::Duration::from_secs(15))
-            .build()
-            .map_err(|e| e.to_string())?;
-        let resp = client
-            .get(&url)
-            .header("x-goog-api-key", &key)
-            .send()
-            .await
-            .map_err(|e| e.to_string())?;
-        Ok(resp.status().is_success())
-    })
+    Ok(resp.status().is_success())
 }
 
 #[tauri::command]
@@ -135,8 +127,10 @@ pub fn open_wizard(app: AppHandle) -> Result<(), String> {
 }
 
 #[tauri::command]
-pub fn run_diagnostics() -> platform::DiagnoseReport {
-    platform::run_diagnose(true)
+pub async fn run_diagnostics() -> Result<platform::DiagnoseReport, String> {
+    tokio::task::spawn_blocking(|| platform::run_diagnose(true))
+        .await
+        .map_err(|e| e.to_string())
 }
 
 #[tauri::command]
@@ -150,9 +144,9 @@ pub fn get_history(daemon: State<'_, Arc<Daemon>>) -> Vec<HistoryEntry> {
 
 /// Fetch all model IDs available to the stored API key (settings picker).
 #[tauri::command]
-pub async fn fetch_models() -> Result<Vec<String>, String> {
+pub async fn fetch_models(daemon: State<'_, Arc<Daemon>>) -> Result<Vec<String>, String> {
     let key = storage::get_api_key().ok_or("no API key configured")?;
-    crate::gemini::architect::validate_model_ids(&key, &[]).await
+    crate::gemini::architect::validate_model_ids_with_client(&daemon.http_client(), &key, &[]).await
 }
 
 /// Update the global dictation hotkey: persist config + re-register.
@@ -176,9 +170,10 @@ pub fn set_hotkey(
     let _ = gs.unregister_all();
     if let Err(e) = gs.register(hk.as_str()) {
         let mut cfg = daemon.config();
-        cfg.hotkey = old;
+        cfg.hotkey = old.clone();
         let _ = daemon.update_config(cfg);
-        let _ = gs.register(crate::GLOBAL_SHORTCUT);
+        let fallback = old.as_deref().unwrap_or(crate::GLOBAL_SHORTCUT);
+        let _ = gs.register(fallback);
         return Err(format!("invalid hotkey '{hk}': {e}"));
     }
     Ok(())
