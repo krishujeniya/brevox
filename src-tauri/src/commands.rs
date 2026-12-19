@@ -165,22 +165,17 @@ pub fn set_hotkey(
     let gs = app.global_shortcut();
     let mut cfg = daemon.config();
     let old = cfg.hotkey.clone();
+    let prev = old.as_deref().unwrap_or(crate::GLOBAL_SHORTCUT);
     cfg.hotkey = Some(hk.clone());
     daemon.update_config(cfg)?;
-    let _ = gs.unregister_all();
+    // Unregister only the previous shortcut so Escape-cancel stays active mid-recording.
+    let _ = gs.unregister(prev);
     if let Err(e) = gs.register(hk.as_str()) {
         let mut cfg = daemon.config();
         cfg.hotkey = old.clone();
         let _ = daemon.update_config(cfg);
-        let fallback = old.as_deref().unwrap_or(crate::GLOBAL_SHORTCUT);
-        let _ = gs.register(fallback);
-        if daemon.snapshot().phase == "recording" {
-            let _ = gs.register(crate::CANCEL_SHORTCUT);
-        }
+        let _ = gs.register(prev);
         return Err(format!("invalid hotkey '{hk}': {e}"));
-    }
-    if daemon.snapshot().phase == "recording" {
-        let _ = gs.register(crate::CANCEL_SHORTCUT);
     }
     Ok(())
 }

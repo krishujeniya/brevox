@@ -18,6 +18,7 @@ pub enum IpcCommand {
     SetMode(String),
     Status,
     Diagnose,
+    Quit,
     Help,
     Version,
 }
@@ -29,6 +30,7 @@ pub fn parse_cli(args: &[String]) -> Option<IpcCommand> {
         Some("--mode") => args.get(1).map(|m| IpcCommand::SetMode(m.clone())),
         Some("--status") => Some(IpcCommand::Status),
         Some("--diagnose") => Some(IpcCommand::Diagnose),
+        Some("--quit") | Some("--stop") => Some(IpcCommand::Quit),
         Some("--help") | Some("-h") => Some(IpcCommand::Help),
         Some("--version") | Some("-V") => Some(IpcCommand::Version),
         _ => None,
@@ -79,6 +81,10 @@ impl IpcRequest {
                 cmd: "diagnose".into(),
                 arg: None,
             },
+            IpcCommand::Quit => Self {
+                cmd: "quit".into(),
+                arg: None,
+            },
             IpcCommand::Help => Self {
                 cmd: "help".into(),
                 arg: None,
@@ -87,6 +93,19 @@ impl IpcRequest {
                 cmd: "version".into(),
                 arg: None,
             },
+        }
+    }
+}
+
+/// Remove the daemon's Unix socket if it exists (safe on clean shutdown).
+pub fn cleanup_socket() {
+    #[cfg(unix)]
+    {
+        let path = socket_path();
+        if let Err(e) = std::fs::remove_file(&path) {
+            if e.kind() != std::io::ErrorKind::NotFound {
+                tracing::warn!("failed to remove ipc socket {}: {e}", path.display());
+            }
         }
     }
 }
@@ -218,13 +237,24 @@ mod tests {
     }
 
     #[test]
-    fn parses_diagnose_status_version() {
+    fn parses_diagnose_status_version_quit() {
         assert_eq!(
             parse_cli(&["--diagnose".into()]),
             Some(IpcCommand::Diagnose)
         );
         assert_eq!(parse_cli(&["--status".into()]), Some(IpcCommand::Status));
         assert_eq!(parse_cli(&["--version".into()]), Some(IpcCommand::Version));
+        assert_eq!(parse_cli(&["--quit".into()]), Some(IpcCommand::Quit));
+        assert_eq!(parse_cli(&["--stop".into()]), Some(IpcCommand::Quit));
+    }
+
+    #[test]
+    fn quit_request_round_trips_json() {
+        let req = IpcRequest::from_command(&IpcCommand::Quit);
+        let json = serde_json::to_string(&req).unwrap();
+        let back: IpcRequest = serde_json::from_str(&json).unwrap();
+        assert_eq!(back.cmd, "quit");
+        assert!(back.arg.is_none());
     }
 
     #[test]

@@ -19,11 +19,19 @@ use tauri::{Listener, Manager};
 
 use daemon::Daemon;
 
-/// CLI contract: --help, --version, --toggle, --mode, --status, --diagnose.
-/// Non-daemon flags exit immediately; daemon flags forward over the Unix
-/// socket to the running instance.
+/// CLI contract: --help, --version, --toggle, --mode, --status, --diagnose,
+/// --quit/--stop, --start-recording, --auto-exit.
 pub fn cli_main() -> ExitCode {
     let args: Vec<String> = std::env::args().skip(1).collect();
+    let start_immediately = args.iter().any(|a| a == "--start-recording");
+    let auto_exit = args.iter().any(|a| a == "--auto-exit");
+    if start_immediately
+        && args
+            .iter()
+            .all(|a| a == "--start-recording" || a == "--auto-exit")
+    {
+        return run(true, auto_exit);
+    }
     match ipc::parse_cli(&args) {
         Some(ipc::IpcCommand::Help) => {
             print_help();
@@ -64,7 +72,7 @@ pub fn cli_main() -> ExitCode {
                 ExitCode::from(2)
             }
         },
-        None => run(),
+        None => run(false, auto_exit),
     }
 }
 
@@ -76,19 +84,26 @@ fn print_help() {
          brevox [FLAGS]\n\
          \n\
          FLAGS:\n    \
-         --toggle      Start/stop a dictation session\n    \
-         --mode <slug> Switch active mode (architect, cli-agent, bug-report, clean-dictation, custom)\n    \
-         --status      Print daemon status as JSON\n    \
-         --diagnose    Print environment health report\n    \
-         --version     Print version\n    \
-         --help        Print this help\n",
+         --toggle           Start/stop a dictation session\n    \
+         --start-recording  Launch and begin recording immediately\n    \
+         --auto-exit        Exit cleanly after a successful paste\n    \
+         --mode <slug>      Switch active mode (architect, cli-agent, bug-report, clean-dictation, custom)\n    \
+         --status           Print daemon status as JSON\n    \
+         --diagnose         Print environment health report\n    \
+         --quit, --stop     Gracefully stop the running daemon\n    \
+         --version          Print version\n    \
+         --help             Print this help\n",
         env!("CARGO_PKG_VERSION")
     );
 }
 
 /// Route one IPC request against the live daemon.
 #[cfg(unix)]
-fn handle_ipc_request(daemon: &Daemon, req: &ipc::IpcRequest) -> ipc::IpcResponse {
+fn handle_ipc_request(
+    daemon: &Daemon,
+    app: &tauri::AppHandle,
+    req: &ipc::IpcRequest,
+) -> ipc::IpcResponse {
     match req.cmd.as_str() {
         "status" => ipc::IpcResponse {
             ok: true,
@@ -108,6 +123,19 @@ fn handle_ipc_request(daemon: &Daemon, req: &ipc::IpcRequest) -> ipc::IpcRespons
             ipc::IpcResponse {
                 ok: true,
                 result: Some(serde_json::to_value(daemon.snapshot()).unwrap_or_default()),
+                error: None,
+            }
+        }
+        "quit" => {
+            let app_handle = app.clone();
+            std::thread::spawn(move || {
+                // Allow the IPC response write to flush before shutting down.
+                std::thread::sleep(std::time::Duration::from_millis(50));
+                app_handle.exit(0);
+            });
+            ipc::IpcResponse {
+                ok: true,
+                result: Some(serde_json::json!({ "quitting": true })),
                 error: None,
             }
         }
@@ -139,7 +167,7 @@ fn handle_ipc_request(daemon: &Daemon, req: &ipc::IpcRequest) -> ipc::IpcRespons
 }
 
 /// Spawn the Unix-socket IPC accept loop (Linux/BSD), wired to the daemon.
-fn spawn_ipc_server(daemon: Arc<Daemon>) {
+fn spawn_ipc_server(daemon: Arc<Daemon>, app: tauri::AppHandle) {
     #[cfg(unix)]
     {
         use std::io::{BufReader, Write};
@@ -161,6 +189,7 @@ fn spawn_ipc_server(daemon: Arc<Daemon>) {
                                     continue;
                                 }
                                 let daemon = Arc::clone(&daemon);
+                                let app = app.clone();
                                 let in_flight = Arc::clone(&in_flight);
                                 std::thread::spawn(move || {
                                     struct Guard(Arc<AtomicUsize>);
@@ -182,7 +211,7 @@ fn spawn_ipc_server(daemon: Arc<Daemon>) {
                                     ) {
                                         Ok(line) => {
                                             serde_json::from_str::<ipc::IpcRequest>(line.trim())
-                                                .map(|req| handle_ipc_request(&daemon, &req))
+                                                .map(|req| handle_ipc_request(&daemon, &app, &req))
                                                 .unwrap_or(ipc::IpcResponse {
                                                     ok: false,
                                                     result: None,
@@ -211,7 +240,10 @@ fn spawn_ipc_server(daemon: Arc<Daemon>) {
         }
     }
     #[cfg(not(unix))]
-    let _ = daemon;
+    {
+        let _ = daemon;
+        let _ = app;
+    }
 }
 
 /// Default global shortcut (Ctrl+Shift+Space). Wayland portal hotkeys land
@@ -221,7 +253,7 @@ pub(crate) const GLOBAL_SHORTCUT: &str = "ctrl+shift+space";
 /// Escape — registered only while recording, to cancel the session.
 pub(crate) const CANCEL_SHORTCUT: &str = "escape";
 
-fn run() -> ExitCode {
+fn run(start_immediately: bool, auto_exit: bool) -> ExitCode {
     let _ = tracing_subscriber::fmt()
         .with_env_filter(
             tracing_subscriber::EnvFilter::try_from_default_env()
@@ -230,21 +262,36 @@ fn run() -> ExitCode {
         .try_init();
 
     let daemon = Daemon::new();
+    daemon.set_auto_exit(auto_exit);
 
-    tauri::Builder::default()
+    let app = tauri::Builder::default()
         .plugin(tauri_plugin_single_instance::init(|app, args, _cwd| {
             // Second launch with CLI flags -> route to the daemon directly.
             let rest: Vec<String> = args.into_iter().skip(1).collect();
-            if let Some(cmd) = ipc::parse_cli(&rest) {
+            if rest.iter().any(|a| a == "--start-recording") {
+                if let Some(pill) = app.get_webview_window(ui::WINDOW_PILL) {
+                    let _ = pill.show();
+                }
                 if let Some(state) = app.try_state::<Arc<Daemon>>() {
-                    match cmd {
-                        ipc::IpcCommand::Toggle => state.toggle(),
-                        ipc::IpcCommand::SetMode(m) => {
+                    state.start_if_idle();
+                }
+                return;
+            }
+            if let Some(cmd) = ipc::parse_cli(&rest) {
+                match cmd {
+                    ipc::IpcCommand::Toggle => {
+                        if let Some(state) = app.try_state::<Arc<Daemon>>() {
+                            state.toggle();
+                        }
+                    }
+                    ipc::IpcCommand::SetMode(m) => {
+                        if let Some(state) = app.try_state::<Arc<Daemon>>() {
                             let _ = state.set_mode(&m);
                         }
-                        ipc::IpcCommand::Status | ipc::IpcCommand::Diagnose => {}
-                        _ => {}
                     }
+                    ipc::IpcCommand::Quit => app.exit(0),
+                    ipc::IpcCommand::Status | ipc::IpcCommand::Diagnose => {}
+                    _ => {}
                 }
             } else {
                 // Bare second instance -> show the pill.
@@ -297,7 +344,7 @@ fn run() -> ExitCode {
             // Pill + tray + IPC server.
             ui::create_pill(&handle)?;
             ui::build_tray(&handle, &daemon)?;
-            spawn_ipc_server(Arc::clone(&daemon));
+            spawn_ipc_server(Arc::clone(&daemon), handle.clone());
 
             // Recolor tray + notify pill on every state transition.
             let app_for_listener = handle.clone();
@@ -316,7 +363,7 @@ fn run() -> ExitCode {
                 }
             });
 
-            // Global shortcut from config (best-effort; failure is non-fatal).
+            // Global shortcut from config (best-effort; surface failures visibly).
             use tauri_plugin_global_shortcut::GlobalShortcutExt;
             let hotkey = daemon
                 .config()
@@ -324,20 +371,31 @@ fn run() -> ExitCode {
                 .clone()
                 .unwrap_or_else(|| GLOBAL_SHORTCUT.to_string());
             if let Err(e) = app.global_shortcut().register(hotkey.as_str()) {
-                tracing::warn!("global shortcut '{hotkey}' failed: {e}");
+                let msg = format!("global shortcut '{hotkey}' unavailable: {e}");
+                tracing::warn!("{msg}");
+                daemon.emit_notice("warn", &msg);
             }
 
             // Startup model validation (spec): non-fatal, emits notice event.
             daemon.startup_model_check();
 
-            // First-run wizard when no API key is stored.
+            // First-run wizard when no API key is stored; otherwise start recording
+            // immediately if launched with --start-recording.
             if storage::get_api_key().is_none() {
                 let _ = ui::open_wizard(&handle);
+            } else if start_immediately {
+                daemon.start_if_idle();
             }
             Ok(())
         })
-        .run(tauri::generate_context!())
-        .expect("error while running brevox");
+        .build(tauri::generate_context!())
+        .expect("error while building brevox");
+
+    app.run(|_app, event| {
+        if matches!(event, tauri::RunEvent::Exit) {
+            ipc::cleanup_socket();
+        }
+    });
     ExitCode::SUCCESS
 }
 

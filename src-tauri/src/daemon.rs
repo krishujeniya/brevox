@@ -79,9 +79,22 @@ fn build_http_client() -> reqwest::Client {
         .unwrap_or_default()
 }
 
+/// Minimum gap between consecutive toggles to suppress key-bounce double fires.
+const TOGGLE_DEBOUNCE: Duration = Duration::from_millis(200);
+
+fn should_debounce(
+    last: Option<std::time::Instant>,
+    now: std::time::Instant,
+    window: Duration,
+) -> bool {
+    last.is_some_and(|prev| now.saturating_duration_since(prev) < window)
+}
+
 struct Inner {
     phase: Phase,
     connecting: bool,
+    last_toggle: Option<std::time::Instant>,
+    auto_exit: bool,
     mode_slug: String,
     partial: String,
     error: Option<String>,
@@ -101,6 +114,8 @@ impl Daemon {
             inner: Mutex::new(Inner {
                 phase: Phase::Idle,
                 connecting: false,
+                last_toggle: None,
+                auto_exit: false,
                 mode_slug,
                 partial: String::new(),
                 error: None,
@@ -238,10 +253,18 @@ impl Daemon {
         lock_unpoisoned(&self.inner).config.clone()
     }
 
-    /// Toggle recording (hotkey / tray / IPC).
+    /// Toggle recording (hotkey / tray / IPC) with bounce debounce.
     pub fn toggle(&self) {
+        self.toggle_at(std::time::Instant::now());
+    }
+
+    fn toggle_at(&self, now: std::time::Instant) {
         let cmd = {
             let mut inner = lock_unpoisoned(&self.inner);
+            if should_debounce(inner.last_toggle, now, TOGGLE_DEBOUNCE) {
+                return;
+            }
+            inner.last_toggle = Some(now);
             if inner.phase == Phase::Recording || inner.connecting {
                 Some(Command::Stop)
             } else if inner.phase == Phase::Processing {
@@ -254,6 +277,35 @@ impl Daemon {
         if let Some(cmd) = cmd {
             let _ = self.cmd_tx.send(cmd);
         }
+    }
+
+    /// Start recording immediately only when idle/error and not already connecting.
+    pub fn start_if_idle(&self) {
+        let should_start = {
+            let mut inner = lock_unpoisoned(&self.inner);
+            if inner.phase == Phase::Recording
+                || inner.phase == Phase::Processing
+                || inner.connecting
+            {
+                false
+            } else {
+                inner.connecting = true;
+                inner.last_toggle = Some(std::time::Instant::now());
+                true
+            }
+        };
+        if should_start {
+            let _ = self.cmd_tx.send(Command::Start);
+        }
+    }
+
+    /// Enable or disable automatic daemon exit after a successful session paste.
+    pub fn set_auto_exit(&self, enabled: bool) {
+        lock_unpoisoned(&self.inner).auto_exit = enabled;
+    }
+
+    fn auto_exit_enabled(&self) -> bool {
+        lock_unpoisoned(&self.inner).auto_exit
     }
 
     fn set_connecting(&self, connecting: bool) {
@@ -409,13 +461,24 @@ impl Daemon {
     }
 
     async fn apply_session_outcome(&self, result: SessionOutcome) {
+        let should_exit = matches!(
+            result,
+            SessionOutcome::Finalized(_) | SessionOutcome::Cancelled
+        );
         let outcome = match result {
             SessionOutcome::Finalized(transcript) => self.finish_pipeline(transcript).await,
             SessionOutcome::Cancelled => Ok(()),
             SessionOutcome::Failed(msg) => Err(msg),
         };
         match outcome {
-            Ok(()) => self.set_phase(Phase::Idle, None),
+            Ok(()) => {
+                self.set_phase(Phase::Idle, None);
+                if should_exit && self.auto_exit_enabled() {
+                    if let Some(app) = lock_unpoisoned(&self.app).as_ref() {
+                        app.exit(0);
+                    }
+                }
+            }
             Err(e) => self.set_phase(Phase::Error, Some(e)),
         }
     }
@@ -1046,6 +1109,8 @@ mod tests {
             inner: Mutex::new(Inner {
                 phase: Phase::Idle,
                 connecting: false,
+                last_toggle: None,
+                auto_exit: false,
                 mode_slug: modes::MODE_ARCHITECT.into(),
                 partial: String::new(),
                 error: None,
@@ -1056,15 +1121,57 @@ mod tests {
             available_models: Mutex::new(None),
             http: build_http_client(),
         };
-        d.toggle();
+        let t0 = std::time::Instant::now();
+        d.toggle_at(t0);
         assert!(matches!(cmd_rx.try_recv(), Ok(Command::Start)));
-        // Second toggle before Phase::Recording arrives must cancel/stop, not start again.
-        d.toggle();
+        // Rapid repeat within debounce window is ignored.
+        d.toggle_at(t0 + Duration::from_millis(50));
+        assert!(cmd_rx.try_recv().is_err());
+        // Second deliberate toggle before Phase::Recording arrives must stop, not start again.
+        d.toggle_at(t0 + Duration::from_millis(250));
         assert!(matches!(cmd_rx.try_recv(), Ok(Command::Stop)));
         // Toggle during Processing is a no-op.
         d.inner.lock().unwrap().connecting = false;
         d.inner.lock().unwrap().phase = Phase::Processing;
-        d.toggle();
+        d.toggle_at(t0 + Duration::from_millis(500));
         assert!(cmd_rx.try_recv().is_err());
+    }
+
+    #[test]
+    fn start_if_idle_only_fires_when_idle_or_error() {
+        let (cmd_tx, mut cmd_rx) = mpsc::unbounded_channel::<Command>();
+        let d = Daemon {
+            inner: Mutex::new(Inner {
+                phase: Phase::Idle,
+                connecting: false,
+                last_toggle: None,
+                auto_exit: false,
+                mode_slug: modes::MODE_ARCHITECT.into(),
+                partial: String::new(),
+                error: None,
+                config: Config::default(),
+            }),
+            cmd_tx,
+            app: Mutex::new(None),
+            available_models: Mutex::new(None),
+            http: build_http_client(),
+        };
+        d.start_if_idle();
+        assert!(matches!(cmd_rx.try_recv(), Ok(Command::Start)));
+        // Second call while connecting is ignored.
+        d.start_if_idle();
+        assert!(cmd_rx.try_recv().is_err());
+        // Active recording / processing phases ignore start_if_idle.
+        d.inner.lock().unwrap().connecting = false;
+        d.inner.lock().unwrap().phase = Phase::Recording;
+        d.start_if_idle();
+        assert!(cmd_rx.try_recv().is_err());
+        d.inner.lock().unwrap().phase = Phase::Processing;
+        d.start_if_idle();
+        assert!(cmd_rx.try_recv().is_err());
+        // Error phase allows retry.
+        d.inner.lock().unwrap().phase = Phase::Error;
+        d.start_if_idle();
+        assert!(matches!(cmd_rx.try_recv(), Ok(Command::Start)));
     }
 }

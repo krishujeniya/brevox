@@ -116,4 +116,4 @@ jobs:
       - name: Python eval script and shell syntax
         run: |
           python3 -m py_compile scripts/eval-prompts.py
-          bash -n scripts/check-budgets.sh scripts/install-linux.sh scripts/run-dev.sh .github/TBs/ci-ephemeral.sh
+          bash -n scripts/check-budgets.sh scripts/install-linux.sh scripts/run-dev.sh scripts/toggle-brevox.sh .github/TBs/ci-ephemeral.sh
