@@ -222,7 +222,7 @@ fn apply_round_shape(pill: &tauri::WebviewWindow, target_pos: (f64, f64)) {
             update_pill_mask(win, size.0, size.1);
         }
     });
-    if let Some(screen) = gtk_win.screen() {
+    if let Some(screen) = WidgetExt::screen(&gtk_win) {
         let weak = gtk_win.downgrade();
         screen.connect_composited_changed(move |_| {
             if let Some(win) = weak.upgrade() {
