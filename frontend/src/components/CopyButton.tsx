@@ -2,28 +2,13 @@
 
 import { useEffect, useRef, useState } from "react";
 import { Check, Copy } from "lucide-react";
+import { copyTextToClipboard } from "@/lib/clipboard";
 
 type CopyButtonProps = {
   text: string;
   label?: string;
   className?: string;
 };
-
-function fallbackCopy(value: string): void {
-  const ta = document.createElement("textarea");
-  ta.value = value;
-  ta.setAttribute("readonly", "");
-  ta.style.position = "fixed";
-  ta.style.opacity = "0";
-  document.body.appendChild(ta);
-  ta.select();
-  try {
-    document.execCommand("copy");
-  } catch {
-    // Clipboard blocked; button stays in default state gracefully.
-  }
-  document.body.removeChild(ta);
-}
 
 export function CopyButton({
   text,
@@ -40,16 +25,7 @@ export function CopyButton({
   }, []);
 
   async function handleCopy() {
-    try {
-      if (navigator.clipboard && typeof navigator.clipboard.writeText === "function") {
-        await navigator.clipboard.writeText(text);
-      } else {
-        fallbackCopy(text);
-      }
-    } catch {
-      fallbackCopy(text);
-    }
-
+    await copyTextToClipboard(text);
     setCopied(true);
     if (timerRef.current !== null) clearTimeout(timerRef.current);
     timerRef.current = setTimeout(() => setCopied(false), 1600);
@@ -69,12 +45,12 @@ export function CopyButton({
     >
       {copied ? (
         <>
-          <Check className="h-3.5 w-3.5" aria-hidden="true" />
+          <Check className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
           <span>Copied</span>
         </>
       ) : (
         <>
-          <Copy className="h-3.5 w-3.5" aria-hidden="true" />
+          <Copy className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
           <span>{label}</span>
         </>
       )}

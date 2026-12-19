@@ -2,11 +2,10 @@
 
 import Link from "next/link";
 import { useEffect, useState } from "react";
+import { DirectDownloadLink } from "@/components/DirectDownloadLink";
 import { LINKS } from "@/lib/site-data";
-import { useInstallDialog } from "@/features/install/InstallProvider";
 
 export function SiteHeader() {
-  const { openInstall } = useInstallDialog();
   const [isDark, setIsDark] = useState(false);
 
   useEffect(() => {
@@ -97,15 +96,13 @@ export function SiteHeader() {
           >
             GitHub
           </a>
-          <button
-            type="button"
-            onClick={() => openInstall()}
+          <DirectDownloadLink
             className={`whitespace-nowrap rounded-full px-4 py-2 text-[13px] font-medium transition-all hover:-translate-y-px hover:opacity-90 ${
               isDark ? "bg-white text-[#050505]" : "bg-[#050505] text-white"
             }`}
           >
             Download
-          </button>
+          </DirectDownloadLink>
         </nav>
       </div>
     </header>

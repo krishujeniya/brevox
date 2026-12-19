@@ -4,6 +4,7 @@ import Link from "next/link";
 import { useState } from "react";
 import { ArrowUpRight, ChevronDown, Download } from "lucide-react";
 import { CopyButton } from "@/components/CopyButton";
+import { DirectDownloadLink } from "@/components/DirectDownloadLink";
 import { Reveal } from "@/components/Reveal";
 import {
   INSTALL_TABS,
@@ -67,13 +68,16 @@ export function InstallSection() {
           </p>
 
           <div className="mt-7 flex flex-wrap items-center justify-center gap-3">
+            <DirectDownloadLink className="inline-flex shrink-0 items-center gap-2 whitespace-nowrap rounded-full border border-[#050505] bg-[#050505] px-7 py-3 text-sm font-medium text-white transition-all hover:-translate-y-px hover:opacity-88">
+              <Download className="h-4 w-4 shrink-0" aria-hidden="true" />
+              <span>Download Brevox {VERSION_LABEL}</span>
+            </DirectDownloadLink>
             <button
               type="button"
               onClick={() => openInstall(activeTab)}
-              className="inline-flex shrink-0 items-center gap-2 whitespace-nowrap rounded-full border border-[#050505] bg-[#050505] px-7 py-3 text-sm font-medium text-white transition-all hover:-translate-y-px hover:opacity-88"
+              className="inline-flex shrink-0 items-center whitespace-nowrap rounded-full border border-[var(--line-light)] bg-white px-6 py-3 text-sm font-medium text-[#050505] transition-all hover:-translate-y-px hover:border-[#050505]"
             >
-              <Download className="h-4 w-4 shrink-0" aria-hidden="true" />
-              <span>Download Brevox {VERSION_LABEL}</span>
+              CLI &amp; All Formats
             </button>
             <a
               href={LINKS.releases}

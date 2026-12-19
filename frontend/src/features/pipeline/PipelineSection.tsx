@@ -4,12 +4,11 @@ import Image from "next/image";
 import Link from "next/link";
 import { useEffect, useRef, useState } from "react";
 import { ArrowUpRight, RotateCcw } from "lucide-react";
+import { DirectDownloadLink } from "@/components/DirectDownloadLink";
 import { Reveal } from "@/components/Reveal";
 import { LINKS, PIPELINE_STAGES, VERSION_LABEL } from "@/lib/site-data";
-import { useInstallDialog } from "@/features/install/InstallProvider";
 
 export function PipelineSection() {
-  const { openInstall } = useInstallDialog();
   const [activeStep, setActiveStep] = useState(PIPELINE_STAGES.length - 1);
   const [view, setView] = useState<"console" | "diagram">("console");
   const timersRef = useRef<Array<ReturnType<typeof setTimeout>>>([]);
@@ -67,13 +66,9 @@ export function PipelineSection() {
               and hands the result straight to the native paste engine.
             </p>
             <div className="mt-7 flex flex-wrap items-center gap-3">
-              <button
-                type="button"
-                onClick={() => openInstall()}
-                className="inline-flex shrink-0 items-center whitespace-nowrap rounded-full border border-white bg-white px-6 py-3 text-sm font-medium text-[#050505] transition-all hover:-translate-y-px hover:opacity-90"
-              >
+              <DirectDownloadLink className="inline-flex shrink-0 items-center whitespace-nowrap rounded-full border border-white bg-white px-6 py-3 text-sm font-medium text-[#050505] transition-all hover:-translate-y-px hover:opacity-90">
                 Download {VERSION_LABEL}
-              </button>
+              </DirectDownloadLink>
               <Link
                 href={LINKS.gettingStarted}
                 className="inline-flex shrink-0 items-center gap-1.5 whitespace-nowrap rounded-full border border-[#333333] bg-[#0f0f0f] px-6 py-3 text-sm font-medium text-[#f4f4f5] transition-all hover:-translate-y-px hover:border-white"
