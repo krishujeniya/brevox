@@ -68,17 +68,17 @@ fn phase_icon(phase: &str) -> Image<'static> {
 /// Compact square dimensions for the round `B` smoked-glass pill button.
 pub const PILL_SIZE: f64 = 50.0;
 
-/// Margin (logical px) keeping the round pill clear of screen edges.
+/// Margin (logical px) keeping the round pill clear of the top screen edge.
 pub const PILL_MARGIN: f64 = 16.0;
 
 /// Compute logical top-left `(x, y)` placing a `size × size` pill at the
-/// bottom-right corner of a monitor work area given in physical pixels.
+/// top-center of a monitor work area given in physical pixels.
 /// Time/space: O(1).
-pub fn pill_bottom_right_position(
+pub fn pill_top_center_position(
     area_x: i32,
     area_y: i32,
     area_w: u32,
-    area_h: u32,
+    _area_h: u32,
     scale_factor: f64,
     size: f64,
     margin: f64,
@@ -91,9 +91,8 @@ pub fn pill_bottom_right_position(
     let lx = area_x as f64 / scale;
     let ly = area_y as f64 / scale;
     let lw = area_w as f64 / scale;
-    let lh = area_h as f64 / scale;
-    let x = lx + (lw - size - margin).max(0.0);
-    let y = ly + (lh - size - margin).max(0.0);
+    let x = lx + ((lw - size) / 2.0).max(0.0);
+    let y = ly + margin.max(0.0);
     (x, y)
 }
 
@@ -190,19 +189,7 @@ fn enforce_gtk_pill_size(win: &gtk::ApplicationWindow, s: i32) {
     use gtk::prelude::{GtkWindowExt, WidgetExt};
 
     win.set_size_request(s, s);
-    let geom = gtk::gdk::Geometry::new(
-        s,
-        s,
-        s,
-        s,
-        0,
-        0,
-        0,
-        0,
-        0.0,
-        0.0,
-        gtk::gdk::Gravity::SouthEast,
-    );
+    let geom = gtk::gdk::Geometry::new(s, s, s, s, 0, 0, 0, 0, 0.0, 0.0, gtk::gdk::Gravity::North);
     let mask = gtk::gdk::WindowHints::MIN_SIZE
         | gtk::gdk::WindowHints::MAX_SIZE
         | gtk::gdk::WindowHints::WIN_GRAVITY;
@@ -236,10 +223,10 @@ fn apply_round_shape(pill: &tauri::WebviewWindow, target_pos: (f64, f64)) {
     enforce_gtk_pill_size(&gtk_win, initial);
     update_pill_mask(&gtk_win, initial, initial);
 
-    // Enforce exact size & bottom-right position on first map for X11 WMs
+    // Enforce exact size & top-center position on first map for X11 WMs
     // (e.g. Openbox) that ignore pre-map geometry/position hints.
     let (target_x, target_y) = (target_pos.0.round() as i32, target_pos.1.round() as i32);
-    gtk_win.set_gravity(gtk::gdk::Gravity::SouthEast);
+    gtk_win.set_gravity(gtk::gdk::Gravity::North);
     gtk_win.move_(target_x, target_y);
     let positioned = std::rc::Rc::new(std::cell::Cell::new(false));
     gtk_win.connect_map(move |win| {
@@ -278,13 +265,13 @@ fn apply_round_shape(pill: &tauri::WebviewWindow, target_pos: (f64, f64)) {
     }
 }
 
-/// Create the always-on-top, non-focusable small round `B` button, bottom-right.
+/// Create the always-on-top, non-focusable round `B` button, top-center.
 pub fn create_pill(app: &AppHandle) -> tauri::Result<()> {
     let (w, h) = (PILL_SIZE, PILL_SIZE);
-    // Position: bottom-right corner of the primary monitor work area (logical px).
+    // Position: top-center of the primary monitor work area (logical px).
     let (x, y) = if let Ok(Some(mon)) = app.primary_monitor() {
         let area = mon.work_area();
-        pill_bottom_right_position(
+        pill_top_center_position(
             area.position.x,
             area.position.y,
             area.size.width,
@@ -294,7 +281,7 @@ pub fn create_pill(app: &AppHandle) -> tauri::Result<()> {
             PILL_MARGIN,
         )
     } else {
-        (100.0, 100.0)
+        (100.0, PILL_MARGIN)
     };
     let pill = WebviewWindowBuilder::new(app, WINDOW_PILL, WebviewUrl::App("index.html".into()))
         .title("Brevox")
@@ -543,31 +530,31 @@ mod tests {
     }
 
     #[test]
-    fn pill_bottom_right_position_handles_1x_hidpi_and_offsets() {
-        // 1920x1080 at 1x -> (1920 - 50 - 16, 1080 - 50 - 16) = (1854, 1014).
-        let (x, y) = pill_bottom_right_position(0, 0, 1920, 1080, 1.0, 50.0, 16.0);
-        assert_eq!((x, y), (1854.0, 1014.0));
+    fn pill_top_center_position_handles_1x_hidpi_and_offsets() {
+        // 1920x1080 at 1x -> x = (1920 - 50) / 2 = 935, y = 16.
+        let (x, y) = pill_top_center_position(0, 0, 1920, 1080, 1.0, 50.0, 16.0);
+        assert_eq!((x, y), (935.0, 16.0));
 
         // 3840x2160 at 2x with offset work area (top bar + secondary monitor).
-        let (hx, hy) = pill_bottom_right_position(3840, 64, 3840, 2096, 2.0, 50.0, 16.0);
-        assert_eq!((hx, hy), (1920.0 + 1854.0, 32.0 + 982.0));
+        let (hx, hy) = pill_top_center_position(3840, 64, 3840, 2096, 2.0, 50.0, 16.0);
+        assert_eq!((hx, hy), (1920.0 + 935.0, 32.0 + 16.0));
     }
 
     #[test]
-    fn pill_bottom_right_position_clamps_small_work_area_and_bad_scale() {
-        // Tiny work area clamps to origin rather than going negative.
+    fn pill_top_center_position_clamps_small_work_area_and_bad_scale() {
+        // Tiny work area clamps horizontal offset to origin rather than going negative.
         assert_eq!(
-            pill_bottom_right_position(10, 20, 30, 30, 1.0, 50.0, 16.0),
-            (10.0, 20.0)
+            pill_top_center_position(10, 20, 30, 30, 1.0, 50.0, 16.0),
+            (10.0, 36.0)
         );
         // Zero / non-finite scale falls back safely to 1.0.
         assert_eq!(
-            pill_bottom_right_position(0, 0, 1000, 800, 0.0, 50.0, 16.0),
-            (934.0, 734.0)
+            pill_top_center_position(0, 0, 1000, 800, 0.0, 50.0, 16.0),
+            (475.0, 16.0)
         );
         assert_eq!(
-            pill_bottom_right_position(0, 0, 1000, 800, f64::NAN, 50.0, 16.0),
-            (934.0, 734.0)
+            pill_top_center_position(0, 0, 1000, 800, f64::NAN, 50.0, 16.0),
+            (475.0, 16.0)
         );
     }
 
