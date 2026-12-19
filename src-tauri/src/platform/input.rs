@@ -134,6 +134,41 @@ pub fn decide_paste_shortcut(
     }
 }
 
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+enum ChordAction {
+    Press,
+    Click,
+    Release,
+}
+
+/// Press `mods` in order, click `key`, then release every pressed modifier
+/// in reverse order even if a press or click fails (prevents stuck keys).
+fn execute_chord<K: Copy, E>(
+    mods: &[K],
+    key: K,
+    mut send: impl FnMut(K, ChordAction) -> Result<(), E>,
+) -> Result<(), E> {
+    let mut pressed = Vec::with_capacity(mods.len());
+    let mut result = Ok(());
+    for &m in mods {
+        if let Err(e) = send(m, ChordAction::Press) {
+            result = Err(e);
+            break;
+        }
+        pressed.push(m);
+    }
+    if result.is_ok() {
+        result = send(key, ChordAction::Click);
+    }
+    for m in pressed.into_iter().rev() {
+        let rel = send(m, ChordAction::Release);
+        if result.is_ok() {
+            result = rel;
+        }
+    }
+    result
+}
+
 /// Simulate the chosen paste keystroke via enigo (X11/macOS/Windows).
 fn paste_via_enigo(shortcut: PasteShortcut) -> Result<(), PasteError> {
     use enigo::{Direction, Enigo, Key, Keyboard, Settings};
@@ -145,20 +180,15 @@ fn paste_via_enigo(shortcut: PasteShortcut) -> Result<(), PasteError> {
         PasteShortcut::CtrlV => (&[Key::Control], Key::Unicode('v')),
         PasteShortcut::CmdV => (&[Key::Meta], Key::Unicode('v')),
     };
-    for m in mods {
-        enigo
-            .key(*m, Direction::Press)
-            .map_err(|e| PasteError::Input(e.to_string()))?;
-    }
-    enigo
-        .key(key, Direction::Click)
-        .map_err(|e| PasteError::Input(e.to_string()))?;
-    for m in mods.iter().rev() {
-        enigo
-            .key(*m, Direction::Release)
-            .map_err(|e| PasteError::Input(e.to_string()))?;
-    }
-    Ok(())
+    execute_chord(mods, key, |k, action| {
+        let dir = match action {
+            ChordAction::Press => Direction::Press,
+            ChordAction::Click => Direction::Click,
+            ChordAction::Release => Direction::Release,
+        };
+        enigo.key(k, dir)
+    })
+    .map_err(|e| PasteError::Input(e.to_string()))
 }
 
 /// Paste via wtype (Wayland wlroots): types the text literally.
@@ -266,6 +296,43 @@ mod tests {
             decide_paste_shortcut(&w, &overrides, false),
             PasteShortcut::CtrlShiftV
         );
+    }
+
+    #[test]
+    fn execute_chord_releases_pressed_modifiers_on_error() {
+        let mut events = Vec::new();
+        let res: Result<(), &str> = execute_chord(&["ctrl", "shift"], "v", |k, action| {
+            let prefix = match action {
+                ChordAction::Press => "+",
+                ChordAction::Click => "!",
+                ChordAction::Release => "-",
+            };
+            events.push(format!("{prefix}{k}"));
+            if action == ChordAction::Click {
+                Err("click failed")
+            } else {
+                Ok(())
+            }
+        });
+        assert_eq!(res, Err("click failed"));
+        assert_eq!(events, vec!["+ctrl", "+shift", "!v", "-shift", "-ctrl"]);
+
+        let mut events2 = Vec::new();
+        let res2: Result<(), &str> = execute_chord(&["ctrl", "shift"], "v", |k, action| {
+            let prefix = match action {
+                ChordAction::Press => "+",
+                ChordAction::Click => "!",
+                ChordAction::Release => "-",
+            };
+            events2.push(format!("{prefix}{k}"));
+            if action == ChordAction::Press && k == "shift" {
+                Err("press failed")
+            } else {
+                Ok(())
+            }
+        });
+        assert_eq!(res2, Err("press failed"));
+        assert_eq!(events2, vec!["+ctrl", "+shift", "-ctrl"]);
     }
 
     #[test]

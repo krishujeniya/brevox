@@ -76,7 +76,7 @@ export async function mountSettings(): Promise<void> {
       <h2>Hotkey</h2>
       <div class="row">
         <label class="sr-only" for="hotkey">Global dictation hotkey</label>
-        <input id="hotkey" placeholder="ctrl+shift+space" value="${escapeHtml(cfg.hotkey ?? "ctrl+shift+space")}" />
+        <input id="hotkey" type="text" placeholder="ctrl+shift+space" value="${escapeHtml(cfg.hotkey ?? "ctrl+shift+space")}" />
         <button id="save-hotkey">Apply</button>
       </div>
       <p id="hotkey-msg" class="msg muted" role="status" aria-live="polite">Tauri accelerator syntax, e.g. <code>ctrl+shift+d</code>, <code>alt+space</code>.</p>
@@ -112,7 +112,7 @@ export async function mountSettings(): Promise<void> {
 
     <section>
       <h2>History</h2>
-      <div id="history" class="history"></div>
+      <div id="history-list" class="history"></div>
     </section>
   </main>`;
 
@@ -313,7 +313,7 @@ export async function mountSettings(): Promise<void> {
   }
 
   // ---- History ----
-  const histEl = $("history");
+  const histEl = $("history-list");
   if (view.history.length === 0) {
     histEl.innerHTML = `<p class="muted">No history yet.</p>`;
   } else {
