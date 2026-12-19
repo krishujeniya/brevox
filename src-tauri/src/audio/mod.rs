@@ -358,15 +358,16 @@ fn pick_input_config(device: &cpal::Device) -> Result<cpal::SupportedStreamConfi
             };
             let min_r = r.min_sample_rate().0;
             let max_r = r.max_sample_rate().0;
-            let (chosen_rate, rate_rank) = if min_r <= TARGET_SAMPLE_RATE && TARGET_SAMPLE_RATE <= max_r {
-                (TARGET_SAMPLE_RATE, 4)
-            } else if min_r <= 48_000 && 48_000 <= max_r {
-                (48_000, 3)
-            } else if min_r <= 44_100 && 44_100 <= max_r {
-                (44_100, 2)
-            } else {
-                (max_r, 1)
-            };
+            let (chosen_rate, rate_rank) =
+                if min_r <= TARGET_SAMPLE_RATE && TARGET_SAMPLE_RATE <= max_r {
+                    (TARGET_SAMPLE_RATE, 4)
+                } else if min_r <= 48_000 && 48_000 <= max_r {
+                    (48_000, 3)
+                } else if min_r <= 44_100 && 44_100 <= max_r {
+                    (44_100, 2)
+                } else {
+                    (max_r, 1)
+                };
             let score = ch_rank * 100 + fmt_rank * 10 + rate_rank;
             if best.as_ref().is_none_or(|(bs, _)| score > *bs) {
                 best = Some((score, r.with_sample_rate(cpal::SampleRate(chosen_rate))));

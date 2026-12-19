@@ -27,6 +27,12 @@ pub struct Config {
     /// User-defined prompt modes.
     #[serde(default)]
     pub custom_modes: Vec<crate::modes::Mode>,
+    /// Optional BCP-47 speech language hints (empty = auto-detect).
+    #[serde(default)]
+    pub language_codes: Vec<String>,
+    /// Opt-in: include focused window title in Stage 2 context (default false).
+    #[serde(default)]
+    pub include_window_title: Option<bool>,
 }
 
 impl Config {
@@ -38,6 +44,9 @@ impl Config {
     }
     pub fn history_enabled(&self) -> bool {
         self.history_enabled.unwrap_or(true)
+    }
+    pub fn include_window_title(&self) -> bool {
+        self.include_window_title.unwrap_or(false)
     }
 }
 
@@ -148,6 +157,8 @@ mod tests {
         assert!(c.auto_paste());
         assert!(c.clipboard_restore());
         assert!(c.history_enabled());
+        assert!(!c.include_window_title());
+        assert!(c.language_codes.is_empty());
     }
 
     #[test]

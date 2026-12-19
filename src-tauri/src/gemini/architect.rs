@@ -15,13 +15,13 @@ use crate::gemini::{API_BASE, MODEL_ARCHITECT, STAGE2_MAX_OUTPUT_TOKENS};
 use crate::modes::Mode;
 
 /// Shared system prefix (~700 tokens) enforcing the zero-buzz contract.
-pub const SYSTEM_PREFIX: &str = "You are Brevox Stage 2, a prompt-structuring engine. \
-Rules: restructure ONLY what was actually said — never add requirements, never invent \
-edge cases, mark genuine gaps as explicit assumptions. If the transcript is a short \
-greeting or lacks an actionable prompt, return the cleaned transcript verbatim without \
-fabricating a template from the active window context. Backtick every code identifier, \
-file path and CLI flag. Be dense: no filler, no preamble, no commentary. Output only \
-the final prompt text.";
+pub const SYSTEM_PREFIX: &str = "You are Brevox Stage 2, a strict prompt-structuring engine.\n\
+Rules:\n\
+1. Grounding: restructure ONLY facts present in Transcript. Never invent requirements, files, parent directories, edge cases, assumptions, or placeholder lines like 'None provided' or 'Unspecified'. Omit any template section that has no facts in Transcript.\n\
+2. Destination isolation: 'Active app' (and optional 'Window title') is ONLY the paste destination UI, NOT the subject or codebase. Never mention or attribute bugs/tasks to Active app unless Transcript itself explicitly names it.\n\
+3. Greetings & fragments: if Transcript is a greeting, conversational remark, or fragment without an actionable task or bug, output ONLY the cleaned transcript verbatim without template headers.\n\
+4. Exact identifiers: preserve every symbol, route, file path, CLI flag, status code, number, and [REDACTED] placeholder verbatim. Wrap each code identifier, path, route, and CLI flag in backticks without altering or expanding paths (keep `daemon.rs` as `daemon.rs`, `/v1/auth/login` as `/v1/auth/login`).\n\
+5. Style: dense, accurate, zero preamble, zero commentary. Output only the final prompt text.";
 
 /// Request to structure a transcript into a mode-shaped prompt.
 #[derive(Debug, Clone)]
@@ -257,7 +257,9 @@ pub fn build_request_body(
 ) -> serde_json::Value {
     let mut user_text = format!("Mode: {}\n\nTranscript:\n{}", req.mode.slug, req.transcript);
     if let Some(app) = &req.app_name {
-        user_text.push_str(&format!("\n\nActive app: {app}"));
+        user_text.push_str(&format!(
+            "\n\nActive app: {app} (paste destination UI only; never mention or blame unless Transcript names it)"
+        ));
     }
     if let Some(title) = &req.window_title {
         user_text.push_str(&format!("\nWindow title: {title}"));
@@ -445,5 +447,22 @@ mod tests {
             .filter_map(|m| m.name)
             .collect();
         assert_eq!(names, vec!["models/gemini-3.5-flash-lite", "models/x"]);
+    }
+
+    #[test]
+    fn system_prefix_enforces_grounding_and_destination_isolation() {
+        assert!(SYSTEM_PREFIX.contains("Never invent"));
+        assert!(SYSTEM_PREFIX.contains("paste destination UI"));
+        assert!(SYSTEM_PREFIX.contains("[REDACTED]"));
+    }
+
+    #[test]
+    fn request_body_marks_active_app_as_destination_only() {
+        let mut r = req();
+        r.window_title = None;
+        let body = build_request_body(&r, None);
+        let text = body["contents"][0]["parts"][0]["text"].as_str().unwrap();
+        assert!(text.contains("paste destination UI only"));
+        assert!(!text.contains("Window title:"));
     }
 }

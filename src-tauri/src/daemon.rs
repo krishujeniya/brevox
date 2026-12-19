@@ -409,6 +409,7 @@ impl Daemon {
             hybrid_vad: true,
             session_label: None,
             model: cfg.live_model.clone(),
+            language_codes: cfg.language_codes.clone(),
         }
     }
 
@@ -591,7 +592,11 @@ impl Daemon {
                 transcript,
                 mode,
                 app_name: win.as_ref().map(|w| w.app_name.clone()),
-                window_title: win.and_then(|w| w.title),
+                window_title: if cfg.include_window_title() {
+                    win.and_then(|w| w.title)
+                } else {
+                    None
+                },
             };
             client
                 .structure(&req)

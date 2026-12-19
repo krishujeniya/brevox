@@ -42,6 +42,8 @@ pub struct LiveConfig {
     pub session_label: Option<String>,
     /// Model override (defaults to MODEL_TRANSCRIBE_LIVE).
     pub model: Option<String>,
+    /// Optional BCP-47 language hints (empty = automatic detection).
+    pub language_codes: Vec<String>,
 }
 
 impl Default for LiveConfig {
@@ -53,6 +55,7 @@ impl Default for LiveConfig {
             hybrid_vad: true,
             session_label: None,
             model: None,
+            language_codes: Vec::new(),
         }
     }
 }
@@ -76,6 +79,9 @@ pub fn build_setup_message(cfg: &LiveConfig) -> serde_json::Value {
     if !vocab.is_empty() {
         transcription["customVocabulary"] = serde_json::json!(vocab);
     }
+    if !cfg.language_codes.is_empty() {
+        transcription["languageCodes"] = serde_json::json!(cfg.language_codes);
+    }
     serde_json::json!({
         "setup": {
             "model": format!("models/{model}"),
@@ -85,14 +91,14 @@ pub fn build_setup_message(cfg: &LiveConfig) -> serde_json::Value {
             "inputAudioTranscription": transcription,
             "realtimeInputConfig": {
                 "activityHandling": if cfg.hybrid_vad { "START_OF_ACTIVITY_INTERRUPTS" } else { "NO_INTERRUPTION" },
-                // Hybrid VAD keeps server-side detection enabled so client
-                // audioStreamEnd finalizes turns early with server VAD fallback.
+                // Hybrid VAD keeps server-side detection enabled with generous
+                // prefix padding and pause tolerance so words aren't clipped.
                 "automaticActivityDetection": {
                     "disabled": false,
                     "startOfSpeechSensitivity": "START_SENSITIVITY_HIGH",
-                    "endOfSpeechSensitivity": "END_SENSITIVITY_HIGH",
-                    "prefixPaddingMs": 20,
-                    "silenceDurationMs": 500,
+                    "endOfSpeechSensitivity": "END_SENSITIVITY_LOW",
+                    "prefixPaddingMs": 120,
+                    "silenceDurationMs": 750,
                 },
             },
         }
@@ -627,6 +633,7 @@ mod tests {
             hybrid_vad: true,
             session_label: None,
             model: None,
+            language_codes: vec!["en".into()],
         };
         let v = build_setup_message(&cfg);
         assert_eq!(v["setup"]["model"], "models/gemini-3.5-transcribe-live");
@@ -637,8 +644,20 @@ mod tests {
             "tokio"
         );
         assert_eq!(
+            v["setup"]["inputAudioTranscription"]["languageCodes"][0],
+            "en"
+        );
+        assert_eq!(
             v["setup"]["realtimeInputConfig"]["automaticActivityDetection"]["disabled"],
             false
+        );
+        assert_eq!(
+            v["setup"]["realtimeInputConfig"]["automaticActivityDetection"]["prefixPaddingMs"],
+            120
+        );
+        assert_eq!(
+            v["setup"]["realtimeInputConfig"]["automaticActivityDetection"]["silenceDurationMs"],
+            750
         );
     }
 
@@ -667,7 +686,9 @@ mod tests {
             code: CloseCode::Invalid,
             reason: "bad field".into(),
         }));
-        assert!(matches!(decode_ws_message(close), Err(LiveError::Protocol(m)) if m.contains("bad field")));
+        assert!(
+            matches!(decode_ws_message(close), Err(LiveError::Protocol(m)) if m.contains("bad field"))
+        );
     }
 
     #[test]
@@ -733,7 +754,8 @@ mod tests {
     fn interim_transcription_updates_partial_and_final_replaces() {
         let mut t = TranscriptTracker::new();
         let f_interim = r#"{"serverContent":{"interimInputTranscription":{"text":"uh add"}}}"#;
-        let f_final = r#"{"serverContent":{"inputTranscription":{"text":"add"},"turnComplete":true}}"#;
+        let f_final =
+            r#"{"serverContent":{"inputTranscription":{"text":"add"},"turnComplete":true}}"#;
         match parse_server_frame(f_interim) {
             ParsedFrame::Transcript {
                 cumulative,
@@ -741,7 +763,9 @@ mod tests {
                 interrupted,
             } => {
                 assert!(!turn_complete && !interrupted);
-                assert!(matches!(t.apply(&cumulative, false, false), Some(LiveEvent::Partial(p)) if p == "uh add"));
+                assert!(
+                    matches!(t.apply(&cumulative, false, false), Some(LiveEvent::Partial(p)) if p == "uh add")
+                );
             }
             other => panic!("unexpected {other:?}"),
         }
@@ -752,7 +776,9 @@ mod tests {
                 interrupted,
             } => {
                 assert!(turn_complete && !interrupted);
-                assert!(matches!(t.apply(&cumulative, true, false), Some(LiveEvent::Final(p)) if p == "add"));
+                assert!(
+                    matches!(t.apply(&cumulative, true, false), Some(LiveEvent::Final(p)) if p == "add")
+                );
             }
             other => panic!("unexpected {other:?}"),
         }

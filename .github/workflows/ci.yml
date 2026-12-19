@@ -2,8 +2,16 @@ name: CI
 
 on:
   push:
-    branches: [main]
+    branches: [main, "ci/**"]
   pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
 
 jobs:
   check:
@@ -24,6 +32,8 @@ jobs:
             libasound2-dev libpulse-dev pkg-config
 
       - uses: dtolnay/rust-toolchain@stable
+        with:
+          components: clippy, rustfmt
 
       - uses: actions/setup-node@v4
         with:
@@ -35,10 +45,14 @@ jobs:
           workspaces: src-tauri
 
       - name: Install frontend deps
-        run: npm --prefix frontend ci || npm --prefix frontend install
+        run: npm --prefix frontend ci
 
       - name: Frontend build
         run: npm --prefix frontend run build
+
+      - name: cargo fmt
+        working-directory: src-tauri
+        run: cargo fmt --check
 
       - name: cargo check
         working-directory: src-tauri

@@ -25,19 +25,19 @@ pub fn builtin_modes() -> Vec<Mode> {
         Mode {
             slug: MODE_ARCHITECT.into(),
             name: "Architect".into(),
-            suffix: "Restructure into Markdown with Objective, Requirements, Edge Cases, Constraints sections; backtick identifiers, paths, flags.".into(),
+            suffix: "Format as concise Markdown using only grounded sections from `Objective`, `Requirements`, `Constraints`, `Edge Cases` (omit empty sections); backtick identifiers, paths, flags.".into(),
             uses_stage2: true,
         },
         Mode {
             slug: MODE_CLI_AGENT.into(),
             name: "CLI Agent".into(),
-            suffix: "Dense imperative prompt, no heavy markdown headers, one copy-paste block.".into(),
+            suffix: "One dense, imperative copy-paste block with no markdown headers; keep exact commands, paths, symbols, and flags backticked.".into(),
             uses_stage2: true,
         },
         Mode {
             slug: MODE_BUG_REPORT.into(),
             name: "Bug Report".into(),
-            suffix: "Symptoms, Expected vs Actual, Suspected Files/Modules, Reproduction Notes.".into(),
+            suffix: "Format using only grounded sections from `Symptoms`, `Expected vs Actual`, `Suspected Files/Modules`, `Reproduction Notes` (omit unmentioned sections; never blame Active app unless named in Transcript).".into(),
             uses_stage2: true,
         },
         Mode {
