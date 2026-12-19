@@ -317,7 +317,8 @@ fn run(start_immediately: bool, auto_exit: bool) -> ExitCode {
                 })
                 .build(),
         )
-        .plugin(tauri_plugin_updater::Builder::new().build())
+        // Auto-updater plugin is intentionally deferred until v0.2.0 when
+        // TAURI_SIGNING_PRIVATE_KEY + plugins.updater.pubkey are provisioned.
         .manage(Arc::clone(&daemon))
         .invoke_handler(tauri::generate_handler![
             commands::get_snapshot,

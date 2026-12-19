@@ -14,19 +14,13 @@
       "csp": "default-src 'self'; style-src 'self' 'unsafe-inline'"
     }
   },
-  "plugins": {
-    "updater": {
-      "pubkey": "",
-      "endpoints": [
-        "https://github.com/krishujeniya/brevox/releases/latest/download/latest.json"
-      ],
-      "windows": { "installMode": "passive" }
-    }
-  },
   "bundle": {
     "active": true,
     "targets": "all",
-    "createUpdaterArtifacts": true,
+    "createUpdaterArtifacts": false,
+    "publisher": "Krish Ujeniya",
+    "copyright": "Copyright © 2026 Krish Ujeniya",
+    "homepage": "https://github.com/krishujeniya/brevox",
     "icon": [
       "icons/icon-32.png",
       "icons/icon-128.png",
@@ -38,6 +32,11 @@
     ],
     "category": "Utility",
     "shortDescription": "Voice-to-prompt daemon",
-    "longDescription": "Hold a hotkey, speak, get a structured prompt pasted into the focused app. BYOK Google Gemini, audio in RAM only."
+    "longDescription": "Press a hotkey, speak, press again to get a structured prompt pasted into the focused app. BYOK Google Gemini, audio in RAM only.",
+    "linux": {
+      "deb": {
+        "section": "utils"
+      }
+    }
   }
 }

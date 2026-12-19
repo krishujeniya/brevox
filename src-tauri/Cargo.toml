@@ -3,7 +3,7 @@ name = "brevox"
 version = "0.1.0"
 edition = "2021"
 description = "Ultra-lightweight voice-to-prompt daemon — Rust + Tauri v2, BYOK Google Gemini"
-license = "MIT OR Apache-2.0"
+license = "MIT"
 
 [lib]
 name = "brevox_lib"
