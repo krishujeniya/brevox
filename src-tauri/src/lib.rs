@@ -142,30 +142,57 @@ fn handle_ipc_request(daemon: &Daemon, req: &ipc::IpcRequest) -> ipc::IpcRespons
 fn spawn_ipc_server(daemon: Arc<Daemon>) {
     #[cfg(unix)]
     {
-        use std::io::{BufRead, BufReader, Write};
+        use std::io::{BufReader, Write};
+        use std::sync::atomic::{AtomicUsize, Ordering};
+        const MAX_IN_FLIGHT: usize = 8;
         match ipc::bind_server() {
             Ok(listener) => {
+                let in_flight = Arc::new(AtomicUsize::new(0));
                 std::thread::spawn(move || {
                     for conn in listener.incoming() {
                         match conn {
                             Ok(mut stream) => {
+                                if in_flight.fetch_add(1, Ordering::AcqRel) >= MAX_IN_FLIGHT {
+                                    in_flight.fetch_sub(1, Ordering::AcqRel);
+                                    let _ = writeln!(
+                                        stream,
+                                        "{{\"ok\":false,\"error\":\"daemon busy\"}}"
+                                    );
+                                    continue;
+                                }
                                 let daemon = Arc::clone(&daemon);
+                                let in_flight = Arc::clone(&in_flight);
                                 std::thread::spawn(move || {
+                                    struct Guard(Arc<AtomicUsize>);
+                                    impl Drop for Guard {
+                                        fn drop(&mut self) {
+                                            self.0.fetch_sub(1, Ordering::AcqRel);
+                                        }
+                                    }
+                                    let _guard = Guard(in_flight);
                                     let mut reader = match stream.try_clone() {
                                         Ok(s) => BufReader::new(s),
                                         Err(_) => return,
                                     };
-                                    let mut line = String::new();
-                                    if reader.read_line(&mut line).is_err() {
-                                        return;
-                                    }
-                                    let resp = serde_json::from_str::<ipc::IpcRequest>(line.trim())
-                                        .map(|req| handle_ipc_request(&daemon, &req))
-                                        .unwrap_or(ipc::IpcResponse {
+                                    let resp = match ipc::read_bounded_line(
+                                        &mut reader,
+                                        ipc::MAX_IPC_LINE_BYTES,
+                                    ) {
+                                        Ok(line) => {
+                                            serde_json::from_str::<ipc::IpcRequest>(line.trim())
+                                                .map(|req| handle_ipc_request(&daemon, &req))
+                                                .unwrap_or(ipc::IpcResponse {
+                                                    ok: false,
+                                                    result: None,
+                                                    error: Some("malformed ipc request".into()),
+                                                })
+                                        }
+                                        Err(e) => ipc::IpcResponse {
                                             ok: false,
                                             result: None,
-                                            error: Some("malformed ipc request".into()),
-                                        });
+                                            error: Some(e),
+                                        },
+                                    };
                                     let _ = writeln!(
                                         stream,
                                         "{}",

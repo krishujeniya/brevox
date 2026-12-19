@@ -152,10 +152,34 @@ pub fn send_command(cmd: &IpcCommand) -> Result<IpcResponse, String> {
     }
 }
 
-/// Server side: bind the socket (removing stale file first) and return the
-/// listener. Caller spawns a thread that accepts connections.
+/// Maximum accepted IPC request line length (prevents unbounded reads).
+pub const MAX_IPC_LINE_BYTES: usize = 4096;
+
+/// Read a single newline-terminated IPC line up to `max_bytes`.
+/// Returns `Err` if the line exceeds `max_bytes` without terminating.
+#[cfg(unix)]
+pub fn read_bounded_line<R: std::io::BufRead>(
+    reader: &mut R,
+    max_bytes: usize,
+) -> Result<String, String> {
+    use std::io::Read;
+    let mut buf = Vec::new();
+    let limit = (max_bytes + 1) as u64;
+    reader
+        .take(limit)
+        .read_until(b'\n', &mut buf)
+        .map_err(|e| format!("ipc read failed: {e}"))?;
+    if buf.len() > max_bytes {
+        return Err("ipc request too large".into());
+    }
+    String::from_utf8(buf).map_err(|e| format!("ipc invalid utf-8: {e}"))
+}
+
+/// Server side: bind the socket (removing stale file first), restrict to
+/// owner-only (0600), and return the listener.
 #[cfg(unix)]
 pub fn bind_server() -> Result<std::os::unix::net::UnixListener, String> {
+    use std::os::unix::fs::PermissionsExt;
     use std::os::unix::net::UnixListener;
     let path = socket_path();
     if path.exists() {
@@ -164,7 +188,11 @@ pub fn bind_server() -> Result<std::os::unix::net::UnixListener, String> {
     if let Some(parent) = path.parent() {
         std::fs::create_dir_all(parent).map_err(|e| e.to_string())?;
     }
-    UnixListener::bind(&path).map_err(|e| format!("ipc bind failed at {}: {e}", path.display()))
+    let listener = UnixListener::bind(&path)
+        .map_err(|e| format!("ipc bind failed at {}: {e}", path.display()))?;
+    std::fs::set_permissions(&path, std::fs::Permissions::from_mode(0o600))
+        .map_err(|e| format!("ipc chmod failed at {}: {e}", path.display()))?;
+    Ok(listener)
 }
 
 #[cfg(test)]
@@ -243,6 +271,37 @@ mod tests {
         let resp: IpcResponse = serde_json::from_str(buf.trim()).unwrap();
         assert!(resp.ok);
         handle.join().unwrap();
+        let _ = std::fs::remove_dir_all(&dir);
+    }
+
+    #[cfg(unix)]
+    #[test]
+    fn bounded_line_rejects_oversized_payload() {
+        let mut ok_reader = BufReader::new(std::io::Cursor::new(b"{\"cmd\":\"status\"}\n"));
+        assert_eq!(
+            read_bounded_line(&mut ok_reader, MAX_IPC_LINE_BYTES)
+                .unwrap()
+                .trim(),
+            r#"{"cmd":"status"}"#
+        );
+        let big = vec![b'a'; MAX_IPC_LINE_BYTES + 16];
+        let mut big_reader = BufReader::new(std::io::Cursor::new(big));
+        assert!(read_bounded_line(&mut big_reader, MAX_IPC_LINE_BYTES)
+            .unwrap_err()
+            .contains("too large"));
+    }
+
+    #[cfg(unix)]
+    #[test]
+    fn socket_permissions_can_be_restricted_to_0600() {
+        use std::os::unix::fs::PermissionsExt;
+        let dir = std::env::temp_dir().join(format!("brevox-ipc-perm-{}", std::process::id()));
+        std::fs::create_dir_all(&dir).unwrap();
+        let sock = dir.join("p.sock");
+        let _listener = std::os::unix::net::UnixListener::bind(&sock).unwrap();
+        std::fs::set_permissions(&sock, std::fs::Permissions::from_mode(0o600)).unwrap();
+        let mode = std::fs::metadata(&sock).unwrap().permissions().mode() & 0o777;
+        assert_eq!(mode, 0o600);
         let _ = std::fs::remove_dir_all(&dir);
     }
 }
