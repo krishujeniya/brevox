@@ -11,6 +11,10 @@ dist/
 # Cloudflare
 .wrangler/
 
+# Python
+__pycache__/
+*.pyc
+
 # Tauri
 /brevox/src-tauri/gen/
 /brevox/src-tauri/target/
