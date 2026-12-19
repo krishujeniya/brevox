@@ -49,7 +49,7 @@ body.panel-mode {
   background: var(--bg);
 }
 
-/* ---------- Pill (compact round mic button) ---------- */
+/* ---------- Pill (small round B monogram button) ---------- */
 
 html.pill-mode,
 body.pill-mode {
@@ -72,44 +72,86 @@ body.pill-mode {
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  background: var(--bg-raised);
-  color: var(--fg);
-  border: 1.5px solid var(--border);
+  background: radial-gradient(circle at 32% 22%, #2a3242 0%, #12161f 70%, #0b0d12 100%);
+  color: #f5f7fc;
+  border: 1.5px solid #3b4559;
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.16), inset 0 -1px 2px rgba(0, 0, 0, 0.5);
   cursor: pointer;
   user-select: none;
-  transition: border-color 0.15s ease, color 0.15s ease, box-shadow 0.15s ease;
+  -webkit-tap-highlight-color: transparent;
+  transition:
+    border-color 0.16s ease,
+    color 0.16s ease,
+    background 0.16s ease,
+    box-shadow 0.16s ease,
+    transform 0.12s ease;
 }
 
-#pill .mic-icon {
-  width: 20px;
-  height: 20px;
-  fill: none;
-  stroke: currentColor;
-  stroke-width: 2;
-  stroke-linecap: round;
-  stroke-linejoin: round;
+#pill:hover {
+  border-color: var(--accent);
+  background: radial-gradient(circle at 32% 22%, #313b4f 0%, #151a25 70%, #0c0f15 100%);
+  filter: none;
+}
+
+#pill:active {
+  transform: scale(0.94);
+}
+
+#pill .b-mark {
+  width: 62%;
+  height: 62%;
+  fill: currentColor;
   display: block;
 }
 
 #pill.phase-recording {
-  color: var(--ok);
+  color: #4ade80;
   border-color: var(--ok);
-  box-shadow: inset 0 0 0 2px rgba(52, 199, 89, 0.35);
-  animation: pulse 1.2s ease-in-out infinite;
-}
-#pill.phase-processing {
-  color: var(--warn);
-  border-color: var(--warn);
-  animation: pulse 0.8s ease-in-out infinite;
-}
-#pill.phase-error {
-  color: var(--error);
-  border-color: var(--error);
+  background: radial-gradient(circle at 32% 22%, #193b28 0%, #0d1d14 70%, #08110c 100%);
+  box-shadow: inset 0 0 0 2px rgba(52, 199, 89, 0.35), inset 0 1px 0 rgba(255, 255, 255, 0.14);
+  animation: pulse-ring-ok 1.3s ease-in-out infinite;
 }
 
-@keyframes pulse {
-  0%, 100% { opacity: 1; }
-  50% { opacity: 0.45; }
+#pill.phase-processing {
+  color: #fbbf24;
+  border-color: var(--warn);
+  background: radial-gradient(circle at 32% 22%, #3d2d12 0%, #1d1509 70%, #110c05 100%);
+  box-shadow: inset 0 0 0 2px rgba(245, 166, 35, 0.32), inset 0 1px 0 rgba(255, 255, 255, 0.12);
+  animation: pulse-ring-warn 0.9s ease-in-out infinite;
+}
+
+#pill.phase-error {
+  color: #ff7b7b;
+  border-color: var(--error);
+  background: radial-gradient(circle at 32% 22%, #3f1a1d 0%, #1e0d0f 70%, #120809 100%);
+  box-shadow: inset 0 0 0 2px rgba(255, 91, 91, 0.32), inset 0 1px 0 rgba(255, 255, 255, 0.12);
+}
+
+@keyframes pulse-ring-ok {
+  0%, 100% {
+    box-shadow: inset 0 0 0 1.5px rgba(52, 199, 89, 0.25), inset 0 1px 0 rgba(255, 255, 255, 0.14);
+  }
+  50% {
+    box-shadow: inset 0 0 0 3px rgba(52, 199, 89, 0.55), inset 0 1px 0 rgba(255, 255, 255, 0.2);
+  }
+}
+
+@keyframes pulse-ring-warn {
+  0%, 100% {
+    box-shadow: inset 0 0 0 1.5px rgba(245, 166, 35, 0.22), inset 0 1px 0 rgba(255, 255, 255, 0.12);
+  }
+  50% {
+    box-shadow: inset 0 0 0 3px rgba(245, 166, 35, 0.5), inset 0 1px 0 rgba(255, 255, 255, 0.18);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  #pill,
+  #pill.phase-recording,
+  #pill.phase-processing {
+    animation: none;
+    transition: none;
+  }
 }
 
 /* ---------- Settings / Wizard ---------- */

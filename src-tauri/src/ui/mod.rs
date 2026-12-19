@@ -65,8 +65,37 @@ fn phase_icon(phase: &str) -> Image<'static> {
     Image::new_owned(rgba, size as u32, size as u32)
 }
 
-/// Compact square dimensions for the round mic-icon-only pill button.
-pub const PILL_SIZE: f64 = 48.0;
+/// Compact square dimensions for the small round `B` pill button.
+pub const PILL_SIZE: f64 = 36.0;
+
+/// Margin (logical px) keeping the round pill clear of screen edges.
+pub const PILL_MARGIN: f64 = 20.0;
+
+/// Compute logical top-left `(x, y)` placing a `size × size` pill at the
+/// bottom-right corner of a monitor work area given in physical pixels.
+/// Time/space: O(1).
+pub fn pill_bottom_right_position(
+    area_x: i32,
+    area_y: i32,
+    area_w: u32,
+    area_h: u32,
+    scale_factor: f64,
+    size: f64,
+    margin: f64,
+) -> (f64, f64) {
+    let scale = if scale_factor.is_finite() && scale_factor > 0.0 {
+        scale_factor
+    } else {
+        1.0
+    };
+    let lx = area_x as f64 / scale;
+    let ly = area_y as f64 / scale;
+    let lw = area_w as f64 / scale;
+    let lh = area_h as f64 / scale;
+    let x = lx + (lw - size - margin).max(0.0);
+    let y = ly + (lh - size - margin).max(0.0);
+    (x, y)
+}
 
 /// Horizontal `(x, y, width)` spans covering a circle inscribed in `size × size`,
 /// optionally shrunk by `inset` px so non-composited X11 shape masks stay inside
@@ -155,9 +184,9 @@ fn update_pill_mask(win: &gtk::ApplicationWindow, w: i32, h: i32) {
     target_os = "netbsd",
     target_os = "openbsd"
 ))]
-fn apply_round_shape(pill: &tauri::WebviewWindow) {
+fn apply_round_shape(pill: &tauri::WebviewWindow, target_pos: (f64, f64)) {
     use gtk::glib::object::ObjectExt;
-    use gtk::prelude::WidgetExt;
+    use gtk::prelude::{GtkWindowExt, WidgetExt};
 
     let Ok(gtk_win) = pill.gtk_window() else {
         tracing::warn!("pill round shape skipped: gtk window unavailable");
@@ -168,6 +197,18 @@ fn apply_round_shape(pill: &tauri::WebviewWindow) {
     let alloc = gtk_win.allocation();
     let cur_size = (alloc.width().max(initial), alloc.height().max(initial));
     update_pill_mask(&gtk_win, cur_size.0, cur_size.1);
+
+    // Enforce bottom-right position on first map for X11 WMs (e.g. Openbox)
+    // that ignore pre-map position hints.
+    let (target_x, target_y) = (target_pos.0.round() as i32, target_pos.1.round() as i32);
+    gtk_win.set_gravity(gtk::gdk::Gravity::SouthEast);
+    gtk_win.move_(target_x, target_y);
+    let positioned = std::rc::Rc::new(std::cell::Cell::new(false));
+    gtk_win.connect_map(move |win| {
+        if !positioned.replace(true) {
+            win.move_(target_x, target_y);
+        }
+    });
 
     let last_size = std::rc::Rc::new(std::cell::Cell::new(cur_size));
     gtk_win.connect_realize(move |win| {
@@ -196,17 +237,24 @@ fn apply_round_shape(pill: &tauri::WebviewWindow) {
     }
 }
 
-/// Create the always-on-top, non-focusable round mic button, bottom-center.
+/// Create the always-on-top, non-focusable small round `B` button, bottom-right.
 pub fn create_pill(app: &AppHandle) -> tauri::Result<()> {
     let (w, h) = (PILL_SIZE, PILL_SIZE);
-    // Position: bottom-center of the primary monitor work area.
-    let mut x = 100.0f64;
-    let mut y = 100.0f64;
-    if let Ok(Some(mon)) = app.primary_monitor() {
+    // Position: bottom-right corner of the primary monitor work area (logical px).
+    let (x, y) = if let Ok(Some(mon)) = app.primary_monitor() {
         let area = mon.work_area();
-        x = area.position.x as f64 + (area.size.width as f64 - w) / 2.0;
-        y = area.position.y as f64 + area.size.height as f64 - h - 24.0;
-    }
+        pill_bottom_right_position(
+            area.position.x,
+            area.position.y,
+            area.size.width,
+            area.size.height,
+            mon.scale_factor(),
+            w,
+            PILL_MARGIN,
+        )
+    } else {
+        (100.0, 100.0)
+    };
     let pill = WebviewWindowBuilder::new(app, WINDOW_PILL, WebviewUrl::App("index.html".into()))
         .title("Brevox")
         .inner_size(w, h)
@@ -222,6 +270,7 @@ pub fn create_pill(app: &AppHandle) -> tauri::Result<()> {
         .focused(false)
         .focusable(PILL_FOCUSABLE)
         .build()?;
+    let _ = pill.set_position(tauri::LogicalPosition::new(x, y));
     #[cfg(any(
         target_os = "linux",
         target_os = "dragonfly",
@@ -229,8 +278,7 @@ pub fn create_pill(app: &AppHandle) -> tauri::Result<()> {
         target_os = "netbsd",
         target_os = "openbsd"
     ))]
-    apply_round_shape(&pill);
-    let _ = pill;
+    apply_round_shape(&pill, (x, y));
     Ok(())
 }
 
@@ -442,7 +490,36 @@ mod tests {
 
     #[test]
     fn pill_is_compact_round_button_size() {
-        const { assert!(PILL_SIZE > 0.0 && PILL_SIZE <= 56.0) };
+        const { assert!(PILL_SIZE >= 32.0 && PILL_SIZE <= 40.0) };
+    }
+
+    #[test]
+    fn pill_bottom_right_position_handles_1x_hidpi_and_offsets() {
+        // 1920x1080 at 1x -> (1920 - 36 - 20, 1080 - 36 - 20) = (1864, 1024).
+        let (x, y) = pill_bottom_right_position(0, 0, 1920, 1080, 1.0, 36.0, 20.0);
+        assert_eq!((x, y), (1864.0, 1024.0));
+
+        // 3840x2160 at 2x with offset work area (top bar + secondary monitor).
+        let (hx, hy) = pill_bottom_right_position(3840, 64, 3840, 2096, 2.0, 36.0, 20.0);
+        assert_eq!((hx, hy), (1920.0 + 1864.0, 32.0 + 992.0));
+    }
+
+    #[test]
+    fn pill_bottom_right_position_clamps_small_work_area_and_bad_scale() {
+        // Tiny work area clamps to origin rather than going negative.
+        assert_eq!(
+            pill_bottom_right_position(10, 20, 30, 30, 1.0, 36.0, 20.0),
+            (10.0, 20.0)
+        );
+        // Zero / non-finite scale falls back safely to 1.0.
+        assert_eq!(
+            pill_bottom_right_position(0, 0, 1000, 800, 0.0, 36.0, 20.0),
+            (944.0, 744.0)
+        );
+        assert_eq!(
+            pill_bottom_right_position(0, 0, 1000, 800, f64::NAN, 36.0, 20.0),
+            (944.0, 744.0)
+        );
     }
 
     #[test]
