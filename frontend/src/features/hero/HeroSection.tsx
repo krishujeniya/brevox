@@ -128,7 +128,7 @@ export function HeroSection() {
             onClick={copyOneLineCommand}
             aria-live="polite"
             title={`Copy ${target.commandLabel} one-line install command`}
-            className="pill-studio-shadow mb-6 inline-flex max-w-full shrink-0 cursor-pointer items-center gap-3 whitespace-nowrap rounded-full border border-[#262626] bg-[#050505] py-2.5 pr-7 pl-2.5 text-white transition-transform hover:-translate-y-0.5 active:translate-y-0"
+            className="pill-studio-shadow mb-6 inline-flex min-w-[238px] max-w-full shrink-0 cursor-pointer items-center justify-center gap-3 whitespace-nowrap rounded-full border border-[#262626] bg-[#050505] py-2.5 pr-6 pl-2.5 text-white transition-transform hover:-translate-y-0.5 active:translate-y-0"
           >
             <span className="inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-white font-display text-[15px] font-bold text-[#050505]">
               B
