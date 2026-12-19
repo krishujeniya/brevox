@@ -98,3 +98,22 @@ jobs:
 
       - name: Binary size budget (<15 MiB)
         run: bash scripts/check-budgets.sh src-tauri/target/release/brevox
+
+  audit:
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Install cargo-audit
+        uses: taiki-e/install-action@cargo-audit
+
+      - name: Cargo audit (Cargo.lock CVEs)
+        working-directory: src-tauri
+        run: cargo audit
+
+      - name: Python eval script and shell syntax
+        run: |
+          python3 -m py_compile scripts/eval-prompts.py
+          bash -n scripts/check-budgets.sh scripts/install-linux.sh scripts/run-dev.sh .github/TBs/ci-ephemeral.sh
