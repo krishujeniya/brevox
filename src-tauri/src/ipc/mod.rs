@@ -8,7 +8,7 @@
 //! a JSON response and closes.
 
 #[cfg(unix)]
-use std::io::{BufRead, BufReader, Write};
+use std::io::{BufReader, Write};
 use std::path::PathBuf;
 
 /// Commands accepted over the IPC socket / CLI.
@@ -123,6 +123,8 @@ pub fn send_command(cmd: &IpcCommand) -> Result<IpcResponse, String> {
         let path = socket_path();
         let mut stream = UnixStream::connect(&path)
             .map_err(|e| format!("cannot reach Brevox daemon at {}: {e}", path.display()))?;
+        let _ = stream.set_read_timeout(Some(IPC_IO_TIMEOUT));
+        let _ = stream.set_write_timeout(Some(IPC_IO_TIMEOUT));
         let req = IpcRequest::from_command(cmd);
         let line = serde_json::to_string(&req).map_err(|e| e.to_string())? + "\n";
         stream
@@ -132,10 +134,7 @@ pub fn send_command(cmd: &IpcCommand) -> Result<IpcResponse, String> {
             .shutdown(std::net::Shutdown::Write)
             .map_err(|e| e.to_string())?;
         let mut reader = BufReader::new(stream);
-        let mut buf = String::new();
-        reader
-            .read_line(&mut buf)
-            .map_err(|e| format!("ipc read failed: {e}"))?;
+        let buf = read_bounded_line(&mut reader, MAX_IPC_RESPONSE_BYTES)?;
         serde_json::from_str::<IpcResponse>(buf.trim())
             .map_err(|e| format!("ipc decode failed: {e}"))
     }
@@ -154,6 +153,12 @@ pub fn send_command(cmd: &IpcCommand) -> Result<IpcResponse, String> {
 
 /// Maximum accepted IPC request line length (prevents unbounded reads).
 pub const MAX_IPC_LINE_BYTES: usize = 4096;
+
+/// Maximum accepted IPC response line length (status/diagnose JSON).
+pub const MAX_IPC_RESPONSE_BYTES: usize = 64 * 1024;
+
+/// Read/write timeout applied to IPC Unix sockets so stalled peers cannot hang CLI or workers.
+pub const IPC_IO_TIMEOUT: std::time::Duration = std::time::Duration::from_secs(5);
 
 /// Read a single newline-terminated IPC line up to `max_bytes`.
 /// Returns `Err` if the line exceeds `max_bytes` without terminating.
@@ -239,6 +244,7 @@ mod tests {
     #[cfg(unix)]
     #[test]
     fn socket_round_trip() {
+        use std::io::BufRead as _;
         // Bind on an ephemeral path to avoid clashing with a live daemon.
         let dir = std::env::temp_dir().join(format!("brevox-ipc-test-{}", std::process::id()));
         std::fs::create_dir_all(&dir).unwrap();

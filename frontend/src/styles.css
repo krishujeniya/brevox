@@ -26,7 +26,7 @@
   border: 0;
 }
 
-button:focus-visible,
+button:not(#pill):focus-visible,
 input:focus-visible,
 textarea:focus-visible {
   outline: 2px solid var(--accent);
@@ -145,11 +145,11 @@ body.pill-mode {
 #pill .b-mark {
   position: relative;
   z-index: 1;
-  width: 62%;
-  height: 62%;
+  width: 60%;
+  height: 60%;
   fill: currentColor;
   display: block;
-  filter: drop-shadow(0 1px 1.2px rgba(0, 0, 0, 0.78));
+  filter: drop-shadow(0 1.5px 2px rgba(0, 0, 0, 0.78));
 }
 
 #pill.phase-recording {
@@ -259,7 +259,7 @@ button {
 }
 button.primary { background: var(--accent); }
 button.ghost { background: transparent; color: var(--fg); border: 1px solid var(--border); }
-button:hover { filter: brightness(1.1); }
+button:not(#pill):hover { filter: brightness(1.1); }
 
 input[type="text"], input[type="password"], textarea {
   flex: 1;

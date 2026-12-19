@@ -170,6 +170,8 @@ fn spawn_ipc_server(daemon: Arc<Daemon>) {
                                         }
                                     }
                                     let _guard = Guard(in_flight);
+                                    let _ = stream.set_read_timeout(Some(ipc::IPC_IO_TIMEOUT));
+                                    let _ = stream.set_write_timeout(Some(ipc::IPC_IO_TIMEOUT));
                                     let mut reader = match stream.try_clone() {
                                         Ok(s) => BufReader::new(s),
                                         Err(_) => return,
@@ -217,7 +219,7 @@ fn spawn_ipc_server(daemon: Arc<Daemon>) {
 pub(crate) const GLOBAL_SHORTCUT: &str = "ctrl+shift+space";
 
 /// Escape — registered only while recording, to cancel the session.
-const CANCEL_SHORTCUT: &str = "escape";
+pub(crate) const CANCEL_SHORTCUT: &str = "escape";
 
 fn run() -> ExitCode {
     let _ = tracing_subscriber::fmt()

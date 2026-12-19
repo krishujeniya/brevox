@@ -174,7 +174,13 @@ pub fn set_hotkey(
         let _ = daemon.update_config(cfg);
         let fallback = old.as_deref().unwrap_or(crate::GLOBAL_SHORTCUT);
         let _ = gs.register(fallback);
+        if daemon.snapshot().phase == "recording" {
+            let _ = gs.register(crate::CANCEL_SHORTCUT);
+        }
         return Err(format!("invalid hotkey '{hk}': {e}"));
+    }
+    if daemon.snapshot().phase == "recording" {
+        let _ = gs.register(crate::CANCEL_SHORTCUT);
     }
     Ok(())
 }
