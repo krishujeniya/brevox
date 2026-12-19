@@ -1,0 +1,2502 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Brevox — Speak once. Get a perfect prompt.</title>
+  <meta name="description" content="Voice-to-prompt dictation powered by Gemini. Native Tauri v2 desktop app (<15 MB) for Linux, macOS, and Windows with RAM-only audio and OS keychain security." />
+  <link rel="canonical" href="https://brevox.pages.dev/" />
+  <link rel="icon" type="image/png" href="/favicon.png" />
+  <meta property="og:type" content="website" />
+  <meta property="og:url" content="https://brevox.pages.dev/" />
+  <meta property="og:title" content="Brevox — Speak once. Get a perfect prompt." />
+  <meta property="og:description" content="Voice-to-prompt dictation powered by Gemini. Native Tauri v2 desktop app (<15 MB) for Linux, macOS, and Windows with RAM-only audio and OS keychain security." />
+  <meta property="og:image" content="https://brevox.pages.dev/og-image.png" />
+  <meta name="twitter:card" content="summary_large_image" />
+  <meta name="twitter:title" content="Brevox — Speak once. Get a perfect prompt." />
+  <meta name="twitter:description" content="Voice-to-prompt dictation powered by Gemini. Native Tauri v2 desktop app (<15 MB) for Linux, macOS, and Windows with RAM-only audio and OS keychain security." />
+  <meta name="twitter:image" content="https://brevox.pages.dev/og-image.png" />
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=DM+Sans:ital,opsz,wght@0,9..40,400;0,9..40,500;0,9..40,700;1,9..40,400&family=JetBrains+Mono:wght@400;500&family=Manrope:wght@500;600;700&display=swap" rel="stylesheet" />
+  <style>
+    :root {
+      /* AGYOS Signature Monochrome Palette */
+      --bg-light: #f7f7f7;
+      --bg-light-elev: #ffffff;
+      --bg-dark: #050505;
+      --bg-dark-elev: #111111;
+      --bg-dark-card: #0c0c0c;
+      --header-light: rgba(255, 255, 255, 0.94);
+      --header-dark: rgba(5, 5, 5, 0.88);
+      --ink-dark: #050505;
+      --ink-muted-light: #525252;
+      --ink-light: #f4f4f5;
+      --ink-pure-white: #ffffff;
+      --ink-muted-dark: #a8a8a8;
+      --line-light: #dcdcdc;
+      --line-dark: #262626;
+      --line-dark-hover: #2e2e2e;
+      --footer-divider: rgba(255, 255, 255, 0.1);
+      --footer-sep: rgba(255, 255, 255, 0.25);
+      --code-ink: #f5f5f5;
+
+      /* AGYOS Typography */
+      --font-display: "Manrope", -apple-system, BlinkMacSystemFont, "Segoe UI", Arial, sans-serif;
+      --font-body: "DM Sans", -apple-system, BlinkMacSystemFont, "Segoe UI", Arial, sans-serif;
+      --font-mono: "JetBrains Mono", SFMono-Regular, Consolas, Menlo, monospace;
+
+      /* Easing */
+      --ease-out-expo: cubic-bezier(0.22, 1, 0.36, 1);
+    }
+
+    *, *::before, *::after {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+    }
+
+    html {
+      background: var(--bg-light);
+      color: var(--ink-dark);
+      font-family: var(--font-body);
+      -webkit-font-smoothing: antialiased;
+      -moz-osx-font-smoothing: grayscale;
+      scroll-behavior: auto;
+    }
+
+    body {
+      background: var(--bg-light);
+      color: var(--ink-dark);
+      overflow-x: hidden;
+      min-height: 100dvh;
+    }
+
+    a {
+      color: inherit;
+      text-decoration: none;
+    }
+
+    button {
+      font-family: inherit;
+      cursor: pointer;
+      border: none;
+      background: none;
+      color: inherit;
+    }
+
+    /* =====================================================================
+       PRELOAD VEIL (z-index: 90)
+       ===================================================================== */
+    #stage-loader {
+      position: fixed;
+      inset: 0;
+      z-index: 90;
+      background: var(--bg-light);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      transition: opacity 280ms ease, visibility 280ms ease;
+    }
+
+    #stage-loader.is-ready {
+      opacity: 0;
+      visibility: hidden;
+      pointer-events: none;
+    }
+
+    .loader-mark {
+      font-family: var(--font-display);
+      font-weight: 600;
+      font-size: 14px;
+      letter-spacing: 0.22em;
+      text-transform: uppercase;
+      color: var(--ink-dark);
+      display: inline-flex;
+      align-items: center;
+      gap: 10px;
+    }
+
+    .loader-dot {
+      width: 7px;
+      height: 7px;
+      border-radius: 50%;
+      background: var(--ink-dark);
+      animation: pulseDot 1.1s ease-in-out infinite;
+    }
+
+    @keyframes pulseDot {
+      0%, 100% { opacity: 0.25; transform: scale(0.85); }
+      50% { opacity: 1; transform: scale(1.1); }
+    }
+
+    /* =====================================================================
+       ADAPTIVE STICKY HEADER (z-index: 40)
+       ===================================================================== */
+    #corner-header {
+      position: fixed;
+      top: 0;
+      left: 0;
+      right: 0;
+      z-index: 40;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding: 16px clamp(20px, 4vw, 48px);
+      opacity: 0;
+      pointer-events: none;
+      border-bottom: 1px solid transparent;
+      backdrop-filter: blur(12px);
+      -webkit-backdrop-filter: blur(12px);
+      transition: background-color 260ms ease, color 260ms ease, border-color 260ms ease;
+    }
+
+    #corner-header.is-visible {
+      pointer-events: auto;
+    }
+
+    #corner-header.is-light-scene {
+      background: var(--header-light);
+      color: var(--ink-dark);
+      border-bottom-color: var(--line-light);
+    }
+
+    #corner-header.is-dark-scene {
+      background: var(--header-dark);
+      color: var(--ink-light);
+      border-bottom-color: var(--footer-divider);
+    }
+
+    .hdr-brand {
+      display: inline-flex;
+      align-items: center;
+      gap: 10px;
+      font-family: var(--font-display);
+      font-weight: 600;
+      font-size: 15px;
+      letter-spacing: 0.08em;
+      text-transform: uppercase;
+    }
+
+    .hdr-pill-badge {
+      width: 24px;
+      height: 24px;
+      border-radius: 999px;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      font-family: var(--font-display);
+      font-weight: 700;
+      font-size: 12px;
+      letter-spacing: 0;
+      transition: background-color 240ms ease, color 240ms ease;
+    }
+
+    #corner-header.is-light-scene .hdr-pill-badge {
+      background: var(--ink-dark);
+      color: var(--ink-pure-white);
+    }
+
+    #corner-header.is-dark-scene .hdr-pill-badge {
+      background: var(--ink-pure-white);
+      color: var(--ink-dark);
+    }
+
+    .hdr-nav {
+      display: flex;
+      align-items: center;
+      gap: 20px;
+    }
+
+    .hdr-link {
+      font-size: 13.5px;
+      font-weight: 500;
+      opacity: 0.72;
+      transition: opacity 180ms ease;
+    }
+
+    .hdr-link:hover {
+      opacity: 1;
+    }
+
+    .hdr-cta {
+      padding: 8px 18px;
+      border-radius: 999px;
+      font-size: 13px;
+      font-weight: 500;
+      transition: transform 180ms ease, opacity 180ms ease, background-color 240ms ease, color 240ms ease;
+    }
+
+    .hdr-cta:hover {
+      transform: translateY(-1px);
+      opacity: 0.9;
+    }
+
+    #corner-header.is-light-scene .hdr-cta {
+      background: var(--ink-dark);
+      color: var(--ink-pure-white);
+    }
+
+    #corner-header.is-dark-scene .hdr-cta {
+      background: var(--ink-pure-white);
+      color: var(--ink-dark);
+    }
+
+    /* =====================================================================
+       SCENE SCRUBBER RAIL (z-index: 45)
+       ===================================================================== */
+    #scene-rail {
+      position: fixed;
+      right: clamp(14px, 2vw, 28px);
+      top: 50%;
+      transform: translateY(-50%);
+      z-index: 45;
+      display: flex;
+      flex-direction: column;
+      align-items: flex-end;
+      gap: 10px;
+      transition: opacity 240ms ease;
+    }
+
+    #scene-rail.is-footer-covered {
+      opacity: 0;
+      pointer-events: none;
+    }
+
+    .rail-btn {
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
+      padding: 4px 2px;
+      font-family: var(--font-mono);
+      font-size: 10px;
+      letter-spacing: 0.08em;
+      text-transform: uppercase;
+      transition: color 240ms ease;
+    }
+
+    .rail-label {
+      opacity: 0;
+      transform: translateX(4px);
+      transition: opacity 180ms ease, transform 180ms ease;
+      pointer-events: none;
+    }
+
+    .rail-btn:hover .rail-label,
+    .rail-btn.is-active .rail-label {
+      opacity: 0.72;
+      transform: translateX(0);
+    }
+
+    .rail-dot {
+      width: 7px;
+      height: 7px;
+      border-radius: 999px;
+      border: 1px solid currentColor;
+      background: transparent;
+      transition: transform 200ms ease, background-color 200ms ease;
+    }
+
+    .rail-btn.is-active .rail-dot {
+      background: currentColor;
+      transform: scale(1.25);
+    }
+
+    #scene-rail.is-light-scene {
+      color: var(--ink-dark);
+    }
+
+    #scene-rail.is-dark-scene {
+      color: var(--ink-light);
+    }
+
+    /* =====================================================================
+       VIRTUAL SCROLL TRACK + FIXED STAGE (z-index: 10)
+       ===================================================================== */
+    #scroll-track {
+      height: 620vh;
+      pointer-events: none;
+      position: relative;
+      z-index: 1;
+    }
+
+    #stage {
+      position: fixed;
+      inset: 0;
+      overflow: hidden;
+      z-index: 10;
+      background: var(--bg-light);
+    }
+
+    /* 8% Overscan Canvas */
+    .stage-canvas {
+      position: absolute;
+      top: 50%;
+      left: 50%;
+      width: max(108vw, calc(108dvh * 16 / 9));
+      height: max(108dvh, calc(108vw * 9 / 16));
+      transform: translate(-50%, -50%);
+      pointer-events: none;
+    }
+
+    .scene {
+      position: absolute;
+      inset: 0;
+      overflow: hidden;
+      visibility: hidden;
+    }
+
+    .scene.is-active {
+      visibility: visible;
+    }
+
+    .layer {
+      position: absolute;
+      inset: 0;
+      will-change: auto;
+      transform-origin: center center;
+    }
+
+    .z-scene { z-index: 1; }
+    .z-mid   { z-index: 3; }
+    .z-near  { z-index: 4; }
+    .z-wipe  { z-index: 12; position: absolute; inset: 0; pointer-events: none; visibility: hidden; }
+    .z-wipe.is-active { visibility: visible; }
+
+    /* =====================================================================
+       COVER HERO TITLE (z-index: 2 — sandwiched between z-scene and z-mid)
+       ===================================================================== */
+    #cover-title {
+      position: absolute;
+      top: 50.5%;
+      left: 50%;
+      transform: translate(-50%, -50%);
+      z-index: 2;
+      font-family: var(--font-display);
+      font-weight: 600;
+      font-size: clamp(3.4rem, min(11.4vw, 17.5dvh), 10.6rem);
+      line-height: 0.86;
+      letter-spacing: -0.055em;
+      color: var(--ink-dark);
+      user-select: none;
+      white-space: nowrap;
+      pointer-events: none;
+    }
+
+    #scroll-cue {
+      position: fixed;
+      bottom: 26px;
+      left: 50%;
+      transform: translateX(-50%);
+      z-index: 26;
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
+      padding: 7px 14px;
+      border-radius: 999px;
+      background: rgba(255, 255, 255, 0.85);
+      border: 1px solid var(--line-light);
+      font-family: var(--font-mono);
+      font-size: 11px;
+      letter-spacing: 0.08em;
+      text-transform: uppercase;
+      color: var(--ink-muted-light);
+      backdrop-filter: blur(8px);
+      pointer-events: none;
+      transition: opacity 220ms ease;
+    }
+
+    /* =====================================================================
+       SCENE 1 — LIGHT MONOCHROME ARCHITECTURAL STUDIO
+       ===================================================================== */
+    .s1-wall {
+      background:
+        radial-gradient(ellipse 68% 60% at 72% 24%, #ffffff 0%, #f7f7f7 56%, #ececec 100%);
+    }
+
+    .s1-wall svg,
+    .s2-room svg,
+    .s3-wall svg,
+    .s4-room svg,
+    .s5-terrace svg {
+      width: 100%;
+      height: 100%;
+      display: block;
+    }
+
+    /* Scene 1 Midground: Machined Desktop Plinth + Floating B Pill */
+    .s1-console-wrap {
+      position: absolute;
+      inset: 0;
+      display: flex;
+      align-items: flex-end;
+      justify-content: center;
+      padding-bottom: 12vh;
+    }
+
+    .s1-desk-object {
+      width: min(680px, 68vw);
+      position: relative;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+    }
+
+    /* Floating Top-Center B Pill (Brevox Signature Control) */
+    .brevox-pill-float {
+      display: inline-flex;
+      align-items: center;
+      gap: 12px;
+      padding: 9px 18px 9px 10px;
+      border-radius: 999px;
+      background: var(--ink-dark);
+      color: var(--ink-pure-white);
+      border: 1px solid #262626;
+      box-shadow: 0 24px 52px rgba(5, 5, 5, 0.16), 0 4px 12px rgba(5, 5, 5, 0.08);
+      margin-bottom: 24px;
+    }
+
+    .pill-b-glyph {
+      width: 28px;
+      height: 28px;
+      border-radius: 999px;
+      background: var(--ink-pure-white);
+      color: var(--ink-dark);
+      font-family: var(--font-display);
+      font-weight: 700;
+      font-size: 14px;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+    }
+
+    .pill-wave {
+      display: inline-flex;
+      align-items: center;
+      gap: 3px;
+      height: 16px;
+    }
+
+    .pill-wave span {
+      width: 2px;
+      border-radius: 2px;
+      background: var(--ink-pure-white);
+      animation: wavePulse 1.3s ease-in-out infinite;
+    }
+
+    .pill-wave span:nth-child(1) { height: 5px; animation-delay: 0s; }
+    .pill-wave span:nth-child(2) { height: 12px; animation-delay: 0.15s; }
+    .pill-wave span:nth-child(3) { height: 16px; animation-delay: 0.3s; }
+    .pill-wave span:nth-child(4) { height: 10px; animation-delay: 0.45s; }
+    .pill-wave span:nth-child(5) { height: 6px; animation-delay: 0.6s; }
+
+    @keyframes wavePulse {
+      0%, 100% { transform: scaleY(0.45); opacity: 0.5; }
+      50% { transform: scaleY(1); opacity: 1; }
+    }
+
+    .pill-hotkey {
+      font-family: var(--font-mono);
+      font-size: 11px;
+      color: var(--ink-muted-dark);
+      letter-spacing: 0.04em;
+    }
+
+    /* =====================================================================
+       SCENE 2 — DARK ACOUSTIC PIPELINE ROOM (#050505)
+       ===================================================================== */
+    .s2-room {
+      background:
+        radial-gradient(ellipse 64% 55% at 50% 36%, #141414 0%, #090909 52%, #050505 100%);
+    }
+
+    /* =====================================================================
+       SCENE 3 — LIGHT EDITORIAL STUDIO (#f7f7f7)
+       ===================================================================== */
+    .s3-wall {
+      background:
+        linear-gradient(135deg, #ffffff 0%, #f7f7f7 52%, #efefef 100%);
+    }
+
+    /* =====================================================================
+       SCENE 4 — DARK KEYCHAIN & PRIVACY VAULT (#050505)
+       ===================================================================== */
+    .s4-room {
+      background:
+        radial-gradient(ellipse 58% 60% at 30% 50%, #151515 0%, #080808 58%, #050505 100%);
+    }
+
+    /* =====================================================================
+       SCENE 5 — LIGHT LIMESTONE TERRACE FINALE (#f7f7f7)
+       ===================================================================== */
+    .s5-terrace {
+      background:
+        linear-gradient(180deg, #efefef 0%, #f7f7f7 48%, #ffffff 100%);
+    }
+
+    /* =====================================================================
+       4 ARCHITECTURAL WIPES (z-index: 12)
+       ===================================================================== */
+    .wipe-pier {
+      position: absolute;
+      top: -6%;
+      bottom: -6%;
+      left: 50%;
+      width: 24vw;
+      min-width: 180px;
+      margin-left: -12vw;
+      background: linear-gradient(90deg, #050505 0%, #161616 48%, #050505 100%);
+      border-left: 1px solid #2e2e2e;
+      border-right: 1px solid #2e2e2e;
+      box-shadow: 0 0 60px rgba(0, 0, 0, 0.55);
+    }
+
+    .wipe-door {
+      position: absolute;
+      top: -4%;
+      bottom: -4%;
+      width: 52%;
+      background: #050505;
+    }
+
+    .wipe-door-left {
+      left: 0;
+      border-right: 1px solid #2e2e2e;
+      background: linear-gradient(90deg, #050505 0%, #0d0d0d 92%, #181818 100%);
+    }
+
+    .wipe-door-right {
+      right: 0;
+      border-left: 1px solid #2e2e2e;
+      background: linear-gradient(270deg, #050505 0%, #0d0d0d 92%, #181818 100%);
+    }
+
+    .wipe-slab {
+      position: absolute;
+      left: -6%;
+      right: -6%;
+      top: 50%;
+      height: 22vh;
+      min-height: 120px;
+      margin-top: -11vh;
+      background: linear-gradient(180deg, #050505 0%, #171717 50%, #050505 100%);
+      border-top: 1px solid #2e2e2e;
+      border-bottom: 1px solid #2e2e2e;
+      box-shadow: 0 0 64px rgba(0, 0, 0, 0.55);
+    }
+
+    .wipe-mullion {
+      position: absolute;
+      top: -6%;
+      bottom: -6%;
+      left: 50%;
+      width: 22vw;
+      min-width: 160px;
+      margin-left: -11vw;
+      background: linear-gradient(90deg, #e8e8e8 0%, #f7f7f7 45%, #dcdcdc 100%);
+      border-left: 1px solid #050505;
+      border-right: 1px solid #050505;
+      box-shadow: 0 0 54px rgba(0, 0, 0, 0.35);
+    }
+
+    /* =====================================================================
+       COPY STAGE & BEATS (z-index: 25)
+       ===================================================================== */
+    .copy-stage {
+      position: fixed;
+      inset: 0;
+      z-index: 25;
+      pointer-events: none;
+    }
+
+    .copy-beat {
+      position: absolute;
+      opacity: 0;
+      pointer-events: none;
+      max-width: min(560px, 88vw);
+      will-change: opacity, transform;
+    }
+
+    .copy-beat.is-interactive {
+      pointer-events: auto;
+    }
+
+    /* Positions */
+    .copy-left {
+      left: clamp(24px, 6vw, 88px);
+      top: 50%;
+      transform: translateY(-50%);
+    }
+
+    .copy-right {
+      right: clamp(24px, 6vw, 88px);
+      top: 50%;
+      transform: translateY(-50%);
+    }
+
+    .copy-center {
+      left: 50%;
+      top: 50%;
+      transform: translate(-50%, -50%);
+      text-align: center;
+      max-width: min(680px, 90vw);
+    }
+
+    /* Split Beats (Scene 2 Pipeline + Scene 3 Modes + Scene 4 Privacy) */
+    .copy-split {
+      left: clamp(24px, 5vw, 76px);
+      right: clamp(24px, 5vw, 76px);
+      top: 50%;
+      transform: translateY(-50%);
+      max-width: 1260px;
+      margin: 0 auto;
+      display: grid;
+      grid-template-columns: minmax(280px, 1fr) minmax(320px, 1.15fr);
+      gap: clamp(24px, 4vw, 56px);
+      align-items: center;
+    }
+
+    .copy-split.is-reversed {
+      grid-template-columns: minmax(320px, 1.15fr) minmax(280px, 1fr);
+    }
+
+    /* Typography inside Copy Beats */
+    .beat-kicker {
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
+      font-family: var(--font-mono);
+      font-size: 11px;
+      letter-spacing: 0.12em;
+      text-transform: uppercase;
+      margin-bottom: 14px;
+      padding: 5px 12px;
+      border-radius: 999px;
+    }
+
+    .beat-light .beat-kicker {
+      color: var(--ink-muted-light);
+      border: 1px solid var(--line-light);
+      background: rgba(255, 255, 255, 0.8);
+    }
+
+    .beat-dark .beat-kicker {
+      color: var(--ink-muted-dark);
+      border: 1px solid var(--line-dark);
+      background: rgba(255, 255, 255, 0.04);
+    }
+
+    .copy-beat h2 {
+      font-family: var(--font-display);
+      font-weight: 600;
+      font-size: clamp(1.85rem, min(3.3vw, 5.2dvh), 3.15rem);
+      line-height: 1.06;
+      letter-spacing: -0.035em;
+      margin-bottom: 16px;
+    }
+
+    .beat-light h2 { color: var(--ink-dark); }
+    .beat-dark h2  { color: var(--ink-pure-white); }
+
+    .copy-beat p {
+      font-size: clamp(0.95rem, min(1.22vw, 2.05dvh), 1.1rem);
+      line-height: 1.58;
+      margin-bottom: 22px;
+    }
+
+    .beat-light p { color: var(--ink-muted-light); }
+    .beat-dark p  { color: var(--ink-muted-dark); }
+
+    .beat-metrics {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 10px;
+      margin-bottom: 24px;
+    }
+
+    .copy-center .beat-metrics {
+      justify-content: center;
+    }
+
+    .metric-pill {
+      font-family: var(--font-mono);
+      font-size: 12px;
+      padding: 6px 12px;
+      border-radius: 999px;
+    }
+
+    .beat-light .metric-pill {
+      background: #ffffff;
+      border: 1px solid var(--line-light);
+      color: var(--ink-dark);
+    }
+
+    .beat-dark .metric-pill {
+      background: #0d0d0d;
+      border: 1px solid var(--line-dark);
+      color: var(--ink-light);
+    }
+
+    /* Buttons (AGYOS Monochrome Pill Style) */
+    .btn-row {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 12px;
+    }
+
+    .copy-center .btn-row {
+      justify-content: center;
+    }
+
+    .btn-pill {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 8px;
+      padding: 12px 22px;
+      border-radius: 999px;
+      font-size: 14px;
+      font-weight: 500;
+      transition: transform 180ms ease, background-color 180ms ease, border-color 180ms ease, opacity 180ms ease;
+    }
+
+    .btn-pill:hover {
+      transform: translateY(-1px);
+    }
+
+    .btn-solid-dark {
+      background: var(--ink-dark);
+      color: var(--ink-pure-white);
+      border: 1px solid var(--ink-dark);
+    }
+
+    .btn-solid-dark:hover {
+      opacity: 0.88;
+    }
+
+    .btn-ghost-light {
+      background: rgba(255, 255, 255, 0.82);
+      color: var(--ink-dark);
+      border: 1px solid var(--line-light);
+    }
+
+    .btn-ghost-light:hover {
+      background: #ffffff;
+      border-color: var(--ink-dark);
+    }
+
+    .btn-solid-light {
+      background: var(--ink-pure-white);
+      color: var(--ink-dark);
+      border: 1px solid var(--ink-pure-white);
+    }
+
+    .btn-solid-light:hover {
+      opacity: 0.9;
+    }
+
+    .btn-ghost-dark {
+      background: #0f0f0f;
+      color: var(--ink-light);
+      border: 1px solid var(--line-dark-hover);
+    }
+
+    .btn-ghost-dark:hover {
+      border-color: var(--ink-pure-white);
+    }
+
+    /* =====================================================================
+       SCENE 2 INTERACTIVE PIPELINE CARD
+       ===================================================================== */
+    .pipeline-card {
+      background: #0b0b0b;
+      border: 1px solid var(--line-dark);
+      border-radius: 18px;
+      padding: 20px;
+      box-shadow: 0 24px 64px rgba(0, 0, 0, 0.65);
+    }
+
+    .pipeline-top {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding-bottom: 14px;
+      margin-bottom: 16px;
+      border-bottom: 1px solid var(--footer-divider);
+    }
+
+    .pipeline-title {
+      font-family: var(--font-mono);
+      font-size: 11px;
+      letter-spacing: 0.1em;
+      text-transform: uppercase;
+      color: var(--ink-muted-dark);
+    }
+
+    .pipeline-replay {
+      font-family: var(--font-mono);
+      font-size: 11px;
+      padding: 5px 12px;
+      border-radius: 999px;
+      border: 1px solid var(--line-dark-hover);
+      color: var(--ink-light);
+      background: #141414;
+      transition: border-color 160ms ease, background-color 160ms ease;
+    }
+
+    .pipeline-replay:hover {
+      border-color: var(--ink-pure-white);
+      background: #1d1d1d;
+    }
+
+    .pipeline-nodes {
+      display: grid;
+      grid-template-columns: repeat(4, 1fr);
+      gap: 8px;
+      margin-bottom: 16px;
+    }
+
+    .pipe-node {
+      padding: 10px 8px;
+      border-radius: 10px;
+      border: 1px solid var(--line-dark);
+      background: #080808;
+      text-align: center;
+      transition: border-color 220ms ease, background-color 220ms ease, transform 220ms ease;
+    }
+
+    .pipe-node.is-lit {
+      border-color: var(--ink-pure-white);
+      background: #161616;
+      transform: translateY(-2px);
+    }
+
+    .pipe-step {
+      display: block;
+      font-family: var(--font-mono);
+      font-size: 10px;
+      color: var(--ink-muted-dark);
+      margin-bottom: 4px;
+    }
+
+    .pipe-name {
+      display: block;
+      font-size: 12px;
+      font-weight: 500;
+      color: var(--ink-pure-white);
+      line-height: 1.25;
+    }
+
+    .pipeline-console {
+      background: #050505;
+      border: 1px solid var(--line-dark);
+      border-radius: 12px;
+      padding: 14px 16px;
+      font-family: var(--font-mono);
+      font-size: 12px;
+      line-height: 1.6;
+      color: var(--code-ink);
+      min-height: 138px;
+    }
+
+    .console-label {
+      color: var(--ink-muted-dark);
+      font-size: 10.5px;
+      text-transform: uppercase;
+      letter-spacing: 0.08em;
+      margin-bottom: 6px;
+      display: block;
+    }
+
+    /* =====================================================================
+       SCENE 3 INTERACTIVE 5 PROMPT MODES (AGYOS / 01 - / 05 STYLE)
+       ===================================================================== */
+    .modes-panel {
+      background: #ffffff;
+      border: 1px solid var(--line-light);
+      border-radius: 18px;
+      overflow: hidden;
+      box-shadow: 0 22px 54px rgba(5, 5, 5, 0.07);
+    }
+
+    .modes-list {
+      display: flex;
+      flex-direction: column;
+    }
+
+    .mode-row {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      width: 100%;
+      padding: 13px 18px;
+      text-align: left;
+      border-bottom: 1px solid var(--line-light);
+      background: #ffffff;
+      color: var(--ink-dark);
+      transition: background-color 160ms ease, color 160ms ease;
+    }
+
+    .mode-row:hover {
+      background: #f2f2f2;
+    }
+
+    .mode-row.is-selected {
+      background: var(--ink-dark);
+      color: var(--ink-pure-white);
+    }
+
+    .mode-row-left {
+      display: inline-flex;
+      align-items: center;
+      gap: 12px;
+    }
+
+    .mode-num {
+      font-family: var(--font-mono);
+      font-size: 11px;
+      opacity: 0.55;
+    }
+
+    .mode-title {
+      font-family: var(--font-display);
+      font-weight: 600;
+      font-size: 14.5px;
+    }
+
+    .mode-desc {
+      font-size: 12px;
+      opacity: 0.72;
+    }
+
+    .mode-preview {
+      padding: 16px 18px;
+      background: #f7f7f7;
+      font-family: var(--font-mono);
+      font-size: 11.5px;
+      line-height: 1.58;
+      color: var(--ink-dark);
+      white-space: pre-wrap;
+      min-height: 112px;
+    }
+
+    /* =====================================================================
+       SCENE 4 PRIVACY & KEYCHAIN BOUNDARY CARD
+       ===================================================================== */
+    .privacy-vault {
+      background: #0b0b0b;
+      border: 1px solid var(--line-dark);
+      border-radius: 18px;
+      padding: 20px;
+      box-shadow: 0 24px 64px rgba(0, 0, 0, 0.65);
+    }
+
+    .vault-row {
+      display: flex;
+      align-items: flex-start;
+      justify-content: space-between;
+      gap: 14px;
+      padding: 13px 0;
+      border-bottom: 1px solid var(--footer-divider);
+    }
+
+    .vault-row:first-child { padding-top: 0; }
+    .vault-row:last-child  { border-bottom: none; padding-bottom: 0; }
+
+    .vault-key {
+      font-family: var(--font-display);
+      font-weight: 600;
+      font-size: 14px;
+      color: var(--ink-pure-white);
+      margin-bottom: 3px;
+    }
+
+    .vault-sub {
+      font-size: 12.5px;
+      color: var(--ink-muted-dark);
+      line-height: 1.45;
+    }
+
+    .vault-tag {
+      flex-shrink: 0;
+      font-family: var(--font-mono);
+      font-size: 11px;
+      padding: 4px 10px;
+      border-radius: 999px;
+      border: 1px solid var(--line-dark-hover);
+      color: var(--ink-light);
+      background: #141414;
+    }
+
+    /* =====================================================================
+       SCENE 5 FOOTER LINKS STRIP
+       ===================================================================== */
+    .finale-links {
+      margin-top: 26px;
+      display: flex;
+      flex-wrap: wrap;
+      justify-content: center;
+      gap: 10px 22px;
+      font-size: 13px;
+      font-weight: 500;
+      color: var(--ink-muted-light);
+    }
+
+    .finale-links a:hover {
+      color: var(--ink-dark);
+    }
+
+    /* =====================================================================
+       AGYOS SIGNATURE FOOTER (position: relative; z-index: 30 over fixed stage)
+       ===================================================================== */
+    .site-footer {
+      position: relative;
+      z-index: 30;
+      background: var(--bg-dark);
+      color: var(--ink-light);
+      border-top: 1px solid var(--line-light);
+    }
+
+    .footer-shell {
+      display: flex;
+      flex-direction: column;
+      gap: 40px;
+      max-width: 1400px;
+      margin: 0 auto;
+      padding: 64px clamp(20px, 4.6vw, 65.28px) 32px;
+    }
+
+    .footer-top {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      flex-wrap: wrap;
+      gap: 24px;
+      padding: 0 0 32px;
+      border-bottom: 1px solid var(--footer-divider);
+    }
+
+    .footer-tagline {
+      font-family: var(--font-body);
+      font-size: 13px;
+      font-weight: 400;
+      line-height: 19.5px;
+      color: var(--ink-muted-dark);
+    }
+
+    .footer-links {
+      display: flex;
+      align-items: center;
+      flex-wrap: wrap;
+      gap: 8px 24px;
+      font-family: var(--font-body);
+      font-size: 13px;
+      font-weight: 500;
+      color: var(--ink-muted-dark);
+    }
+
+    .footer-links a {
+      transition: color 180ms ease;
+    }
+
+    .footer-links a:hover {
+      color: var(--ink-pure-white);
+    }
+
+    /* Giant Split Floating Wordmark */
+    .footer-banner {
+      display: flex;
+      justify-content: center;
+      overflow: hidden;
+      padding: 24px 0;
+      user-select: none;
+    }
+
+    .footer-wordmark {
+      display: flex;
+      align-items: baseline;
+      justify-content: center;
+      font-family: var(--font-display);
+      font-size: clamp(4.2rem, 13.5vw, 192px);
+      font-weight: 600;
+      letter-spacing: -0.045em;
+      line-height: 0.9;
+      color: var(--ink-pure-white);
+    }
+
+    .footer-part {
+      display: inline-flex;
+      opacity: 0;
+      transform: translateY(28px);
+      transition: transform 0.7s var(--ease-out-expo), opacity 0.55s ease;
+    }
+
+    .footer-wordmark.in-view .footer-part {
+      opacity: 1;
+      transform: translateY(0);
+    }
+
+    .footer-wordmark.in-view .footer-right {
+      transition-delay: 0.08s;
+    }
+
+    .footer-letter {
+      display: inline-block;
+    }
+
+    .footer-float-1 { animation: kFloat 4.8s ease-in-out 0s infinite; }
+    .footer-float-2 { animation: kFloat 4.8s ease-in-out 0.6s infinite; }
+    .footer-float-3 { animation: kFloat 4.8s ease-in-out 1.2s infinite; }
+
+    @keyframes kFloat {
+      0%, 100% { transform: translateY(0); }
+      50%      { transform: translateY(-10px); }
+    }
+
+    .footer-bottom {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      flex-wrap: wrap;
+      gap: 16px;
+      padding: 24px 0 0;
+      border-top: 1px solid var(--footer-divider);
+    }
+
+    .footer-meta {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+      font-family: var(--font-body);
+      font-size: 13px;
+      font-weight: 400;
+      color: var(--ink-muted-dark);
+    }
+
+    .footer-meta a {
+      transition: color 180ms ease;
+    }
+
+    .footer-meta a:hover {
+      color: var(--ink-pure-white);
+    }
+
+    .footer-sep {
+      color: var(--footer-sep);
+    }
+
+    .back-top {
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
+      font-family: var(--font-body);
+      font-size: 13px;
+      font-weight: 500;
+      color: var(--ink-muted-dark);
+      transition: color 0.2s ease, transform 0.2s ease;
+    }
+
+    .back-top:hover {
+      color: var(--ink-pure-white);
+      transform: translateY(-1px);
+    }
+
+    /* =====================================================================
+       NATIVE <dialog> INSTALL MODAL
+       ===================================================================== */
+    dialog.studio-dialog {
+      margin: auto;
+      padding: 0;
+      width: min(640px, 92vw);
+      border: 1px solid var(--line-light);
+      border-radius: 20px;
+      background: var(--bg-light);
+      color: var(--ink-dark);
+      box-shadow: 0 32px 90px rgba(5, 5, 5, 0.45);
+      overflow: hidden;
+    }
+
+    dialog.studio-dialog::backdrop {
+      background: rgba(5, 5, 5, 0.76);
+      backdrop-filter: blur(4px);
+      -webkit-backdrop-filter: blur(4px);
+    }
+
+    .dialog-head {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding: 20px 24px;
+      border-bottom: 1px solid var(--line-light);
+      background: #ffffff;
+    }
+
+    .dialog-title {
+      font-family: var(--font-display);
+      font-weight: 600;
+      font-size: 18px;
+      letter-spacing: -0.02em;
+    }
+
+    .dialog-close {
+      padding: 6px 14px;
+      border-radius: 999px;
+      border: 1px solid var(--line-light);
+      font-size: 12.5px;
+      font-weight: 500;
+      color: var(--ink-muted-light);
+      transition: border-color 160ms ease, color 160ms ease;
+    }
+
+    .dialog-close:hover {
+      border-color: var(--ink-dark);
+      color: var(--ink-dark);
+    }
+
+    .dialog-tabs {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 6px;
+      padding: 14px 24px;
+      border-bottom: 1px solid var(--line-light);
+      background: var(--bg-light);
+    }
+
+    .os-tab {
+      padding: 7px 14px;
+      border-radius: 999px;
+      font-size: 13px;
+      font-weight: 500;
+      color: var(--ink-muted-light);
+      border: 1px solid transparent;
+      transition: background-color 160ms ease, color 160ms ease, border-color 160ms ease;
+    }
+
+    .os-tab:hover {
+      color: var(--ink-dark);
+      border-color: var(--line-light);
+    }
+
+    .os-tab.is-active {
+      background: var(--ink-dark);
+      color: var(--ink-pure-white);
+      border-color: var(--ink-dark);
+    }
+
+    .dialog-body {
+      padding: 22px 24px 26px;
+    }
+
+    .os-panel[hidden] {
+      display: none;
+    }
+
+    .cmd-box {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      background: var(--ink-dark);
+      color: var(--code-ink);
+      border-radius: 12px;
+      padding: 14px 16px;
+      margin-bottom: 14px;
+    }
+
+    .cmd-box code {
+      font-family: var(--font-mono);
+      font-size: 12.5px;
+      line-height: 1.5;
+      word-break: break-all;
+    }
+
+    .copy-btn {
+      flex-shrink: 0;
+      padding: 7px 14px;
+      border-radius: 999px;
+      font-size: 12px;
+      font-weight: 500;
+      background: #1a1a1a;
+      color: var(--ink-pure-white);
+      border: 1px solid #333333;
+      transition: background-color 160ms ease, border-color 160ms ease, color 160ms ease;
+    }
+
+    .copy-btn:hover {
+      border-color: var(--ink-pure-white);
+    }
+
+    .copy-btn[data-copied="true"] {
+      background: var(--ink-pure-white);
+      color: var(--ink-dark);
+      border-color: var(--ink-pure-white);
+    }
+
+    .panel-note {
+      font-size: 13px;
+      line-height: 1.55;
+      color: var(--ink-muted-light);
+    }
+
+    .panel-note code {
+      font-family: var(--font-mono);
+      font-size: 12px;
+      background: #eaeaea;
+      color: var(--ink-dark);
+      padding: 2px 6px;
+      border-radius: 6px;
+    }
+
+    .panel-links {
+      margin-top: 14px;
+      display: flex;
+      flex-wrap: wrap;
+      gap: 10px 18px;
+      font-size: 12.5px;
+      font-weight: 500;
+    }
+
+    .panel-links a {
+      text-decoration: underline;
+      text-underline-offset: 3px;
+    }
+
+    /* =====================================================================
+       RESPONSIVE BREAKPOINTS (<= 760px, <= 480px, <= 420px)
+       ===================================================================== */
+    @media (max-width: 900px) {
+      .copy-split,
+      .copy-split.is-reversed {
+        grid-template-columns: 1fr;
+        gap: 18px;
+      }
+
+      .pipeline-nodes {
+        grid-template-columns: repeat(2, 1fr);
+      }
+
+      #scene-rail {
+        display: none;
+      }
+    }
+
+    @media (max-width: 760px) {
+      #cover-title {
+        font-size: clamp(2.85rem, 14.5vw, 5.2rem);
+      }
+
+      .copy-left,
+      .copy-right,
+      .copy-center,
+      .copy-split,
+      .copy-split.is-reversed {
+        left: 20px;
+        right: 20px;
+        top: 50%;
+        transform: translateY(-50%);
+        max-width: none;
+        text-align: left;
+      }
+
+      .copy-center .btn-row,
+      .copy-center .beat-metrics,
+      .finale-links {
+        justify-content: flex-start;
+      }
+
+      .mode-desc {
+        display: none;
+      }
+
+      .pipeline-console {
+        min-height: 104px;
+        font-size: 11px;
+      }
+    }
+
+    @media (max-width: 480px) {
+      #corner-header {
+        padding: 12px 16px;
+      }
+
+      .hdr-nav {
+        gap: 10px;
+      }
+
+      .btn-pill {
+        padding: 10px 16px;
+        font-size: 13px;
+      }
+    }
+
+    @media (max-width: 420px) {
+      .hdr-docs {
+        display: none;
+      }
+    }
+
+    @media (prefers-reduced-motion: reduce) {
+      .footer-float-1,
+      .footer-float-2,
+      .footer-float-3,
+      .pill-wave span,
+      .loader-dot {
+        animation: none !important;
+      }
+
+      .footer-part {
+        opacity: 1 !important;
+        transform: none !important;
+        transition: none !important;
+      }
+    }
+  </style>
+</head>
+<body>
+  <!-- Preload Curtain (z-index: 90) -->
+  <div id="stage-loader" aria-hidden="true">
+    <span class="loader-mark"><span class="loader-dot"></span>BREVOX</span>
+  </div>
+
+  <!-- Adaptive Sticky Header (z-index: 40) -->
+  <header id="corner-header" class="is-light-scene">
+    <a href="#top" class="hdr-brand" id="hdr-brand-top">
+      <span class="hdr-pill-badge">B</span>
+      <span>BREVOX</span>
+    </a>
+    <nav class="hdr-nav" aria-label="Primary navigation">
+      <a class="hdr-link hdr-docs" href="https://github.com/krishujeniya/brevox/tree/main/docs" target="_blank" rel="noopener noreferrer">Docs</a>
+      <a class="hdr-link" href="https://github.com/krishujeniya/brevox" target="_blank" rel="noopener noreferrer">GitHub</a>
+      <button type="button" class="hdr-cta" data-open-install>Download</button>
+    </nav>
+  </header>
+
+  <!-- Minimalist Scene Scrubber Rail (z-index: 45) -->
+  <nav id="scene-rail" class="is-light-scene" aria-label="Scene navigation">
+    <button type="button" class="rail-btn is-active" data-jump-p="0.09" aria-label="Jump to Overview">
+      <span class="rail-label">01 Overview</span><span class="rail-dot"></span>
+    </button>
+    <button type="button" class="rail-btn" data-jump-p="0.29" aria-label="Jump to Pipeline">
+      <span class="rail-label">02 Pipeline</span><span class="rail-dot"></span>
+    </button>
+    <button type="button" class="rail-btn" data-jump-p="0.52" aria-label="Jump to Prompt Modes">
+      <span class="rail-label">03 Modes</span><span class="rail-dot"></span>
+    </button>
+    <button type="button" class="rail-btn" data-jump-p="0.74" aria-label="Jump to Privacy">
+      <span class="rail-label">04 Privacy</span><span class="rail-dot"></span>
+    </button>
+    <button type="button" class="rail-btn" data-jump-p="0.95" aria-label="Jump to Download">
+      <span class="rail-label">05 Install</span><span class="rail-dot"></span>
+    </button>
+  </nav>
+
+  <!-- Initial Scroll Cue -->
+  <div id="scroll-cue" aria-hidden="true">Scroll to explore ↓</div>
+
+  <!-- Fixed Architectural Stage (z-index: 10) -->
+  <div id="stage" aria-hidden="true">
+    <div class="stage-canvas">
+
+      <!-- ================= SCENE 1: LIGHT STUDIO ================= -->
+      <section class="scene is-active" id="scene-1">
+        <div class="layer z-scene s1-wall" id="s1-bg">
+          <svg viewBox="0 0 1920 1080" preserveAspectRatio="xMidYMid slice">
+            <defs>
+              <linearGradient id="s1Light" x1="0" y1="0" x2="1" y2="1">
+                <stop offset="0%" stop-color="#ffffff" />
+                <stop offset="58%" stop-color="#f7f7f7" />
+                <stop offset="100%" stop-color="#e9e9e9" />
+              </linearGradient>
+              <linearGradient id="s1Shadow" x1="0" y1="0" x2="0" y2="1">
+                <stop offset="0%" stop-color="#050505" stop-opacity="0.045" />
+                <stop offset="100%" stop-color="#050505" stop-opacity="0" />
+              </linearGradient>
+            </defs>
+            <rect width="1920" height="1080" fill="url(#s1Light)" />
+            <!-- Architectural Wall Panels -->
+            <line x1="480" y1="0" x2="480" y2="1080" stroke="#dcdcdc" stroke-width="1" />
+            <line x1="1440" y1="0" x2="1440" y2="1080" stroke="#dcdcdc" stroke-width="1" />
+            <line x1="0" y1="760" x2="1920" y2="760" stroke="#dcdcdc" stroke-width="1" />
+            <!-- Diagonal Daylight Beam -->
+            <polygon points="1080,0 1640,0 1320,1080 760,1080" fill="url(#s1Shadow)" />
+            <rect x="0" y="760" width="1920" height="320" fill="#efefef" />
+          </svg>
+        </div>
+
+        <!-- Sandwiched Hero Wordmark (z-index: 2) -->
+        <h1 id="cover-title">BREVOX</h1>
+
+        <!-- Midground Hardware Plinth + Floating B Pill (z-index: 3) -->
+        <div class="layer z-mid" id="s1-mid">
+          <div class="s1-console-wrap">
+            <div class="s1-desk-object">
+              <div class="brevox-pill-float">
+                <span class="pill-b-glyph">B</span>
+                <span class="pill-wave">
+                  <span></span><span></span><span></span><span></span><span></span>
+                </span>
+                <span class="pill-hotkey">Ctrl+Shift+Space</span>
+              </div>
+              <svg viewBox="0 0 720 180" style="width:100%;height:auto;display:block;filter:drop-shadow(0 28px 40px rgba(5,5,5,0.14));">
+                <!-- Machined Monochrome Console Plinth -->
+                <rect x="60" y="28" width="600" height="112" rx="18" fill="#0d0d0d" stroke="#262626" stroke-width="1.5" />
+                <rect x="84" y="48" width="552" height="72" rx="10" fill="#151515" stroke="#2a2a2a" stroke-width="1" />
+                <!-- Acoustic Grill Slits -->
+                <g stroke="#343434" stroke-width="2" stroke-linecap="round">
+                  <line x1="118" y1="70" x2="118" y2="98" />
+                  <line x1="132" y1="64" x2="132" y2="104" />
+                  <line x1="146" y1="70" x2="146" y2="98" />
+                  <line x1="574" y1="70" x2="574" y2="98" />
+                  <line x1="588" y1="64" x2="588" y2="104" />
+                  <line x1="602" y1="70" x2="602" y2="98" />
+                </g>
+                <!-- Center Monolith Indicator -->
+                <rect x="270" y="79" width="180" height="10" rx="5" fill="#262626" />
+                <rect x="318" y="79" width="84" height="10" rx="5" fill="#ffffff" />
+                <!-- Desk Horizon Line -->
+                <rect x="16" y="140" width="688" height="14" rx="7" fill="#dcdcdc" />
+              </svg>
+            </div>
+          </div>
+        </div>
+
+        <!-- Foreground Near-Lens Studio Mic Boom (z-index: 4, blurs on scroll) -->
+        <div class="layer z-near" id="s1-near">
+          <svg viewBox="0 0 1920 1080" preserveAspectRatio="xMidYMid slice">
+            <g fill="#050505">
+              <polygon points="0,0 148,0 246,356 198,376 62,140 0,140" opacity="0.92" />
+              <circle cx="222" cy="366" r="34" fill="#141414" stroke="#2e2e2e" stroke-width="3" />
+              <rect x="208" y="392" width="28" height="96" rx="14" fill="#050505" />
+            </g>
+          </svg>
+        </div>
+      </section>
+
+      <!-- ================= SCENE 2: DARK ACOUSTIC PIPELINE ROOM ================= -->
+      <section class="scene" id="scene-2">
+        <div class="layer z-scene s2-room" id="s2-bg">
+          <svg viewBox="0 0 1920 1080" preserveAspectRatio="xMidYMid slice">
+            <rect width="1920" height="1080" fill="#050505" />
+            <g stroke="#1a1a1a" stroke-width="1">
+              <line x1="240" y1="0" x2="240" y2="1080" />
+              <line x1="480" y1="0" x2="480" y2="1080" />
+              <line x1="960" y1="0" x2="960" y2="1080" />
+              <line x1="1440" y1="0" x2="1440" y2="1080" />
+              <line x1="1680" y1="0" x2="1680" y2="1080" />
+              <line x1="0" y1="220" x2="1920" y2="220" />
+              <line x1="0" y1="860" x2="1920" y2="860" />
+            </g>
+            <circle cx="960" cy="540" r="420" fill="none" stroke="#181818" stroke-width="1" />
+          </svg>
+        </div>
+        <!-- Parting Acoustic Baffles (Left & Right) -->
+        <div class="layer z-near" id="s2-near-l">
+          <svg viewBox="0 0 1920 1080" preserveAspectRatio="xMidYMid slice">
+            <rect x="0" y="0" width="96" height="1080" fill="#0b0b0b" />
+            <line x1="96" y1="0" x2="96" y2="1080" stroke="#262626" stroke-width="1.5" />
+          </svg>
+        </div>
+        <div class="layer z-near" id="s2-near-r">
+          <svg viewBox="0 0 1920 1080" preserveAspectRatio="xMidYMid slice">
+            <rect x="1824" y="0" width="96" height="1080" fill="#0b0b0b" />
+            <line x1="1824" y1="0" x2="1824" y2="1080" stroke="#262626" stroke-width="1.5" />
+          </svg>
+        </div>
+      </section>
+
+      <!-- ================= SCENE 3: LIGHT PROMPT MODES STUDIO ================= -->
+      <section class="scene" id="scene-3">
+        <div class="layer z-scene s3-wall" id="s3-bg">
+          <svg viewBox="0 0 1920 1080" preserveAspectRatio="xMidYMid slice">
+            <rect width="1920" height="1080" fill="#f7f7f7" />
+            <g stroke="#dcdcdc" stroke-width="1">
+              <line x1="0" y1="180" x2="1920" y2="180" />
+              <line x1="0" y1="900" x2="1920" y2="900" />
+              <line x1="640" y1="0" x2="640" y2="1080" />
+              <line x1="1280" y1="0" x2="1280" y2="1080" />
+            </g>
+            <polygon points="0,0 560,0 320,1080 0,1080" fill="#ffffff" opacity="0.55" />
+          </svg>
+        </div>
+        <!-- Foreground Window Reveal (unblurs 2.2px -> 0px) -->
+        <div class="layer z-near" id="s3-near">
+          <svg viewBox="0 0 1920 1080" preserveAspectRatio="xMidYMid slice">
+            <rect x="1836" y="0" width="84" height="1080" fill="#eaeaea" />
+            <line x1="1836" y1="0" x2="1836" y2="1080" stroke="#dcdcdc" stroke-width="2" />
+          </svg>
+        </div>
+      </section>
+
+      <!-- ================= SCENE 4: DARK PRIVACY & KEYCHAIN VAULT ================= -->
+      <section class="scene" id="scene-4">
+        <div class="layer z-scene s4-room" id="s4-bg">
+          <svg viewBox="0 0 1920 1080" preserveAspectRatio="xMidYMid slice">
+            <rect width="1920" height="1080" fill="#050505" />
+            <g stroke="#191919" stroke-width="1">
+              <line x1="320" y1="0" x2="320" y2="1080" />
+              <line x1="960" y1="0" x2="960" y2="1080" />
+              <line x1="1600" y1="0" x2="1600" y2="1080" />
+              <line x1="0" y1="540" x2="1920" y2="540" />
+            </g>
+            <rect x="180" y="180" width="560" height="720" rx="24" fill="none" stroke="#1f1f1f" stroke-width="1" />
+          </svg>
+        </div>
+        <!-- Foreground Steel Upright -->
+        <div class="layer z-near" id="s4-near">
+          <svg viewBox="0 0 1920 1080" preserveAspectRatio="xMidYMid slice">
+            <rect x="0" y="0" width="76" height="1080" fill="#0d0d0d" />
+            <line x1="76" y1="0" x2="76" y2="1080" stroke="#262626" stroke-width="1.5" />
+          </svg>
+        </div>
+      </section>
+
+      <!-- ================= SCENE 5: LIGHT TERRACE FINALE ================= -->
+      <section class="scene" id="scene-5">
+        <div class="layer z-scene s5-terrace" id="s5-bg">
+          <svg viewBox="0 0 1920 1080" preserveAspectRatio="xMidYMid slice">
+            <rect width="1920" height="1080" fill="#f7f7f7" />
+            <line x1="0" y1="740" x2="1920" y2="740" stroke="#dcdcdc" stroke-width="1" />
+            <rect x="0" y="740" width="1920" height="340" fill="#efefef" />
+            <circle cx="960" cy="480" r="360" fill="none" stroke="#e4e4e4" stroke-width="1" />
+          </svg>
+        </div>
+        <div class="layer z-mid" id="s5-mid">
+          <svg viewBox="0 0 1920 1080" preserveAspectRatio="xMidYMid slice">
+            <rect x="360" y="820" width="1200" height="18" rx="9" fill="#dcdcdc" />
+          </svg>
+        </div>
+      </section>
+
+      <!-- ================= 4 ARCHITECTURAL WIPES (z-index: 12) ================= -->
+      <div class="z-wipe" id="wipe-1"><div class="wipe-pier" id="wipe-1-el"></div></div>
+      <div class="z-wipe" id="wipe-2">
+        <div class="wipe-door wipe-door-left" id="wipe-2-l"></div>
+        <div class="wipe-door wipe-door-right" id="wipe-2-r"></div>
+      </div>
+      <div class="z-wipe" id="wipe-3"><div class="wipe-slab" id="wipe-3-el"></div></div>
+      <div class="z-wipe" id="wipe-4"><div class="wipe-mullion" id="wipe-4-el"></div></div>
+
+    </div>
+  </div>
+
+  <!-- ================= COPY BEATS STAGE (z-index: 25) ================= -->
+  <main class="copy-stage" id="top">
+
+    <!-- Beat 1: Overview (Light) -->
+    <article class="copy-beat copy-left beat-light" id="copy-1">
+      <span class="beat-kicker">v0.1.1 · MIT · Tauri v2</span>
+      <h2>Speak once. Get a perfect prompt.</h2>
+      <p>Voice-to-prompt dictation powered by Gemini. Press <code>Ctrl+Shift+Space</code> or click the top-center <strong>B</strong> pill to capture speech, format it cleanly, and paste straight into any app.</p>
+      <div class="beat-metrics">
+        <span class="metric-pill">&lt; 15 MB binary</span>
+        <span class="metric-pill">&lt; 80 MB idle RAM</span>
+        <span class="metric-pill">Linux · macOS · Windows</span>
+      </div>
+      <div class="btn-row">
+        <button type="button" class="btn-pill btn-solid-dark" data-open-install>Install Brevox</button>
+        <a class="btn-pill btn-ghost-light" href="https://github.com/krishujeniya/brevox" target="_blank" rel="noopener noreferrer">View Source ↗</a>
+      </div>
+    </article>
+
+    <!-- Beat 2: Two-Stage Gemini Pipeline (Dark) -->
+    <article class="copy-beat copy-split beat-dark" id="copy-2">
+      <div>
+        <span class="beat-kicker">/ 02 · Two-Stage Pipeline</span>
+        <h2>Real-time speech to structured Markdown.</h2>
+        <p>Stage 1 streams audio over <strong>Gemini Live WS</strong> with automatic batch fallback. Stage 2 restructures raw speech through <strong>Gemini Flash Lite</strong> and hands the result straight to the native paste engine.</p>
+        <div class="btn-row">
+          <button type="button" class="btn-pill btn-solid-light" data-open-install>Download v0.1.1</button>
+          <a class="btn-pill btn-ghost-dark" href="https://github.com/krishujeniya/brevox/blob/main/docs/getting-started.md" target="_blank" rel="noopener noreferrer">Getting Started ↗</a>
+        </div>
+      </div>
+
+      <div class="pipeline-card" aria-label="Interactive Brevox pipeline preview">
+        <div class="pipeline-top">
+          <span class="pipeline-title">Live Dictation Pipeline</span>
+          <button type="button" class="pipeline-replay" id="replay-pipeline">Replay Pipeline ↻</button>
+        </div>
+        <div class="pipeline-nodes">
+          <div class="pipe-node is-lit" data-pipe-step="0">
+            <span class="pipe-step">01</span>
+            <span class="pipe-name">Mic (RAM)</span>
+          </div>
+          <div class="pipe-node" data-pipe-step="1">
+            <span class="pipe-step">02</span>
+            <span class="pipe-name">Gemini Live WS</span>
+          </div>
+          <div class="pipe-node" data-pipe-step="2">
+            <span class="pipe-step">03</span>
+            <span class="pipe-name">Flash Lite</span>
+          </div>
+          <div class="pipe-node" data-pipe-step="3">
+            <span class="pipe-step">04</span>
+            <span class="pipe-name">Paste Engine</span>
+          </div>
+        </div>
+        <div class="pipeline-console" id="pipeline-console">
+          <span class="console-label" id="pipe-console-label">Stage 4 · Pasted into active editor</span>
+          <div id="pipe-console-text">## Objective
+Refactor auth middleware to verify JWT expiry cleanly.
+
+## Edge Cases
+- Expired refresh token returns 401
+- Clock skew tolerance: 30s</div>
+        </div>
+      </div>
+    </article>
+
+    <!-- Beat 3: 5 Prompt Modes (Light) -->
+    <article class="copy-beat copy-split beat-light" id="copy-3">
+      <div>
+        <span class="beat-kicker">/ 03 · 5 Prompt Modes</span>
+        <h2>Formatted for how you actually work.</h2>
+        <p>Switch modes instantly from the system tray or settings—from dense CLI Agent blocks and structured Bug Reports to verbatim Clean Dictation or your own Custom instructions.</p>
+        <div class="beat-metrics">
+          <span class="metric-pill">Esc to cancel</span>
+          <span class="metric-pill">Last 20 local history</span>
+        </div>
+      </div>
+
+      <div class="modes-panel" role="region" aria-label="Brevox prompt modes">
+        <div class="modes-list" role="tablist" aria-label="Prompt modes">
+          <button type="button" class="mode-row is-selected" role="tab" aria-selected="true" data-mode="architect">
+            <span class="mode-row-left"><span class="mode-num">/ 01</span><span class="mode-title">Architect</span></span>
+            <span class="mode-desc">Objective · Requirements · Edge Cases</span>
+          </button>
+          <button type="button" class="mode-row" role="tab" aria-selected="false" data-mode="cli">
+            <span class="mode-row-left"><span class="mode-num">/ 02</span><span class="mode-title">CLI Agent</span></span>
+            <span class="mode-desc">Dense imperative single block</span>
+          </button>
+          <button type="button" class="mode-row" role="tab" aria-selected="false" data-mode="bug">
+            <span class="mode-row-left"><span class="mode-num">/ 03</span><span class="mode-title">Bug Report</span></span>
+            <span class="mode-desc">Symptoms · Expected vs Actual · Repro</span>
+          </button>
+          <button type="button" class="mode-row" role="tab" aria-selected="false" data-mode="clean">
+            <span class="mode-row-left"><span class="mode-num">/ 04</span><span class="mode-title">Clean Dictation</span></span>
+            <span class="mode-desc">Verbatim transcript, no restructuring</span>
+          </button>
+          <button type="button" class="mode-row" role="tab" aria-selected="false" data-mode="custom">
+            <span class="mode-row-left"><span class="mode-num">/ 05</span><span class="mode-title">Custom</span></span>
+            <span class="mode-desc">Your own name &amp; formatting rules</span>
+          </button>
+        </div>
+        <div class="mode-preview" id="mode-preview">## Objective
+Add SQLite WAL mode and connection pooling to the sync worker.
+
+## Constraints
+- Zero breaking schema migrations
+- Preserve offline queue order</div>
+      </div>
+    </article>
+
+    <!-- Beat 4: Privacy & Keychain Boundary (Dark, Copy Right) -->
+    <article class="copy-beat copy-split is-reversed beat-dark" id="copy-4">
+      <div class="privacy-vault" aria-label="Brevox privacy guarantees">
+        <div class="vault-row">
+          <div>
+            <div class="vault-key">RAM-Only Audio Buffer</div>
+            <div class="vault-sub">Audio is processed strictly in memory—never written to disk and never logged.</div>
+          </div>
+          <span class="vault-tag">0 Disk Writes</span>
+        </div>
+        <div class="vault-row">
+          <div>
+            <div class="vault-key">OS Keychain Credentials</div>
+            <div class="vault-sub">Stored in GNOME Keyring, macOS Keychain, or Windows Credential Manager.</div>
+          </div>
+          <span class="vault-tag">BYOK</span>
+        </div>
+        <div class="vault-row">
+          <div>
+            <div class="vault-key">Secret Scrubbing</div>
+            <div class="vault-sub">Masks API keys, bearer tokens, and PEM blocks before Stage 2 or clipboard.</div>
+          </div>
+          <span class="vault-tag">Auto-Masked</span>
+        </div>
+        <div class="vault-row">
+          <div>
+            <div class="vault-key">Single Network Endpoint</div>
+            <div class="vault-sub">Talks exclusively to <code>generativelanguage.googleapis.com</code>. Zero telemetry or analytics.</div>
+          </div>
+          <span class="vault-tag">Zero Telemetry</span>
+        </div>
+      </div>
+
+      <div>
+        <span class="beat-kicker">/ 04 · Privacy by Design</span>
+        <h2>RAM-only audio. Zero telemetry. Your key.</h2>
+        <p>No background update beacons, no crash reporters, and no plaintext config secrets. Run <code>brevox --diagnose</code> anytime to audit mic, paste tools, and Wayland portals locally.</p>
+        <div class="btn-row">
+          <a class="btn-pill btn-ghost-dark" href="https://github.com/krishujeniya/brevox/blob/main/docs/privacy.md" target="_blank" rel="noopener noreferrer">Read Privacy Architecture ↗</a>
+        </div>
+      </div>
+    </article>
+
+    <!-- Beat 5: Finale (Light) -->
+    <article class="copy-beat copy-center beat-light" id="copy-5">
+      <span class="beat-kicker">Linux X11/Wayland · macOS 12+ · Windows 10+</span>
+      <h2>One hotkey. Sixty seconds to first dictation.</h2>
+      <p>Install the verified binary with SHA-256 checksum verification, finish the 20-second guided wizard, or let your coding agent set it up via <code>npx skills add krishujeniya/brevox</code>.</p>
+      <div class="btn-row">
+        <button type="button" class="btn-pill btn-solid-dark" data-open-install>Download Brevox v0.1.1</button>
+        <a class="btn-pill btn-ghost-light" href="https://github.com/krishujeniya/brevox/releases" target="_blank" rel="noopener noreferrer">All Releases ↗</a>
+      </div>
+      <div class="finale-links">
+        <a href="https://github.com/krishujeniya/brevox/blob/main/docs/getting-started.md" target="_blank" rel="noopener noreferrer">Getting Started</a>
+        <a href="https://github.com/krishujeniya/brevox/blob/main/docs/usage.md" target="_blank" rel="noopener noreferrer">Usage</a>
+        <a href="https://github.com/krishujeniya/brevox/blob/main/docs/troubleshooting.md" target="_blank" rel="noopener noreferrer">Troubleshooting</a>
+        <a href="https://github.com/krishujeniya/brevox/blob/main/docs/privacy.md" target="_blank" rel="noopener noreferrer">Privacy</a>
+        <a href="https://github.com/krishujeniya/brevox/blob/main/llms.txt" target="_blank" rel="noopener noreferrer">llms.txt</a>
+      </div>
+    </article>
+
+  </main>
+
+  <!-- Virtual Scroll Spacer (620vh) -->
+  <div id="scroll-track" aria-hidden="true"></div>
+
+  <!-- ================= AGYOS SIGNATURE FOOTER ================= -->
+  <footer class="site-footer" id="site-footer">
+    <div class="footer-shell">
+      <div class="footer-top">
+        <div class="footer-tagline">© 2026 Brevox — Speak once. Get a perfect prompt.</div>
+        <nav class="footer-links" aria-label="Footer links">
+          <a href="https://github.com/krishujeniya/brevox/tree/main/docs" target="_blank" rel="noopener noreferrer">Docs</a>
+          <a href="https://github.com/krishujeniya/brevox/blob/main/docs/privacy.md" target="_blank" rel="noopener noreferrer">Privacy</a>
+          <a href="https://github.com/krishujeniya/brevox/blob/main/docs/troubleshooting.md" target="_blank" rel="noopener noreferrer">Troubleshooting</a>
+          <a href="https://agyos.pages.dev/" target="_blank" rel="noopener noreferrer">AGYOS</a>
+          <a href="https://github.com/sponsors/krishujeniya" target="_blank" rel="noopener noreferrer">Sponsor</a>
+          <a href="https://github.com/krishujeniya/brevox" target="_blank" rel="noopener noreferrer">GitHub</a>
+        </nav>
+      </div>
+
+      <div class="footer-banner" aria-hidden="true">
+        <div class="footer-wordmark" id="footer-wordmark">
+          <span class="footer-part footer-left">
+            <span class="footer-letter">B</span><span class="footer-letter">R</span><span class="footer-letter">E</span>
+          </span>
+          <span class="footer-part footer-right">
+            <span class="footer-letter footer-float-1">V</span><span class="footer-letter footer-float-2">O</span><span class="footer-letter footer-float-3">X</span>
+          </span>
+        </div>
+      </div>
+
+      <div class="footer-bottom">
+        <div class="footer-meta">
+          <span>Brevox</span>
+          <span class="footer-sep">/</span>
+          <a href="https://krishujeniya.pages.dev/" target="_blank" rel="author noopener noreferrer">Built by Krish Ujeniya</a>
+        </div>
+        <button type="button" class="back-top" id="back-to-top">
+          <span>Back to top</span>
+          <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <path d="M12 19V5" />
+            <path d="M5 12l7-7 7 7" />
+          </svg>
+        </button>
+      </div>
+    </div>
+  </footer>
+
+  <!-- ================= NATIVE INSTALL MODAL (<dialog>) ================= -->
+  <dialog id="install-dialog" class="studio-dialog" aria-labelledby="install-dialog-title">
+    <div class="dialog-head">
+      <h3 class="dialog-title" id="install-dialog-title">Install Brevox v0.1.1</h3>
+      <button type="button" class="dialog-close" id="close-install">Close</button>
+    </div>
+
+    <div class="dialog-tabs" role="tablist" aria-label="Install platforms">
+      <button type="button" class="os-tab is-active" role="tab" aria-selected="true" data-os="unix">Linux &amp; macOS</button>
+      <button type="button" class="os-tab" role="tab" aria-selected="false" data-os="windows">Windows</button>
+      <button type="button" class="os-tab" role="tab" aria-selected="false" data-os="agent">Coding Agent</button>
+      <button type="button" class="os-tab" role="tab" aria-selected="false" data-os="diagnose">Diagnostics</button>
+    </div>
+
+    <div class="dialog-body">
+      <div class="os-panel" data-os-panel="unix">
+        <div class="cmd-box">
+          <code id="cmd-unix">curl -fsSL https://raw.githubusercontent.com/krishujeniya/brevox/main/brevox/scripts/install.sh | sh</code>
+          <button type="button" class="copy-btn" data-copy-target="cmd-unix">Copy</button>
+        </div>
+        <p class="panel-note">
+          Verifies SHA-256 against <code>SHA256SUMS.txt</code>. Supports <code>.deb</code>, <code>.rpm</code>, <code>.AppImage</code> (amd64/arm64), and macOS 12+ <code>.dmg</code> (Apple Silicon &amp; Intel). Pass <code>sh -s -- --dry-run</code> to preview or <code>--method appimage</code> for no-sudo Linux installs. Wayland users need <code>wtype</code> or <code>ydotool</code>.
+        </p>
+        <div class="panel-links">
+          <a href="https://github.com/krishujeniya/brevox/releases/tag/v0.1.1" target="_blank" rel="noopener noreferrer">v0.1.1 Release Downloads ↗</a>
+          <a href="https://github.com/krishujeniya/brevox/blob/main/docs/getting-started.md" target="_blank" rel="noopener noreferrer">Getting Started Guide ↗</a>
+        </div>
+      </div>
+
+      <div class="os-panel" data-os-panel="windows" hidden>
+        <div class="cmd-box">
+          <code id="cmd-windows">irm https://raw.githubusercontent.com/krishujeniya/brevox/main/brevox/scripts/install.ps1 | iex</code>
+          <button type="button" class="copy-btn" data-copy-target="cmd-windows">Copy</button>
+        </div>
+        <p class="panel-note">
+          Installs Brevox on Windows 10+ (x64) with SHA-256 verification against <code>SHA256SUMS.txt</code>. Direct installers also ship as <code>Brevox_0.1.1_x64-setup.exe</code> and <code>Brevox_0.1.1_x64_en-US.msi</code>. Set <code>$env:BREVOX_SILENT = "1"</code> for silent install.
+        </p>
+        <div class="panel-links">
+          <a href="https://github.com/krishujeniya/brevox/releases/tag/v0.1.1" target="_blank" rel="noopener noreferrer">Windows Release Artifacts ↗</a>
+        </div>
+      </div>
+
+      <div class="os-panel" data-os-panel="agent" hidden>
+        <div class="cmd-box">
+          <code id="cmd-agent">npx skills add krishujeniya/brevox</code>
+          <button type="button" class="copy-btn" data-copy-target="cmd-agent">Copy</button>
+        </div>
+        <p class="panel-note">
+          Add the Brevox skill to your coding agent, or point it directly to <code>brevox/skills/brevox/SKILL.md</code> to install the verified release and run environment checks automatically.
+        </p>
+        <div class="panel-links">
+          <a href="https://github.com/krishujeniya/brevox/blob/main/brevox/skills/brevox/SKILL.md" target="_blank" rel="noopener noreferrer">Inspect SKILL.md ↗</a>
+        </div>
+      </div>
+
+      <div class="os-panel" data-os-panel="diagnose" hidden>
+        <div class="cmd-box">
+          <code id="cmd-diag">brevox --diagnose</code>
+          <button type="button" class="copy-btn" data-copy-target="cmd-diag">Copy</button>
+        </div>
+        <p class="panel-note">
+          Checks microphone access, paste engines, and Wayland/X11 portals—printing single-line fixes for anything missing. First launch also opens a 20-second guided wizard to store your Gemini API key in your OS keychain.
+        </p>
+        <div class="panel-links">
+          <a href="https://github.com/krishujeniya/brevox/blob/main/docs/troubleshooting.md" target="_blank" rel="noopener noreferrer">Troubleshooting Docs ↗</a>
+        </div>
+      </div>
+    </div>
+  </dialog>
+
+  <script>
+    (() => {
+      "use strict";
+
+      /* =====================================================================
+         1. MATH PRIMITIVES (DeskDive Principles)
+         ===================================================================== */
+      const clamp = (v, lo, hi) => (v < lo ? lo : v > hi ? hi : v);
+      const mix = (a, b, t) => a + (b - a) * t;
+      const smoothstep = (e0, e1, x) => {
+        const t = clamp((x - e0) / (e1 - e0), 0, 1);
+        return t * t * (3 - 2 * t);
+      };
+      const bandFade = (p, inStart, inEnd, outStart, outEnd) => {
+        if (p <= inStart) return 0;
+        if (p < inEnd) return smoothstep(inStart, inEnd, p);
+        if (outStart == null || outEnd == null) return 1;
+        if (p <= outStart) return 1;
+        if (p < outEnd) return 1 - smoothstep(outStart, outEnd, p);
+        return 0;
+      };
+
+      /* =====================================================================
+         2. DOM REFERENCES & GUARDS
+         ===================================================================== */
+      const reducedMotion = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+      const isCoarsePointer = window.matchMedia("(pointer: coarse)").matches;
+
+      const els = {
+        loader: document.getElementById("stage-loader"),
+        header: document.getElementById("corner-header"),
+        rail: document.getElementById("scene-rail"),
+        railBtns: Array.from(document.querySelectorAll(".rail-btn")),
+        scrollCue: document.getElementById("scroll-cue"),
+        scrollTrack: document.getElementById("scroll-track"),
+        footer: document.getElementById("site-footer"),
+        footerWordmark: document.getElementById("footer-wordmark"),
+        coverTitle: document.getElementById("cover-title"),
+        scenes: [
+          document.getElementById("scene-1"),
+          document.getElementById("scene-2"),
+          document.getElementById("scene-3"),
+          document.getElementById("scene-4"),
+          document.getElementById("scene-5")
+        ],
+        layers: {
+          s1Bg: document.getElementById("s1-bg"),
+          s1Mid: document.getElementById("s1-mid"),
+          s1Near: document.getElementById("s1-near"),
+          s2Bg: document.getElementById("s2-bg"),
+          s2NearL: document.getElementById("s2-near-l"),
+          s2NearR: document.getElementById("s2-near-r"),
+          s3Bg: document.getElementById("s3-bg"),
+          s3Near: document.getElementById("s3-near"),
+          s4Bg: document.getElementById("s4-bg"),
+          s4Near: document.getElementById("s4-near"),
+          s5Bg: document.getElementById("s5-bg"),
+          s5Mid: document.getElementById("s5-mid")
+        },
+        wipes: {
+          w1: document.getElementById("wipe-1"),
+          w1El: document.getElementById("wipe-1-el"),
+          w2: document.getElementById("wipe-2"),
+          w2L: document.getElementById("wipe-2-l"),
+          w2R: document.getElementById("wipe-2-r"),
+          w3: document.getElementById("wipe-3"),
+          w3El: document.getElementById("wipe-3-el"),
+          w4: document.getElementById("wipe-4"),
+          w4El: document.getElementById("wipe-4-el")
+        },
+        copies: [
+          document.getElementById("copy-1"),
+          document.getElementById("copy-2"),
+          document.getElementById("copy-3"),
+          document.getElementById("copy-4"),
+          document.getElementById("copy-5")
+        ],
+        installDialog: document.getElementById("install-dialog"),
+        closeInstall: document.getElementById("close-install"),
+        osTabs: Array.from(document.querySelectorAll(".os-tab")),
+        osPanels: Array.from(document.querySelectorAll(".os-panel")),
+        backToTop: document.getElementById("back-to-top"),
+        brandTop: document.getElementById("hdr-brand-top")
+      };
+
+      /* =====================================================================
+         3. VIRTUAL SCROLL + EXPONENTIAL DAMPING ENGINE
+         ===================================================================== */
+      let targetP = 0;
+      let currentP = 0;
+      let pointerTargetX = 0;
+      let pointerTargetY = 0;
+      let pointerX = 0;
+      let pointerY = 0;
+      let rafId = null;
+
+      function getTrackMaxScroll() {
+        const trackH = els.scrollTrack.offsetHeight || window.innerHeight * 6.2;
+        return Math.max(1, trackH - window.innerHeight);
+      }
+
+      function computeTargetP() {
+        const maxS = getTrackMaxScroll();
+        return clamp(window.scrollY / maxS, 0, 1);
+      }
+
+      function setSceneState(sceneEl, active, clipPath) {
+        sceneEl.classList.toggle("is-active", active);
+        sceneEl.style.clipPath = active && clipPath ? clipPath : "none";
+        const children = sceneEl.querySelectorAll(".layer");
+        for (let i = 0; i < children.length; i++) {
+          children[i].style.willChange = active ? "transform" : "auto";
+          if (!active) children[i].style.filter = "none";
+        }
+      }
+
+      function applyCopyBeat(el, opacity) {
+        const yOffset = (1 - opacity) * 18;
+        el.style.opacity = opacity.toFixed(4);
+        if (el.classList.contains("copy-center")) {
+          el.style.transform = `translate(-50%, calc(-50% + ${yOffset.toFixed(2)}px))`;
+        } else {
+          el.style.transform = `translateY(calc(-50% + ${yOffset.toFixed(2)}px))`;
+        }
+        el.classList.toggle("is-interactive", opacity > 0.45);
+      }
+
+      function render(p, px, py) {
+        const pScale = reducedMotion || isCoarsePointer ? 0 : 1;
+        const dx = px * 28 * pScale;
+        const dy = py * 20 * pScale;
+
+        /* ---- Adaptive Header & Scroll Cue ---- */
+        const hdrAlpha = smoothstep(0.035, 0.068, p);
+        els.header.style.opacity = hdrAlpha.toFixed(3);
+        els.header.classList.toggle("is-visible", hdrAlpha > 0.05);
+
+        const inDarkScene = (p >= 0.21 && p < 0.41) || (p >= 0.645 && p < 0.875);
+        els.header.classList.toggle("is-dark-scene", inDarkScene);
+        els.header.classList.toggle("is-light-scene", !inDarkScene);
+        els.rail.classList.toggle("is-dark-scene", inDarkScene);
+        els.rail.classList.toggle("is-light-scene", !inDarkScene);
+
+        els.scrollCue.style.opacity = (1 - smoothstep(0.01, 0.05, p)).toFixed(3);
+
+        /* Hide rail cleanly once footer overlaps viewport */
+        const footerRect = els.footer.getBoundingClientRect();
+        const footerVisible = footerRect.top < window.innerHeight * 0.65;
+        els.rail.classList.toggle("is-footer-covered", footerVisible);
+
+        /* Active Rail Dot */
+        let activeIdx = 0;
+        if (p >= 0.85) activeIdx = 4;
+        else if (p >= 0.63) activeIdx = 3;
+        else if (p >= 0.41) activeIdx = 2;
+        else if (p >= 0.19) activeIdx = 1;
+        els.railBtns.forEach((btn, idx) => btn.classList.toggle("is-active", idx === activeIdx));
+
+        /* ---- SCENE 1 (0.00 - 0.22) ---- */
+        const s1Active = p < 0.225;
+        setSceneState(els.scenes[0], s1Active, null);
+        if (s1Active) {
+          const t1 = clamp(p / 0.22, 0, 1);
+          const titleFade = 1 - smoothstep(0.025, 0.068, p);
+          const titleDrift = reducedMotion ? 0 : mix(0, -14, smoothstep(0.0, 0.09, p));
+          els.coverTitle.style.opacity = titleFade.toFixed(3);
+          els.coverTitle.style.transform = `translate(calc(-50% + ${(dx * 0.55).toFixed(2)}px), calc(-50% + ${titleDrift.toFixed(2)}% + ${(dy * 0.35).toFixed(2)}px))`;
+
+          els.layers.s1Bg.style.transform = `translate3d(${(dx * 0.32).toFixed(2)}px, ${(dy * 0.22).toFixed(2)}px, 0)`;
+          els.layers.s1Mid.style.transform = `translate3d(${(dx * 0.90).toFixed(2)}px, ${(dy * 0.42 - t1 * 18).toFixed(2)}px, 0)`;
+
+          const nearX = reducedMotion ? 0 : mix(0, -9.5, t1);
+          const nearBlur = reducedMotion ? 0 : mix(0, 2.8, t1);
+          els.layers.s1Near.style.transform = `translate3d(calc(${nearX.toFixed(2)}% + ${(dx * -1.5).toFixed(2)}px), ${(dy * -0.7).toFixed(2)}px, 0)`;
+          els.layers.s1Near.style.filter = nearBlur > 0.05 ? `blur(${nearBlur.toFixed(2)}px)` : "none";
+        }
+
+        /* ---- WIPE 1 (0.16 - 0.22) : Right -> Left Pier + Clip Reveal ---- */
+        const w1Active = p >= 0.16 && p <= 0.225;
+        els.wipes.w1.classList.toggle("is-active", w1Active);
+        let seamLeft = 100;
+        if (p > 0.22) seamLeft = 0;
+        else if (w1Active) {
+          const wt1 = smoothstep(0.16, 0.22, p);
+          const pierX = mix(68, -68, wt1);
+          els.wipes.w1El.style.transform = `translate3d(${pierX.toFixed(2)}vw, 0, 0)`;
+          seamLeft = clamp(mix(100, 0, wt1), 0, 100);
+        }
+
+        /* ---- WIPE 2 (0.38 - 0.44) : Parting Steel Doors ---- */
+        const w2Active = p >= 0.38 && p <= 0.445;
+        els.wipes.w2.classList.toggle("is-active", w2Active);
+        const wt2 = clamp((p - 0.38) / 0.06, 0, 1);
+        if (w2Active) {
+          let doorOffset = 0;
+          if (wt2 < 0.42) {
+            doorOffset = mix(102, 0, smoothstep(0, 0.42, wt2));
+          } else if (wt2 <= 0.58) {
+            doorOffset = 0;
+          } else {
+            doorOffset = mix(0, 102, smoothstep(0.58, 1, wt2));
+          }
+          els.wipes.w2L.style.transform = `translate3d(${(-doorOffset).toFixed(2)}%, 0, 0)`;
+          els.wipes.w2R.style.transform = `translate3d(${doorOffset.toFixed(2)}%, 0, 0)`;
+        }
+
+        /* ---- SCENE 2 (0.16 - 0.412, swaps invisibly at wt2 >= 0.50 -> p >= 0.41) ---- */
+        const s2Active = p >= 0.16 && p < 0.41;
+        setSceneState(els.scenes[1], s2Active, p < 0.22 ? `inset(0 0 0 ${seamLeft.toFixed(2)}%)` : null);
+        if (s2Active) {
+          const t2 = clamp((p - 0.16) / 0.25, 0, 1);
+          const partX = reducedMotion ? 0 : mix(0, 10.5, t2);
+          els.layers.s2Bg.style.transform = `translate3d(${(dx * 0.32).toFixed(2)}px, ${(dy * 0.22).toFixed(2)}px, 0)`;
+          els.layers.s2NearL.style.transform = `translate3d(calc(${(-partX).toFixed(2)}% + ${(dx * -1.4).toFixed(2)}px), ${(dy * -0.6).toFixed(2)}px, 0)`;
+          els.layers.s2NearR.style.transform = `translate3d(calc(${partX.toFixed(2)}% + ${(dx * 1.4).toFixed(2)}px), ${(dy * -0.6).toFixed(2)}px, 0)`;
+        }
+
+        /* ---- SCENE 3 (0.41 - 0.665) ---- */
+        const s3Active = p >= 0.41 && p <= 0.665;
+        setSceneState(els.scenes[2], s3Active, null);
+        if (s3Active) {
+          const t3 = clamp((p - 0.44) / 0.22, 0, 1);
+          const unblur = reducedMotion ? 0 : mix(2.2, 0, clamp(t3 / 0.35, 0, 1));
+          els.layers.s3Bg.style.transform = `translate3d(${(dx * 0.30).toFixed(2)}px, ${(dy * 0.20).toFixed(2)}px, 0)`;
+          els.layers.s3Near.style.transform = `translate3d(${(dx * -1.4).toFixed(2)}px, ${(dy * -0.6).toFixed(2)}px, 0)`;
+          els.layers.s3Near.style.filter = unblur > 0.05 ? `blur(${unblur.toFixed(2)}px)` : "none";
+        }
+
+        /* ---- WIPE 3 (0.60 - 0.66) : Bottom -> Top Slab + Clip Reveal ---- */
+        const w3Active = p >= 0.60 && p <= 0.665;
+        els.wipes.w3.classList.toggle("is-active", w3Active);
+        let seamTop = 100;
+        if (p > 0.66) seamTop = 0;
+        else if (w3Active) {
+          const wt3 = smoothstep(0.60, 0.66, p);
+          const slabY = mix(62, -71, wt3);
+          els.wipes.w3El.style.transform = `translate3d(0, ${slabY.toFixed(2)}vh, 0)`;
+          seamTop = clamp(mix(100, 0, wt3), 0, 100);
+        }
+
+        /* ---- SCENE 4 (0.60 - 0.885) ---- */
+        const s4Active = p >= 0.60 && p <= 0.885;
+        setSceneState(els.scenes[3], s4Active, p < 0.66 ? `inset(${seamTop.toFixed(2)}% 0 0 0)` : null);
+        if (s4Active) {
+          els.layers.s4Bg.style.transform = `translate3d(${(dx * 0.32).toFixed(2)}px, ${(dy * 0.22).toFixed(2)}px, 0)`;
+          els.layers.s4Near.style.transform = `translate3d(${(dx * -1.5).toFixed(2)}px, ${(dy * -0.65).toFixed(2)}px, 0)`;
+        }
+
+        /* ---- WIPE 4 (0.82 - 0.88) : Left -> Right Mullion + Clip Reveal ---- */
+        const w4Active = p >= 0.82 && p <= 0.885;
+        els.wipes.w4.classList.toggle("is-active", w4Active);
+        let seamRight = 100;
+        if (p > 0.88) seamRight = 0;
+        else if (w4Active) {
+          const wt4 = smoothstep(0.82, 0.88, p);
+          const mullionX = mix(-68, 68, wt4);
+          els.wipes.w4El.style.transform = `translate3d(${mullionX.toFixed(2)}vw, 0, 0)`;
+          seamRight = clamp(mix(100, 0, wt4), 0, 100);
+        }
+
+        /* ---- SCENE 5 (0.82 - 1.00) ---- */
+        const s5Active = p >= 0.82;
+        setSceneState(els.scenes[4], s5Active, p < 0.88 ? `inset(0 ${seamRight.toFixed(2)}% 0 0)` : null);
+        if (s5Active) {
+          els.layers.s5Bg.style.transform = `translate3d(${(dx * 0.30).toFixed(2)}px, ${(dy * 0.20).toFixed(2)}px, 0)`;
+          els.layers.s5Mid.style.transform = `translate3d(${(dx * 0.85).toFixed(2)}px, ${(dy * 0.40).toFixed(2)}px, 0)`;
+        }
+
+        /* ---- COPY BEATS (DeskDive Exact bandFade Windows) ---- */
+        applyCopyBeat(els.copies[0], bandFade(p, 0.055, 0.075, 0.145, 0.162));
+        applyCopyBeat(els.copies[1], bandFade(p, 0.215, 0.240, 0.365, 0.382));
+        applyCopyBeat(els.copies[2], bandFade(p, 0.435, 0.460, 0.585, 0.602));
+        applyCopyBeat(els.copies[3], bandFade(p, 0.655, 0.680, 0.805, 0.822));
+        applyCopyBeat(els.copies[4], bandFade(p, 0.875, 0.905, null, null));
+      }
+
+      function tick() {
+        const lerpScroll = reducedMotion ? 1 : 0.16;
+        const lerpPtr = reducedMotion ? 1 : 0.12;
+
+        const dp = targetP - currentP;
+        const dpx = pointerTargetX - pointerX;
+        const dpy = pointerTargetY - pointerY;
+
+        currentP += dp * lerpScroll;
+        pointerX += dpx * lerpPtr;
+        pointerY += dpy * lerpPtr;
+
+        render(currentP, pointerX, pointerY);
+
+        if (Math.abs(dp) > 0.0002 || Math.abs(dpx) > 0.001 || Math.abs(dpy) > 0.001) {
+          rafId = requestAnimationFrame(tick);
+        } else {
+          currentP = targetP;
+          pointerX = pointerTargetX;
+          pointerY = pointerTargetY;
+          render(currentP, pointerX, pointerY);
+          rafId = null;
+        }
+      }
+
+      function schedule() {
+        if (rafId === null) {
+          rafId = requestAnimationFrame(tick);
+        }
+      }
+
+      window.addEventListener("scroll", () => {
+        targetP = computeTargetP();
+        schedule();
+      }, { passive: true });
+
+      window.addEventListener("resize", () => {
+        targetP = computeTargetP();
+        schedule();
+      }, { passive: true });
+
+      if (!isCoarsePointer && !reducedMotion) {
+        window.addEventListener("pointermove", (ev) => {
+          pointerTargetX = (ev.clientX / window.innerWidth) * 2 - 1;
+          pointerTargetY = (ev.clientY / window.innerHeight) * 2 - 1;
+          schedule();
+        }, { passive: true });
+      }
+
+      /* Scene Jump Rail */
+      els.railBtns.forEach((btn) => {
+        btn.addEventListener("click", () => {
+          const pVal = parseFloat(btn.getAttribute("data-jump-p") || "0");
+          const y = Math.round(pVal * getTrackMaxScroll());
+          window.scrollTo({ top: y, behavior: reducedMotion ? "auto" : "smooth" });
+        });
+      });
+
+      /* Back to Top (Footer + Header Brand) */
+      const scrollToTop = (ev) => {
+        if (ev) ev.preventDefault();
+        window.scrollTo({ top: 0, behavior: reducedMotion ? "auto" : "smooth" });
+      };
+      els.backToTop.addEventListener("click", scrollToTop);
+      els.brandTop.addEventListener("click", scrollToTop);
+
+      /* =====================================================================
+         4. SCENE 2 INTERACTIVE PIPELINE REPLAY
+         ===================================================================== */
+      const pipeNodes = Array.from(document.querySelectorAll(".pipe-node"));
+      const pipeLabel = document.getElementById("pipe-console-label");
+      const pipeText = document.getElementById("pipe-console-text");
+      const replayBtn = document.getElementById("replay-pipeline");
+      let pipeTimers = [];
+
+      const pipeStages = [
+        {
+          label: "Stage 1 · Capturing PCM audio in RAM (Ctrl+Shift+Space)",
+          text: "\"uh hey refactor the auth middleware so jwt expiry checks cleanly and make sure expired refresh tokens return 401 with 30 seconds clock skew\""
+        },
+        {
+          label: "Stage 2 · Gemini Live WS real-time transcript (batch fallback ready)",
+          text: "Transcript verified (0.4s): Refactor auth middleware to verify JWT expiry cleanly. Expired refresh token returns 401. Clock skew tolerance 30s."
+        },
+        {
+          label: "Stage 3 · Gemini Flash Lite → Architect Mode + Secret Scrubbing",
+          text: "Structuring Markdown sections (Objective, Requirements, Edge Cases)... 0 secrets detected."
+        },
+        {
+          label: "Stage 4 · Pasted into active editor",
+          text: "## Objective\nRefactor auth middleware to verify JWT expiry cleanly.\n\n## Edge Cases\n- Expired refresh token returns 401\n- Clock skew tolerance: 30s"
+        }
+      ];
+
+      function runPipelineDemo() {
+        pipeTimers.forEach((id) => clearTimeout(id));
+        pipeTimers = [];
+        pipeStages.forEach((stage, idx) => {
+          const tid = setTimeout(() => {
+            pipeNodes.forEach((n, i) => n.classList.toggle("is-lit", i <= idx));
+            pipeLabel.textContent = stage.label;
+            pipeText.textContent = stage.text;
+          }, idx * 850);
+          pipeTimers.push(tid);
+        });
+      }
+
+      replayBtn.addEventListener("click", runPipelineDemo);
+
+      /* =====================================================================
+         5. SCENE 3 INTERACTIVE 5 PROMPT MODES
+         ===================================================================== */
+      const modeOutputs = {
+        architect: `## Objective\nAdd SQLite WAL mode and connection pooling to the sync worker.\n\n## Constraints\n- Zero breaking schema migrations\n- Preserve offline queue order`,
+        cli: `Enable SQLite WAL mode in brevox/src-tauri/src/db.rs, configure a bounded connection pool (max 4), verify offline queue ordering with cargo test, and avoid schema changes.`,
+        bug: `## Symptoms\nWayland paste drops the first 2 characters on Sway.\n\n## Expected vs Actual\nFull Markdown block pastes cleanly; currently clipped.\n\n## Repro Notes\nTrigger Ctrl+Shift+Space inside Alacritty on Wayland.`,
+        clean: `Enable SQLite WAL mode and connection pooling in the sync worker without any breaking schema migrations, and make sure we preserve the offline queue order.`,
+        custom: `[Custom: PR Summary]\n- Scope: Sync worker SQLite WAL + pooling\n- Risk: Low (backward-compatible pragma)\n- Verification: cargo test --workspace`
+      };
+
+      const modeRows = Array.from(document.querySelectorAll(".mode-row"));
+      const modePreview = document.getElementById("mode-preview");
+
+      modeRows.forEach((row) => {
+        row.addEventListener("click", () => {
+          const key = row.getAttribute("data-mode");
+          modeRows.forEach((r) => {
+            const active = r === row;
+            r.classList.toggle("is-selected", active);
+            r.setAttribute("aria-selected", active ? "true" : "false");
+          });
+          modePreview.textContent = modeOutputs[key] || modeOutputs.architect;
+        });
+      });
+
+      /* =====================================================================
+         6. NATIVE <dialog> INSTALL MODAL + OS AUTO-DETECT + COPY CHIPS
+         ===================================================================== */
+      function selectOsTab(osKey) {
+        els.osTabs.forEach((tab) => {
+          const active = tab.getAttribute("data-os") === osKey;
+          tab.classList.toggle("is-active", active);
+          tab.setAttribute("aria-selected", active ? "true" : "false");
+        });
+        els.osPanels.forEach((panel) => {
+          panel.hidden = panel.getAttribute("data-os-panel") !== osKey;
+        });
+      }
+
+      function detectOsKey() {
+        const ua = (navigator.userAgent || "").toLowerCase();
+        if (ua.includes("win")) return "windows";
+        return "unix";
+      }
+
+      document.querySelectorAll("[data-open-install]").forEach((btn) => {
+        btn.addEventListener("click", () => {
+          selectOsTab(detectOsKey());
+          if (typeof els.installDialog.showModal === "function") {
+            els.installDialog.showModal();
+          } else {
+            els.installDialog.setAttribute("open", "");
+          }
+        });
+      });
+
+      els.closeInstall.addEventListener("click", () => els.installDialog.close());
+      els.installDialog.addEventListener("click", (ev) => {
+        if (ev.target === els.installDialog) els.installDialog.close();
+      });
+
+      els.osTabs.forEach((tab) => {
+        tab.addEventListener("click", () => selectOsTab(tab.getAttribute("data-os")));
+      });
+
+      /* Copy buttons with execCommand fallback */
+      document.querySelectorAll("[data-copy-target]").forEach((btn) => {
+        btn.addEventListener("click", () => {
+          const targetEl = document.getElementById(btn.getAttribute("data-copy-target"));
+          if (!targetEl) return;
+          const text = targetEl.textContent || "";
+
+          const markCopied = () => {
+            btn.textContent = "Copied";
+            btn.setAttribute("data-copied", "true");
+            setTimeout(() => {
+              btn.textContent = "Copy";
+              btn.removeAttribute("data-copied");
+            }, 1600);
+          };
+
+          if (navigator.clipboard && typeof navigator.clipboard.writeText === "function") {
+            navigator.clipboard.writeText(text).then(markCopied).catch(() => {
+              fallbackCopy(text);
+              markCopied();
+            });
+          } else {
+            fallbackCopy(text);
+            markCopied();
+          }
+        });
+      });
+
+      function fallbackCopy(text) {
+        const ta = document.createElement("textarea");
+        ta.value = text;
+        ta.style.position = "fixed";
+        ta.style.opacity = "0";
+        document.body.appendChild(ta);
+        ta.select();
+        try { document.execCommand("copy"); } catch (_) {}
+        document.body.removeChild(ta);
+      }
+
+      /* =====================================================================
+         7. AGYOS SIGNATURE FOOTER WORDMARK OBSERVER
+         ===================================================================== */
+      if ("IntersectionObserver" in window && !reducedMotion) {
+        const io = new IntersectionObserver((entries) => {
+          entries.forEach((entry) => {
+            if (entry.isIntersecting) {
+              els.footerWordmark.classList.add("in-view");
+              io.disconnect();
+            }
+          });
+        }, { threshold: 0.2 });
+        io.observe(els.footerWordmark);
+      } else {
+        els.footerWordmark.classList.add("in-view");
+      }
+
+      /* =====================================================================
+         8. INITIALIZE & PRELOAD CURTAIN RELEASE
+         ===================================================================== */
+      targetP = computeTargetP();
+      currentP = targetP;
+      render(currentP, 0, 0);
+
+      const releaseLoader = () => {
+        els.loader.classList.add("is-ready");
+      };
+
+      if (document.fonts && document.fonts.ready) {
+        Promise.race([
+          document.fonts.ready,
+          new Promise((r) => setTimeout(r, 700))
+        ]).then(releaseLoader);
+      } else {
+        setTimeout(releaseLoader, 200);
+      }
+    })();
+  </script>
+</body>
+</html>
