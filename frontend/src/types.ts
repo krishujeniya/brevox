@@ -26,6 +26,8 @@ export interface AppConfig {
   batch_model?: string | null;
   architect_model?: string | null;
   custom_modes: Mode[];
+  language_codes: string[];
+  include_window_title?: boolean | null;
 }
 
 export interface HistoryEntry {

@@ -10,6 +10,7 @@ export async function mountWizard(): Promise<void> {
   const TOTAL = 5;
   let step = 0;
   let testTimer: number | null = null;
+  let unlistenTest: (() => void) | null = null;
 
   document.body.innerHTML = `
   <main id="wizard">
@@ -85,6 +86,7 @@ export async function mountWizard(): Promise<void> {
 
   function cancelTest(): void {
     if (testTimer) { window.clearInterval(testTimer); testTimer = null; }
+    if (unlistenTest) { unlistenTest(); unlistenTest = null; }
     void invoke("cancel_dictation").catch(() => undefined);
   }
 
@@ -100,8 +102,9 @@ export async function mountWizard(): Promise<void> {
       body.innerHTML = `
         <h1>Gemini API key</h1>
         <p>Create a key at Google AI Studio, then paste it here. It's stored in your OS keychain — never in a file.</p>
+        <label class="sr-only" for="w-key">Gemini API key</label>
         <input id="w-key" type="password" placeholder="AIza…" autocomplete="off" />
-        <p id="w-msg" class="msg"></p>
+        <p id="w-msg" class="msg" role="status" aria-live="polite"></p>
         <div class="row">
           <button id="w-back" class="ghost">Back</button>
           <button id="w-save" class="primary">Save &amp; test</button>
@@ -137,7 +140,7 @@ export async function mountWizard(): Promise<void> {
       body.innerHTML = `
         <h1>Test dictation</h1>
         <p>Let's verify the full loop — record up to ${TEST_SECONDS} seconds, then Brevox transcribes and pastes the result right here.</p>
-        <p id="w-test-status" class="msg muted">Not started.</p>
+        <p id="w-test-status" class="msg muted" role="status" aria-live="polite">Not started.</p>
         <div class="row">
           <button id="w-test-start" class="primary">Start test (${TEST_SECONDS}s)</button>
           <button id="w-test-stop" class="ghost" disabled>Stop early</button>
@@ -157,7 +160,8 @@ export async function mountWizard(): Promise<void> {
         status.className = "msg ok";
         (body.querySelector("#w-test-stop") as HTMLButtonElement).disabled = true;
       });
-      // Watch phase so UI reflects processing/idle transitions.
+      // Watch phase so UI reflects processing/idle transitions; tear down on exit.
+      if (unlistenTest) { unlistenTest(); unlistenTest = null; }
       void listen<DaemonSnapshot>("brevox://state", (s) => {
         if (!body.querySelector("#w-test-status")) return;
         const status = body.querySelector("#w-test-status") as HTMLElement;
@@ -169,6 +173,12 @@ export async function mountWizard(): Promise<void> {
         if (s.phase === "error") {
           status.textContent = `Error: ${s.error ?? "unknown"}`;
           status.className = "msg err";
+        }
+      }).then((fn) => {
+        if (step === 3) {
+          unlistenTest = fn;
+        } else {
+          fn();
         }
       });
     } else {

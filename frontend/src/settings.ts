@@ -8,6 +8,7 @@ export async function mountSettings(): Promise<void> {
   const view = await invoke<SettingsView>("get_settings");
   const cfg = view.config;
   cfg.custom_modes = cfg.custom_modes ?? [];
+  cfg.language_codes = cfg.language_codes ?? [];
 
   // Live model list: startup cache first, then on-demand fetch.
   let models = view.available_models ?? [];
@@ -35,33 +36,37 @@ export async function mountSettings(): Promise<void> {
         <button id="clear-key" class="ghost">Clear</button>
       </div>
       <div class="row">
+        <label class="sr-only" for="key-input">Gemini API key</label>
         <input id="key-input" type="password" placeholder="Paste Gemini API key" autocomplete="off" />
         <button id="save-key">Save</button>
         <button id="test-key" class="ghost">Test</button>
       </div>
-      <p id="key-msg" class="msg"></p>
+      <p id="key-msg" class="msg" role="status" aria-live="polite"></p>
     </section>
 
     <section>
       <h2>Mode</h2>
-      <div id="modes" class="mode-list"></div>
+      <div id="modes" class="mode-list" role="group" aria-label="Prompt modes"></div>
+      <p id="mode-msg" class="msg" role="status" aria-live="polite"></p>
       <h3>Custom modes</h3>
       <div id="custom-modes"></div>
       <div class="row">
+        <label class="sr-only" for="cm-name">Custom mode name</label>
         <input id="cm-name" placeholder="Name (e.g. PR Description)" />
+        <label class="sr-only" for="cm-slug">Custom mode slug</label>
         <input id="cm-slug" placeholder="slug (e.g. pr-desc)" />
       </div>
+      <label class="sr-only" for="cm-suffix">Custom mode prompt suffix</label>
       <textarea id="cm-suffix" rows="2" placeholder="Stage 2 prompt suffix — how to restructure the transcript"></textarea>
       <div class="row">
         <button id="cm-add" class="ghost">Add mode</button>
-        <span id="cm-msg" class="msg"></span>
+        <span id="cm-msg" class="msg" role="status" aria-live="polite"></span>
       </div>
     </section>
 
     <section>
       <h2>Models</h2>
       <p class="muted">Leave on default to use Brevox's tested IDs. Pick from your key's available models or type a custom ID.</p>
-      <datalist id="model-list">${models.map((m) => `<option value="${escapeHtml(m)}"></option>`).join("")}</datalist>
       ${modelSelect("live_model", "Live transcription (Stage 1)", cfg.live_model, models)}
       ${modelSelect("batch_model", "Batch transcription (fallback)", cfg.batch_model, models)}
       ${modelSelect("architect_model", "Prompt structuring (Stage 2)", cfg.architect_model, models)}
@@ -70,10 +75,11 @@ export async function mountSettings(): Promise<void> {
     <section>
       <h2>Hotkey</h2>
       <div class="row">
+        <label class="sr-only" for="hotkey">Global dictation hotkey</label>
         <input id="hotkey" placeholder="ctrl+shift+space" value="${escapeHtml(cfg.hotkey ?? "ctrl+shift+space")}" />
         <button id="save-hotkey">Apply</button>
       </div>
-      <p id="hotkey-msg" class="msg muted">Tauri accelerator syntax, e.g. <code>ctrl+shift+d</code>, <code>alt+space</code>.</p>
+      <p id="hotkey-msg" class="msg muted" role="status" aria-live="polite">Tauri accelerator syntax, e.g. <code>ctrl+shift+d</code>, <code>alt+space</code>.</p>
     </section>
 
     <section>
@@ -81,10 +87,20 @@ export async function mountSettings(): Promise<void> {
       <label class="check"><input type="checkbox" id="auto-paste" ${cfg.auto_paste !== false ? "checked" : ""}/> Auto-paste result</label>
       <label class="check"><input type="checkbox" id="clip-restore" ${cfg.clipboard_restore !== false ? "checked" : ""}/> Restore clipboard after paste</label>
       <label class="check"><input type="checkbox" id="history" ${cfg.history_enabled !== false ? "checked" : ""}/> Keep local history (last 20)</label>
+      <label class="check"><input type="checkbox" id="include-title" ${cfg.include_window_title === true ? "checked" : ""}/> Include active window title in Stage 2 context</label>
+      <p id="behavior-msg" class="msg" role="status" aria-live="polite"></p>
+    </section>
+
+    <section>
+      <h2>Speech languages</h2>
+      <label class="field" for="lang-codes"><span>BCP-47 hints (comma-separated, leave blank for auto-detect)</span>
+        <input id="lang-codes" type="text" placeholder="e.g. en, hi, de" value="${escapeHtml(cfg.language_codes.join(", "))}" />
+      </label>
     </section>
 
     <section>
       <h2>Custom vocabulary</h2>
+      <label class="sr-only" for="vocab">Custom vocabulary terms, one per line</label>
       <textarea id="vocab" rows="3" placeholder="One term per line — names, flags, jargon">${escapeHtml(cfg.custom_vocabulary.join("\n"))}</textarea>
     </section>
 
@@ -154,15 +170,30 @@ export async function mountSettings(): Promise<void> {
     ];
     for (const m of all) {
       const btn = document.createElement("button");
-      btn.className = "mode-btn" + (cfg.active_mode === m.slug ? " active" : "");
+      const active = cfg.active_mode === m.slug;
+      btn.className = "mode-btn" + (active ? " active" : "");
       btn.textContent = m.name;
       btn.dataset.slug = m.slug;
+      btn.setAttribute("aria-pressed", active ? "true" : "false");
       btn.title = m.suffix || "clean dictation (no Stage 2)";
       btn.addEventListener("click", async () => {
         const slug = btn.dataset.slug!;
-        await invoke("set_mode", { slug });
-        modesEl.querySelectorAll(".mode-btn").forEach((b) => b.classList.remove("active"));
-        btn.classList.add("active");
+        const msg = $("mode-msg");
+        try {
+          await invoke("set_mode", { slug });
+          cfg.active_mode = slug;
+          modesEl.querySelectorAll(".mode-btn").forEach((b) => {
+            b.classList.remove("active");
+            b.setAttribute("aria-pressed", "false");
+          });
+          btn.classList.add("active");
+          btn.setAttribute("aria-pressed", "true");
+          msg.textContent = "";
+          msg.className = "msg";
+        } catch (e) {
+          msg.textContent = String(e);
+          msg.className = "msg err";
+        }
       });
       modesEl.appendChild(btn);
     }
@@ -249,22 +280,35 @@ export async function mountSettings(): Promise<void> {
     }
   });
 
-  // ---- Behavior + vocab -> save_config ----
+  // ---- Behavior + languages + vocab -> save_config ----
   async function persist(): Promise<void> {
+    const msg = $("behavior-msg");
     const next: AppConfig = {
       ...cfg,
       auto_paste: ($("auto-paste") as HTMLInputElement).checked,
       clipboard_restore: ($("clip-restore") as HTMLInputElement).checked,
       history_enabled: ($("history") as HTMLInputElement).checked,
+      include_window_title: ($("include-title") as HTMLInputElement).checked,
+      language_codes: ($("lang-codes") as HTMLInputElement).value
+        .split(",")
+        .map((s) => s.trim())
+        .filter(Boolean),
       custom_vocabulary: ($("vocab") as HTMLTextAreaElement).value
         .split("\n")
         .map((s) => s.trim())
         .filter(Boolean),
     };
-    await invoke("save_settings", { config: next });
-    Object.assign(cfg, next);
+    try {
+      await invoke("save_settings", { config: next });
+      Object.assign(cfg, next);
+      msg.textContent = "Saved.";
+      msg.className = "msg ok";
+    } catch (e) {
+      msg.textContent = String(e);
+      msg.className = "msg err";
+    }
   }
-  for (const id of ["auto-paste", "clip-restore", "history", "vocab"]) {
+  for (const id of ["auto-paste", "clip-restore", "history", "include-title", "lang-codes", "vocab"]) {
     $(id).addEventListener("change", () => void persist());
   }
 
@@ -283,8 +327,12 @@ export async function mountSettings(): Promise<void> {
 
   // ---- Diagnostics ----
   $("rerun-diag").addEventListener("click", async () => {
-    const d = await invoke<NonNullable<SettingsView["diagnose"]>>("run_diagnostics");
-    $("health").innerHTML = renderHealth(d);
+    try {
+      const d = await invoke<NonNullable<SettingsView["diagnose"]>>("run_diagnostics");
+      $("health").innerHTML = renderHealth(d);
+    } catch (e) {
+      $("health").innerHTML = `<p class="msg err">${escapeHtml(String(e))}</p>`;
+    }
   });
 }
 

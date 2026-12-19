@@ -24,6 +24,7 @@ export async function mountPill(): Promise<void> {
   const badge = document.getElementById("badge")!;
 
   let lastSnap: DaemonSnapshot | null = null;
+  let noticeTimer: number | null = null;
 
   function render(s: DaemonSnapshot): void {
     lastSnap = s;
@@ -55,10 +56,12 @@ export async function mountPill(): Promise<void> {
     await listen<DaemonSnapshot>("brevox://state", render);
     // Non-fatal notices (e.g. startup model-check warnings) surface briefly.
     await listen<{ level: string; message: string }>("brevox://notice", (n) => {
+      if (noticeTimer !== null) window.clearTimeout(noticeTimer);
       partial.textContent = n.message;
       partial.title = n.message;
       pill.classList.add("phase-error");
-      window.setTimeout(() => {
+      noticeTimer = window.setTimeout(() => {
+        noticeTimer = null;
         pill.classList.remove("phase-error");
         if (lastSnap) render(lastSnap);
       }, 6000);
