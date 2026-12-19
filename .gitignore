@@ -3,14 +3,17 @@
 **/*.rs.bk
 Cargo.lock.bak
 
-# Node / frontend
+# Node / app & frontend
 node_modules/
 dist/
 *.tsbuildinfo
 
+# Cloudflare
+.wrangler/
+
 # Tauri
-/src-tauri/gen/
-/src-tauri/target/
+/brevox/src-tauri/gen/
+/brevox/src-tauri/target/
 
 # OS
 .DS_Store

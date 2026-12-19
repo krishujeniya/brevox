@@ -62,7 +62,7 @@ first (or check it's not crashed — tray icon should be present).
 ## Running from source
 
 If you built from source on a machine without system WebKitGTK dev
-packages, launch with `scripts/run-dev.sh` — it points the binary at
+packages, launch with `brevox/scripts/run-dev.sh` — it points the binary at
 the user-space sysroot and picks a writable runtime dir for the tray.
 
 ## Still stuck?

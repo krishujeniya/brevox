@@ -19,7 +19,7 @@ if ! flock -n 9; then
     exit 0
 fi
 
-# Match scripts/run-dev.sh library order for user-space webkit2gtk sysroot.
+# Match brevox/scripts/run-dev.sh library order for user-space webkit2gtk sysroot.
 export LD_LIBRARY_PATH="/usr/lib/x86_64-linux-gnu:$HOME/brevox-sysroot/usr/lib/x86_64-linux-gnu${LD_LIBRARY_PATH:+:$LD_LIBRARY_PATH}"
 
 if [ -x "$REPO_DIR/src-tauri/target/debug/brevox" ]; then

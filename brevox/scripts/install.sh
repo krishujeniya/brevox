@@ -1,8 +1,8 @@
 #!/bin/sh
 # Brevox one-line installer for Linux and macOS (POSIX sh).
 # Usage:
-#   curl -fsSL https://raw.githubusercontent.com/krishujeniya/brevox/main/scripts/install.sh | sh
-#   curl -fsSL https://raw.githubusercontent.com/krishujeniya/brevox/main/scripts/install.sh | sh -s -- --method appimage
+#   curl -fsSL https://raw.githubusercontent.com/krishujeniya/brevox/main/brevox/scripts/install.sh | sh
+#   curl -fsSL https://raw.githubusercontent.com/krishujeniya/brevox/main/brevox/scripts/install.sh | sh -s -- --method appimage
 #
 # Higher-assurance install: pin a tag URL (e.g. .../v0.1.0/scripts/install.sh)
 # or download, inspect, and run: sh install.sh
@@ -49,7 +49,7 @@ usage() {
 Brevox installer (Linux & macOS)
 
 USAGE:
-  curl -fsSL https://raw.githubusercontent.com/krishujeniya/brevox/main/scripts/install.sh | sh
+  curl -fsSL https://raw.githubusercontent.com/krishujeniya/brevox/main/brevox/scripts/install.sh | sh
   sh install.sh [OPTIONS]
 
 OPTIONS:
@@ -187,7 +187,7 @@ detect_os() {
   case "$os" in
     Linux) printf 'linux' ;;
     Darwin) printf 'macos' ;;
-    *) err "unsupported OS '$os' — Windows users should use scripts/install.ps1" ;;
+    *) err "unsupported OS '$os' — Windows users should use brevox/scripts/install.ps1" ;;
   esac
 }
 
@@ -327,8 +327,9 @@ write_linux_desktop_entry() {
   apps_dir="${data_home}/applications"
   icon_dir="${data_home}/icons/hicolor/256x256/apps"
   mkdir -p "$apps_dir" "$icon_dir"
-  # Best-effort icon download pinned to the exact release tag; drop partial files on error.
-  if ! fetch "${RAW_BASE}/${VERSION}/src-tauri/icons/icon-256.png" "${icon_dir}/brevox.png" >/dev/null 2>&1; then
+  # Best-effort icon download pinned to the exact release tag; fall back to pre-monorepo path for v0.1.0/v0.1.1.
+  if ! fetch "${RAW_BASE}/${VERSION}/brevox/src-tauri/icons/icon-256.png" "${icon_dir}/brevox.png" >/dev/null 2>&1 \
+    && ! fetch "${RAW_BASE}/${VERSION}/src-tauri/icons/icon-256.png" "${icon_dir}/brevox.png" >/dev/null 2>&1; then
     rm -f "${icon_dir}/brevox.png"
   fi
   escaped_exec="$(desktop_escape_exec "$bin_path")"

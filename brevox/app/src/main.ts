@@ -1,4 +1,4 @@
-// Brevox frontend entry — routes by Tauri window label.
+// Brevox desktop app UI entry — routes by Tauri window label.
 // "pill" is the default; "settings" and "wizard" are on-demand windows.
 
 import { isTauri, listen, windowLabel } from "./api.js";

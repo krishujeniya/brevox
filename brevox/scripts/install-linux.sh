@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # Install Brevox on Linux from a local release artifact.
-# For the remote one-line installer, see scripts/install.sh.
+# For the remote one-line installer, see brevox/scripts/install.sh.
 # Usage: ./install-linux.sh <path-to-.deb|.rpm|AppImage>
 set -euo pipefail
 

@@ -1,7 +1,7 @@
 repository:
   name: Brevox
   description: Speak once. Get a perfect prompt. Voice-to-prompt dictation powered by Gemini.
-  homepage: https://github.com/krishujeniya/brevox
+  homepage: https://brevox.pages.dev
   topics:
     - voice-to-text
     - dictation

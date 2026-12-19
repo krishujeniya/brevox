@@ -1,26 +1,26 @@
 # Brevox developer Makefile — thin wrapper over cargo/npm gates.
-.PHONY: all check test lint fmt build frontend clean
+.PHONY: all check test lint fmt build app clean
 
 all: check test lint
 
 check:
-	cd src-tauri && cargo check --all-targets
+	cd brevox/src-tauri && cargo check --all-targets
 
 test:
-	cd src-tauri && cargo test
+	cd brevox/src-tauri && cargo test
 
 lint:
-	cd src-tauri && cargo clippy --all-targets -- -D warnings
+	cd brevox/src-tauri && cargo clippy --all-targets -- -D warnings
 
 fmt:
-	cd src-tauri && cargo fmt --check
+	cd brevox/src-tauri && cargo fmt --check
 
-frontend:
-	npm --prefix frontend run build
+app:
+	npm --prefix brevox/app run build
 
-build: frontend
-	cd src-tauri && cargo build --release
+build: app
+	cd brevox/src-tauri && cargo build --release
 
 clean:
-	cd src-tauri && cargo clean
-	rm -rf frontend/dist frontend/node_modules
+	cd brevox/src-tauri && cargo clean
+	rm -rf brevox/app/dist brevox/app/node_modules

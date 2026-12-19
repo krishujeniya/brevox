@@ -1,6 +1,6 @@
 # Brevox one-line installer for Windows (PowerShell 5.1+ / 7+).
 # Usage:
-#   irm https://raw.githubusercontent.com/krishujeniya/brevox/main/scripts/install.ps1 | iex
+#   irm https://raw.githubusercontent.com/krishujeniya/brevox/main/brevox/scripts/install.ps1 | iex
 #
 # Optional env vars:
 #   $env:BREVOX_VERSION = "v0.1.0"  # Install a specific release tag

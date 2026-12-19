@@ -7,8 +7,8 @@ tagging a release.
 
 - [ ] Generate updater keypair: `npx @tauri-apps/cli signer generate -w ~/.tauri/brevox.key`
 - [ ] Set repo secrets: `TAURI_SIGNING_PRIVATE_KEY`, `TAURI_SIGNING_PRIVATE_KEY_PASSWORD`
-- [ ] Paste the printed **public** key into `src-tauri/tauri.conf.json` → `plugins.updater.pubkey`
-- [ ] Re-enable `createUpdaterArtifacts: true` and `tauri_plugin_updater` in `src-tauri/src/lib.rs` with endpoint `https://github.com/krishujeniya/brevox/releases/latest/download/latest.json`
+- [ ] Paste the printed **public** key into `brevox/src-tauri/tauri.conf.json` → `plugins.updater.pubkey`
+- [ ] Re-enable `createUpdaterArtifacts: true` and `tauri_plugin_updater` in `brevox/src-tauri/src/lib.rs` with endpoint `https://github.com/krishujeniya/brevox/releases/latest/download/latest.json`
 - [ ] Verify `latest.json` is published by the release workflow and an update is offered end-to-end
 - [ ] Disclose optional GitHub Releases update checks in `docs/privacy.md`
 
@@ -17,7 +17,7 @@ tagging a release.
 - [ ] Idle RSS < 80 MiB (`/usr/bin/time -v brevox` or `ps -o rss=`)
 - [ ] Hotkey press → first audio byte < 300 ms (manual stopwatch / `strace -tt`)
 - [ ] Release-stop → paste complete < 2 s on a typical utterance
-- [ ] `scripts/check-budgets.sh` passes in CI (binary < 15 MiB)
+- [ ] `brevox/scripts/check-budgets.sh` passes in CI (binary < 15 MiB)
 
 ## Audio & transcription
 
@@ -59,4 +59,4 @@ tagging a release.
 ## Models
 
 - [ ] Startup validation (`GET /v1beta/models`) passes for configured model IDs; `brevox://notice` warning appears on failure
-- [ ] `gemini-3.5-transcribe-live`, `gemini-3.5-transcribe`, `gemini-3.5-flash-lite` all present in `GET /v1beta/models` for the target API tier — update `src-tauri/src/gemini/mod.rs` constants if Google ships new IDs
+- [ ] `gemini-3.5-transcribe-live`, `gemini-3.5-transcribe`, `gemini-3.5-flash-lite` all present in `GET /v1beta/models` for the target API tier — update `brevox/src-tauri/src/gemini/mod.rs` constants if Google ships new IDs

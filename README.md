@@ -14,6 +14,7 @@ Powered by Google Gemini. Your audio never touches the disk.
 
 [![CI](https://github.com/krishujeniya/brevox/actions/workflows/ci.yml/badge.svg)](https://github.com/krishujeniya/brevox/actions/workflows/ci.yml)
 [![Release](https://img.shields.io/github/v/release/krishujeniya/brevox)](https://github.com/krishujeniya/brevox/releases/latest)
+[![Website](https://img.shields.io/badge/website-brevox.pages.dev-black)](https://brevox.pages.dev)
 [![License: MIT](https://img.shields.io/badge/License-MIT-blue.svg)](LICENSE)
 ![Platforms](https://img.shields.io/badge/platform-Linux%20%7C%20macOS%20%7C%20Windows-lightgrey)
 
@@ -30,35 +31,35 @@ Every installer downloads from [GitHub Releases](https://github.com/krishujeniya
 Paste this into Claude Code, Codex, OpenCode, Cursor, or Antigravity (or add the skill via `npx skills add krishujeniya/brevox`):
 
 ```text
-Read https://raw.githubusercontent.com/krishujeniya/brevox/main/skills/brevox/SKILL.md and set up Brevox for me. Install the binary with SHA-256 verification and run `brevox --diagnose` to check my microphone and paste tooling.
+Read https://raw.githubusercontent.com/krishujeniya/brevox/main/brevox/skills/brevox/SKILL.md and set up Brevox for me. Install the binary with SHA-256 verification and run `brevox --diagnose` to check my microphone and paste tooling.
 ```
 
 ### Linux & macOS
 
 ```sh
-curl -fsSL https://raw.githubusercontent.com/krishujeniya/brevox/main/scripts/install.sh | sh
+curl -fsSL https://raw.githubusercontent.com/krishujeniya/brevox/main/brevox/scripts/install.sh | sh
 ```
 
 Optional flags (pass after `sh -s --`):
 
 ```sh
 # Preview detected platform, method, and URLs without installing
-curl -fsSL https://raw.githubusercontent.com/krishujeniya/brevox/main/scripts/install.sh | sh -s -- --dry-run
+curl -fsSL https://raw.githubusercontent.com/krishujeniya/brevox/main/brevox/scripts/install.sh | sh -s -- --dry-run
 
 # Force AppImage on Linux (no sudo required, installs to ~/.local/bin)
-curl -fsSL https://raw.githubusercontent.com/krishujeniya/brevox/main/scripts/install.sh | sh -s -- --method appimage
+curl -fsSL https://raw.githubusercontent.com/krishujeniya/brevox/main/brevox/scripts/install.sh | sh -s -- --method appimage
 
 # Pin a specific version
-curl -fsSL https://raw.githubusercontent.com/krishujeniya/brevox/main/scripts/install.sh | sh -s -- --version v0.1.1
+curl -fsSL https://raw.githubusercontent.com/krishujeniya/brevox/main/brevox/scripts/install.sh | sh -s -- --version v0.1.1
 
 # Uninstall AppImage or macOS .app install
-curl -fsSL https://raw.githubusercontent.com/krishujeniya/brevox/main/scripts/install.sh | sh -s -- --uninstall
+curl -fsSL https://raw.githubusercontent.com/krishujeniya/brevox/main/brevox/scripts/install.sh | sh -s -- --uninstall
 ```
 
 ### Windows (PowerShell)
 
 ```powershell
-irm https://raw.githubusercontent.com/krishujeniya/brevox/main/scripts/install.ps1 | iex
+irm https://raw.githubusercontent.com/krishujeniya/brevox/main/brevox/scripts/install.ps1 | iex
 ```
 
 Optional env vars: `$env:BREVOX_VERSION = "v0.1.1"`, `$env:BREVOX_SILENT = "1"`, `$env:BREVOX_DRY_RUN = "1"`.
@@ -167,7 +168,7 @@ automatically.
 
 - **Linux (`.deb`)**: `sudo apt remove brevox`
 - **Linux (`.rpm`)**: `sudo dnf remove brevox`
-- **Linux (AppImage) / macOS**: `curl -fsSL https://raw.githubusercontent.com/krishujeniya/brevox/main/scripts/install.sh | sh -s -- --uninstall`
+- **Linux (AppImage) / macOS**: `curl -fsSL https://raw.githubusercontent.com/krishujeniya/brevox/main/brevox/scripts/install.sh | sh -s -- --uninstall`
 - **Windows**: Settings → Apps → Installed apps → **Brevox** → Uninstall
 
 ## Troubleshooting
@@ -181,7 +182,8 @@ Full troubleshooting guide: [`docs/troubleshooting.md`](docs/troubleshooting.md)
 ## Documentation & Community
 
 - **Guides**: [Getting started](docs/getting-started.md) · [Usage](docs/usage.md) · [Troubleshooting](docs/troubleshooting.md) · [Privacy](docs/privacy.md)
-- **AI & discovery**: [`llms.txt`](llms.txt) · [`skills/brevox/SKILL.md`](skills/brevox/SKILL.md)
+- **AI & discovery**: [`llms.txt`](llms.txt) · [`brevox/skills/brevox/SKILL.md`](brevox/skills/brevox/SKILL.md)
+- **Website**: [brevox.pages.dev](https://brevox.pages.dev)
 - **Support**: [Issues](https://github.com/krishujeniya/brevox/issues) · [Field Reports](https://github.com/krishujeniya/brevox/issues/new?template=platform_field_report.yml) · [Discussions](https://github.com/krishujeniya/brevox/discussions) · [Security Policy](.github/SECURITY.md) · [GitHub Sponsors](https://github.com/sponsors/krishujeniya)
 
 ## License

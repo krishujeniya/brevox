@@ -13,12 +13,12 @@ Choose the command for the user's operating system:
 
 - **Linux or macOS** (verifies `SHA256SUMS.txt` automatically):
   ```sh
-  curl -fsSL https://raw.githubusercontent.com/krishujeniya/brevox/main/scripts/install.sh | sh
+  curl -fsSL https://raw.githubusercontent.com/krishujeniya/brevox/main/brevox/scripts/install.sh | sh
   ```
   Pass `--method appimage` (after `sh -s --`) when `sudo` is unavailable on Linux.
 - **Windows (PowerShell)**:
   ```powershell
-  irm https://raw.githubusercontent.com/krishujeniya/brevox/main/scripts/install.ps1 | iex
+  irm https://raw.githubusercontent.com/krishujeniya/brevox/main/brevox/scripts/install.ps1 | iex
   ```
 
 On macOS unsigned builds (`v0.1.0`), if Gatekeeper blocks the first launch:

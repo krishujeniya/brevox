@@ -4,9 +4,9 @@
   "version": "0.1.1",
   "identifier": "dev.brevox.app",
   "build": {
-    "frontendDist": "../frontend/dist",
-    "beforeDevCommand": "npm --prefix frontend run build",
-    "beforeBuildCommand": "npm --prefix frontend run build"
+    "frontendDist": "../app/dist",
+    "beforeDevCommand": "npm --prefix brevox/app run build",
+    "beforeBuildCommand": "npm --prefix brevox/app run build"
   },
   "app": {
     "windows": [],

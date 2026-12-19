@@ -33,7 +33,7 @@ jobs:
           if [[ "${GITHUB_REF}" == refs/tags/v* ]]; then
             TAG="${GITHUB_REF_NAME}"
           else
-            VERSION="$(jq -er '.version' src-tauri/tauri.conf.json)"
+            VERSION="$(jq -er '.version' brevox/src-tauri/tauri.conf.json)"
             TAG="v${VERSION}"
           fi
           if ! printf '%s\n' "$TAG" | grep -Eq '^v[0-9]+\.[0-9]+\.[0-9]+([.-][A-Za-z0-9]+)*$'; then
@@ -69,37 +69,37 @@ jobs:
             target: ""
             args: --bundles deb,rpm,appimage
             artifacts: |
-              src-tauri/target/release/bundle/deb/*.deb
-              src-tauri/target/release/bundle/rpm/*.rpm
-              src-tauri/target/release/bundle/appimage/*.AppImage
+              brevox/src-tauri/target/release/bundle/deb/*.deb
+              brevox/src-tauri/target/release/bundle/rpm/*.rpm
+              brevox/src-tauri/target/release/bundle/appimage/*.AppImage
           - name: linux-aarch64
             # Native ARM64 runner (linuxdeploy cannot cross-compile AppImages); GLIBC 2.39 baseline.
             platform: ubuntu-24.04-arm
             target: ""
             args: --bundles deb,rpm,appimage
             artifacts: |
-              src-tauri/target/release/bundle/deb/*.deb
-              src-tauri/target/release/bundle/rpm/*.rpm
-              src-tauri/target/release/bundle/appimage/*.AppImage
+              brevox/src-tauri/target/release/bundle/deb/*.deb
+              brevox/src-tauri/target/release/bundle/rpm/*.rpm
+              brevox/src-tauri/target/release/bundle/appimage/*.AppImage
           - name: macos-aarch64
             platform: macos-latest
             target: aarch64-apple-darwin
             args: --target aarch64-apple-darwin --bundles dmg
             artifacts: |
-              src-tauri/target/aarch64-apple-darwin/release/bundle/dmg/*.dmg
+              brevox/src-tauri/target/aarch64-apple-darwin/release/bundle/dmg/*.dmg
           - name: macos-x86_64
             platform: macos-latest
             target: x86_64-apple-darwin
             args: --target x86_64-apple-darwin --bundles dmg
             artifacts: |
-              src-tauri/target/x86_64-apple-darwin/release/bundle/dmg/*.dmg
+              brevox/src-tauri/target/x86_64-apple-darwin/release/bundle/dmg/*.dmg
           - name: windows-x64
             platform: windows-latest
             target: ""
             args: --bundles nsis,msi
             artifacts: |
-              src-tauri/target/release/bundle/nsis/*.exe
-              src-tauri/target/release/bundle/msi/*.msi
+              brevox/src-tauri/target/release/bundle/nsis/*.exe
+              brevox/src-tauri/target/release/bundle/msi/*.msi
     runs-on: ${{ matrix.platform }}
     steps:
       - uses: actions/checkout@v4
@@ -124,11 +124,11 @@ jobs:
 
       - uses: Swatinem/rust-cache@v2
         with:
-          workspaces: src-tauri
+          workspaces: brevox/src-tauri
           key: ${{ matrix.name }}
 
-      - name: Install frontend deps
-        run: npm --prefix frontend ci
+      - name: Install desktop UI deps
+        run: npm --prefix brevox/app ci
 
       - name: Match macOS deployment target (macOS 12+)
         if: runner.os == 'macOS'
@@ -139,7 +139,7 @@ jobs:
         env:
           APPIMAGE_EXTRACT_AND_RUN: "1"
         with:
-          projectPath: src-tauri
+          projectPath: brevox/src-tauri
           args: ${{ matrix.args }}
 
       - name: Upload bundle artifacts

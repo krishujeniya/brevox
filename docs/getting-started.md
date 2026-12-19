@@ -9,12 +9,12 @@ SHA-256 checksums automatically):
 
 ```sh
 # Linux & macOS
-curl -fsSL https://raw.githubusercontent.com/krishujeniya/brevox/main/scripts/install.sh | sh
+curl -fsSL https://raw.githubusercontent.com/krishujeniya/brevox/main/brevox/scripts/install.sh | sh
 ```
 
 ```powershell
 # Windows (PowerShell)
-irm https://raw.githubusercontent.com/krishujeniya/brevox/main/scripts/install.ps1 | iex
+irm https://raw.githubusercontent.com/krishujeniya/brevox/main/brevox/scripts/install.ps1 | iex
 ```
 
 Or download an installer manually from
@@ -29,7 +29,7 @@ Or download an installer manually from
 | Windows | `Brevox_*_x64-setup.exe` (NSIS) or `.msi` |
 
 On Linux you can also install a downloaded artifact with
-`scripts/install-linux.sh <artifact>` from a source checkout.
+`brevox/scripts/install-linux.sh <artifact>` from a source checkout.
 
 ## 2. Add your Gemini API key
 

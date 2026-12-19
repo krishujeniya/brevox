@@ -4,10 +4,13 @@ Voice-to-prompt desktop daemon: Rust + Tauri v2, BYOK Google Gemini.
 
 ## Layout
 
-- `src-tauri/` — Rust backend (audio, gemini, platform, ipc, modes, storage, ui, daemon)
-- `frontend/` — vanilla TypeScript + CSS (no frameworks, no bundler)
+- `brevox/src-tauri/` — Rust backend (audio, gemini, platform, ipc, modes, storage, ui, daemon)
+- `brevox/app/` — vanilla TypeScript + CSS desktop UI (no frameworks, no bundler)
+- `brevox/scripts/` — `check-budgets.sh`, `install.sh`, `install.ps1`, `install-linux.sh`
+- `brevox/skills/` — agent setup skill (`SKILL.md`)
+- `frontend/` — static Cloudflare Pages landing website (`index.html`, `_headers`)
+- `deploy/` — `wrangler.toml` Cloudflare Pages config
 - `docs/` — user docs + `release-checklist.md` (internal)
-- `scripts/` — `check-budgets.sh`, `install.sh`, `install.ps1`, `install-linux.sh`
 
 ## Hard rules
 
@@ -22,6 +25,6 @@ Voice-to-prompt desktop daemon: Rust + Tauri v2, BYOK Google Gemini.
 ## Gates
 
 ```bash
-cd src-tauri && cargo check --all-targets && cargo test && cargo clippy --all-targets -- -D warnings
-npm --prefix frontend run build
+cd brevox/src-tauri && cargo check --all-targets && cargo test && cargo clippy --all-targets -- -D warnings
+npm --prefix brevox/app run build
 ```

@@ -1,12 +1,12 @@
 version: 2
 updates:
   - package-ecosystem: cargo
-    directory: /src-tauri
+    directory: /brevox/src-tauri
     schedule:
       interval: weekly
     open-pull-requests-limit: 5
   - package-ecosystem: npm
-    directory: /frontend
+    directory: /brevox/app
     schedule:
       interval: weekly
     open-pull-requests-limit: 5

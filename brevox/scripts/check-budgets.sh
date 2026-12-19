@@ -4,12 +4,12 @@
 # hardware — see docs/release-checklist.md.
 set -euo pipefail
 
-BIN="${1:-src-tauri/target/release/brevox}"
+BIN="${1:-brevox/src-tauri/target/release/brevox}"
 LIMIT_BYTES=$((15 * 1024 * 1024))
 
 if [[ ! -f "$BIN" ]]; then
   echo "check-budgets: binary not found at $BIN" >&2
-  echo "  run: cargo build --release (in src-tauri/) first" >&2
+  echo "  run: cargo build --release (in brevox/src-tauri/) first" >&2
   exit 2
 fi
 
