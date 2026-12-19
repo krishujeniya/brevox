@@ -37,6 +37,8 @@ tracing-subscriber = { version = "0.3", features = ["env-filter"] }
 base64 = "0.22"
 
 [target.'cfg(target_os = "linux")'.dependencies]
+# Same version/features already pulled by tauri; used for X11 circular pill shape mask.
+gtk = { version = "0.19", features = ["v3_24"] }
 # ashpd (xdg-desktop-portal GlobalShortcuts) added in phase 3 when the
 # Wayland hotkey path is implemented.
 

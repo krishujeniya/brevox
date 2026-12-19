@@ -12,6 +12,7 @@ async function main(): Promise<void> {
 
   if (!isTauri()) {
     // Browser/dev fallback: render pill shell with mock state.
+    document.body.classList.add("panel-mode");
     document.body.innerHTML = `<main id="app"><h1>Brevox</h1><p>dev mode — run inside Tauri</p></main>`;
     return;
   }

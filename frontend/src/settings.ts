@@ -5,6 +5,7 @@ import { invoke } from "./api.js";
 import type { AppConfig, Mode, SettingsView } from "./types.js";
 
 export async function mountSettings(): Promise<void> {
+  document.body.classList.add("panel-mode");
   const view = await invoke<SettingsView>("get_settings");
   const cfg = view.config;
   cfg.custom_modes = cfg.custom_modes ?? [];

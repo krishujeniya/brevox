@@ -7,6 +7,7 @@ import type { DaemonSnapshot, DiagnoseReport } from "./types.js";
 const TEST_SECONDS = 20;
 
 export async function mountWizard(): Promise<void> {
+  document.body.classList.add("panel-mode");
   const TOTAL = 5;
   let step = 0;
   let testTimer: number | null = null;

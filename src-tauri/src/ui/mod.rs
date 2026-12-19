@@ -68,6 +68,134 @@ fn phase_icon(phase: &str) -> Image<'static> {
 /// Compact square dimensions for the round mic-icon-only pill button.
 pub const PILL_SIZE: f64 = 48.0;
 
+/// Horizontal `(x, y, width)` spans covering a circle inscribed in `size × size`,
+/// optionally shrunk by `inset` px so non-composited X11 shape masks stay inside
+/// the opaque button border without leaking transparent edge pixels.
+/// Time/space: O(size).
+#[cfg(any(
+    test,
+    target_os = "linux",
+    target_os = "dragonfly",
+    target_os = "freebsd",
+    target_os = "netbsd",
+    target_os = "openbsd"
+))]
+fn circle_scanlines(size: i32, inset: f64) -> Vec<(i32, i32, i32)> {
+    if size <= 0 {
+        return Vec::new();
+    }
+    let center = size as f64 / 2.0;
+    let radius = center - inset.max(0.0);
+    if radius <= 0.0 {
+        return Vec::new();
+    }
+    let r2 = radius * radius;
+    let mut spans = Vec::with_capacity(size as usize);
+    for y in 0..size {
+        let dy = (y as f64 + 0.5) - center;
+        let rem = r2 - dy * dy;
+        if rem <= 0.0 {
+            continue;
+        }
+        let dx = rem.sqrt();
+        let x0 = ((center - dx).round() as i32).max(0);
+        let x1 = ((center + dx).round() as i32).min(size);
+        let width = x1 - x0;
+        if width > 0 {
+            spans.push((x0, y, width));
+        }
+    }
+    spans
+}
+
+#[cfg(any(
+    target_os = "linux",
+    target_os = "dragonfly",
+    target_os = "freebsd",
+    target_os = "netbsd",
+    target_os = "openbsd"
+))]
+fn update_pill_mask(win: &gtk::ApplicationWindow, w: i32, h: i32) {
+    use gtk::prelude::WidgetExt;
+
+    let size = w.min(h);
+    if size <= 0 {
+        return;
+    }
+    let ox = (w - size) / 2;
+    let oy = (h - size) / 2;
+    let make_region = |inset: f64| -> gtk::cairo::Region {
+        let region = gtk::cairo::Region::create();
+        for (x, y, width) in circle_scanlines(size, inset) {
+            let rect = gtk::cairo::RectangleInt::new(x + ox, y + oy, width, 1);
+            let _ = region.union_rectangle(&rect);
+        }
+        region
+    };
+
+    // Always clip hit-testing to the circle so corner clicks pass through.
+    let input_region = make_region(0.0);
+    win.input_shape_combine_region(Some(&input_region));
+
+    // Without a compositor (e.g. Openbox on X11), ARGB alpha=0 renders as a
+    // solid black square; XShape clips the window itself to the circle.
+    let composited = win.screen().is_some_and(|s| s.is_composited());
+    if composited {
+        win.shape_combine_region(None);
+    } else {
+        let shape_region = make_region(0.5);
+        win.shape_combine_region(Some(&shape_region));
+    }
+}
+
+#[cfg(any(
+    target_os = "linux",
+    target_os = "dragonfly",
+    target_os = "freebsd",
+    target_os = "netbsd",
+    target_os = "openbsd"
+))]
+fn apply_round_shape(pill: &tauri::WebviewWindow) {
+    use gtk::glib::object::ObjectExt;
+    use gtk::prelude::WidgetExt;
+
+    let Ok(gtk_win) = pill.gtk_window() else {
+        tracing::warn!("pill round shape skipped: gtk window unavailable");
+        return;
+    };
+
+    let initial = PILL_SIZE as i32;
+    let alloc = gtk_win.allocation();
+    let cur_size = (alloc.width().max(initial), alloc.height().max(initial));
+    update_pill_mask(&gtk_win, cur_size.0, cur_size.1);
+
+    let last_size = std::rc::Rc::new(std::cell::Cell::new(cur_size));
+    gtk_win.connect_realize(move |win| {
+        let alloc = win.allocation();
+        update_pill_mask(win, alloc.width().max(initial), alloc.height().max(initial));
+    });
+    gtk_win.connect_size_allocate(move |win, alloc| {
+        let size = (alloc.width(), alloc.height());
+        if size.0 > 0 && size.1 > 0 && last_size.get() != size {
+            last_size.set(size);
+            update_pill_mask(win, size.0, size.1);
+        }
+    });
+    if let Some(screen) = gtk_win.screen() {
+        let weak = gtk_win.downgrade();
+        screen.connect_composited_changed(move |_| {
+            if let Some(win) = weak.upgrade() {
+                let alloc = win.allocation();
+                update_pill_mask(
+                    &win,
+                    alloc.width().max(initial),
+                    alloc.height().max(initial),
+                );
+            }
+        });
+    }
+}
+
 /// Create the always-on-top, non-focusable round mic button, bottom-center.
 pub fn create_pill(app: &AppHandle) -> tauri::Result<()> {
     let (w, h) = (PILL_SIZE, PILL_SIZE);
@@ -79,12 +207,14 @@ pub fn create_pill(app: &AppHandle) -> tauri::Result<()> {
         x = area.position.x as f64 + (area.size.width as f64 - w) / 2.0;
         y = area.position.y as f64 + area.size.height as f64 - h - 24.0;
     }
-    let _pill = WebviewWindowBuilder::new(app, WINDOW_PILL, WebviewUrl::App("index.html".into()))
+    let pill = WebviewWindowBuilder::new(app, WINDOW_PILL, WebviewUrl::App("index.html".into()))
         .title("Brevox")
         .inner_size(w, h)
         .position(x, y)
         .decorations(false)
+        .shadow(false)
         .transparent(true)
+        .background_color(tauri::window::Color(0, 0, 0, 0))
         .always_on_top(true)
         .skip_taskbar(true)
         .resizable(false)
@@ -92,6 +222,15 @@ pub fn create_pill(app: &AppHandle) -> tauri::Result<()> {
         .focused(false)
         .focusable(PILL_FOCUSABLE)
         .build()?;
+    #[cfg(any(
+        target_os = "linux",
+        target_os = "dragonfly",
+        target_os = "freebsd",
+        target_os = "netbsd",
+        target_os = "openbsd"
+    ))]
+    apply_round_shape(&pill);
+    let _ = pill;
     Ok(())
 }
 
@@ -304,6 +443,50 @@ mod tests {
     #[test]
     fn pill_is_compact_round_button_size() {
         const { assert!(PILL_SIZE > 0.0 && PILL_SIZE <= 56.0) };
+    }
+
+    #[test]
+    fn circle_scanlines_exclude_corners_and_match_symmetry() {
+        let size = PILL_SIZE as i32;
+        let spans = circle_scanlines(size, 0.0);
+        assert!(!spans.is_empty());
+
+        // Top and bottom rows must be strictly narrower than the square (corners clipped).
+        let first = spans.first().copied().unwrap();
+        let last = spans.last().copied().unwrap();
+        assert!(first.0 > 0 && first.2 < size);
+        assert_eq!(first.0, last.0);
+        assert_eq!(first.2, last.2);
+
+        // Center row spans full diameter.
+        let mid = spans
+            .iter()
+            .find(|&&(_, y, _)| y == size / 2)
+            .copied()
+            .unwrap();
+        assert_eq!(mid.0, 0);
+        assert_eq!(mid.2, size);
+
+        // Every span stays within bounds and is symmetric around center.
+        for &(x, y, w) in &spans {
+            assert!(x >= 0 && y >= 0 && y < size && w > 0 && x + w <= size);
+            assert_eq!(x, size - (x + w));
+        }
+    }
+
+    #[test]
+    fn circle_scanlines_inset_shrinks_and_handles_degenerate_inputs() {
+        assert!(circle_scanlines(0, 0.0).is_empty());
+        assert!(circle_scanlines(-10, 0.0).is_empty());
+        assert!(circle_scanlines(16, 8.0).is_empty());
+
+        let outer = circle_scanlines(48, 0.0);
+        let inset = circle_scanlines(48, 0.5);
+        assert!(inset.len() <= outer.len());
+        let outer_mid = outer.iter().find(|&&(_, y, _)| y == 24).copied().unwrap();
+        let inset_mid = inset.iter().find(|&&(_, y, _)| y == 24).copied().unwrap();
+        assert!(inset_mid.2 <= outer_mid.2);
+        assert!(inset_mid.0 >= outer_mid.0);
     }
 
     #[test]
