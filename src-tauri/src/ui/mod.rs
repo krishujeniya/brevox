@@ -177,6 +177,39 @@ fn update_pill_mask(win: &gtk::ApplicationWindow, w: i32, h: i32) {
     }
 }
 
+/// Override GTK3/WebKitGTK's default 200x200 preferred minimum size hints so
+/// undecorated pill windows actually render at `s × s` on X11/Wayland.
+#[cfg(any(
+    target_os = "linux",
+    target_os = "dragonfly",
+    target_os = "freebsd",
+    target_os = "netbsd",
+    target_os = "openbsd"
+))]
+fn enforce_gtk_pill_size(win: &gtk::ApplicationWindow, s: i32) {
+    use gtk::prelude::{GtkWindowExt, WidgetExt};
+
+    win.set_size_request(s, s);
+    let geom = gtk::gdk::Geometry::new(
+        s,
+        s,
+        s,
+        s,
+        0,
+        0,
+        0,
+        0,
+        0.0,
+        0.0,
+        gtk::gdk::Gravity::SouthEast,
+    );
+    let mask = gtk::gdk::WindowHints::MIN_SIZE
+        | gtk::gdk::WindowHints::MAX_SIZE
+        | gtk::gdk::WindowHints::WIN_GRAVITY;
+    win.set_geometry_hints(None::<&gtk::Window>, Some(&geom), mask);
+    win.resize(s, s);
+}
+
 #[cfg(any(
     target_os = "linux",
     target_os = "dragonfly",
@@ -186,32 +219,39 @@ fn update_pill_mask(win: &gtk::ApplicationWindow, w: i32, h: i32) {
 ))]
 fn apply_round_shape(pill: &tauri::WebviewWindow, target_pos: (f64, f64)) {
     use gtk::glib::object::ObjectExt;
-    use gtk::prelude::{GtkWindowExt, WidgetExt};
+    use gtk::prelude::{ContainerExt, GtkWindowExt, WidgetExt};
 
     let Ok(gtk_win) = pill.gtk_window() else {
         tracing::warn!("pill round shape skipped: gtk window unavailable");
         return;
     };
 
-    let initial = PILL_SIZE as i32;
-    let alloc = gtk_win.allocation();
-    let cur_size = (alloc.width().max(initial), alloc.height().max(initial));
-    update_pill_mask(&gtk_win, cur_size.0, cur_size.1);
+    let initial = PILL_SIZE.round() as i32;
+    if let Ok(vbox) = pill.default_vbox() {
+        vbox.set_size_request(initial, initial);
+        for child in vbox.children() {
+            child.set_size_request(initial, initial);
+        }
+    }
+    enforce_gtk_pill_size(&gtk_win, initial);
+    update_pill_mask(&gtk_win, initial, initial);
 
-    // Enforce bottom-right position on first map for X11 WMs (e.g. Openbox)
-    // that ignore pre-map position hints.
+    // Enforce exact size & bottom-right position on first map for X11 WMs
+    // (e.g. Openbox) that ignore pre-map geometry/position hints.
     let (target_x, target_y) = (target_pos.0.round() as i32, target_pos.1.round() as i32);
     gtk_win.set_gravity(gtk::gdk::Gravity::SouthEast);
     gtk_win.move_(target_x, target_y);
     let positioned = std::rc::Rc::new(std::cell::Cell::new(false));
     gtk_win.connect_map(move |win| {
         if !positioned.replace(true) {
+            enforce_gtk_pill_size(win, initial);
             win.move_(target_x, target_y);
         }
     });
 
-    let last_size = std::rc::Rc::new(std::cell::Cell::new(cur_size));
+    let last_size = std::rc::Rc::new(std::cell::Cell::new((initial, initial)));
     gtk_win.connect_realize(move |win| {
+        enforce_gtk_pill_size(win, initial);
         let alloc = win.allocation();
         update_pill_mask(win, alloc.width().max(initial), alloc.height().max(initial));
     });
@@ -258,6 +298,8 @@ pub fn create_pill(app: &AppHandle) -> tauri::Result<()> {
     let pill = WebviewWindowBuilder::new(app, WINDOW_PILL, WebviewUrl::App("index.html".into()))
         .title("Brevox")
         .inner_size(w, h)
+        .min_inner_size(w, h)
+        .max_inner_size(w, h)
         .position(x, y)
         .decorations(false)
         .shadow(false)
@@ -265,11 +307,17 @@ pub fn create_pill(app: &AppHandle) -> tauri::Result<()> {
         .background_color(tauri::window::Color(0, 0, 0, 0))
         .always_on_top(true)
         .skip_taskbar(true)
-        .resizable(false)
+        // Keep resizable=true with matching min/max bounds: on Linux GTK3,
+        // tao's set_resizable(false) locks WebKitGTK's 200x200 preferred size.
+        .resizable(true)
         .visible(true)
         .focused(false)
         .focusable(PILL_FOCUSABLE)
         .build()?;
+    let exact = tauri::LogicalSize::new(w, h);
+    let _ = pill.set_min_size(Some(exact));
+    let _ = pill.set_max_size(Some(exact));
+    let _ = pill.set_size(exact);
     let _ = pill.set_position(tauri::LogicalPosition::new(x, y));
     #[cfg(any(
         target_os = "linux",
