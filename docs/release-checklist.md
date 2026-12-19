@@ -3,13 +3,14 @@
 Items that cannot be verified on a headless build box. Complete all before
 tagging a release.
 
-## Signing & updates
+## Signing & updates (deferred to v0.2.0)
 
-- [ ] Generate updater keypair: `cargo tauri signer generate -w ~/.tauri/brevox.key`
+- [ ] Generate updater keypair: `npx @tauri-apps/cli signer generate -w ~/.tauri/brevox.key`
 - [ ] Set repo secrets: `TAURI_SIGNING_PRIVATE_KEY`, `TAURI_SIGNING_PRIVATE_KEY_PASSWORD`
 - [ ] Paste the printed **public** key into `src-tauri/tauri.conf.json` → `plugins.updater.pubkey`
-- [ ] Confirm the `endpoints` URL matches the real GitHub repo (`OWNER/REPO` → actual)
+- [ ] Re-enable `createUpdaterArtifacts: true` and `tauri_plugin_updater` in `src-tauri/src/lib.rs` with endpoint `https://github.com/krishujeniya/brevox/releases/latest/download/latest.json`
 - [ ] Verify `latest.json` is published by the release workflow and an update is offered end-to-end
+- [ ] Disclose optional GitHub Releases update checks in `docs/privacy.md`
 
 ## Budgets (measure on real hardware)
 
@@ -45,8 +46,8 @@ tagging a release.
 
 ## UI
 
-- [ ] Pill is non-focusable, always-on-top, bottom-center; click toggles, right-click cancels, **Esc cancels while recording** (global shortcut registered only during recording)
-- [ ] Pill shows mode badge + animated waveform while recording
+- [ ] Pill is non-focusable, always-on-top, top-center (50×50 px round `B`); click toggles, right-click cancels, **Esc cancels while recording** (global shortcut registered only during recording)
+- [ ] Pill tint reflects phase; hover tooltip & screen-reader live region report mode and live partial text
 - [ ] Tray icon recolors per phase; Mode submenu switches modes (incl. custom); History submenu lists last 20
 - [ ] Settings window opens/closes cleanly; history shows last 20 entries
 - [ ] Settings: model pickers populated from `GET /v1beta/models`; hotkey editor applies + persists; custom-mode editor add/remove works

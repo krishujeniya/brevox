@@ -2,14 +2,15 @@
 
 ## The pill
 
-The small overlay at the bottom-center of your screen is your only UI while
-dictating:
+The compact 50×50 px circular `B` overlay at the top-center of your screen is
+your quick status indicator and toggle button:
 
-- **Idle** — shows "Brevox"; click to start/stop dictation manually.
-- **Recording** — animated waveform + live partial transcript + mode badge.
+- **Idle** — neutral smoked-glass `B`; click to start dictation.
+- **Recording** — active recording color; hover tooltip and screen-reader live
+  region expose the active mode and live partial transcript.
 - **Processing** — transcript is being structured; result pastes shortly.
-- **Error** — something went wrong; the message appears in the pill (also in
-  the tray tooltip). Right-click the tray icon → **Run Diagnostics**.
+- **Error** — error tint; the message appears in the tooltip and tray tooltip.
+  Right-click the tray icon → **Run Diagnostics**.
 
 The pill never steals keyboard focus — you can keep typing while it floats.
 
@@ -17,7 +18,7 @@ The pill never steals keyboard focus — you can keep typing while it floats.
 
 | Action | Default | Notes |
 |---|---|---|
-| Toggle dictation | `Ctrl+Shift+Space` | Hold to talk, release to send |
+| Toggle dictation | `Ctrl+Shift+Space` | Press to start, press again to stop & paste |
 | Cancel recording | `Esc` | Active only while recording |
 
 Change the main hotkey in **Settings → Hotkey** (Tauri accelerator syntax,

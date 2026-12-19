@@ -95,7 +95,7 @@ export async function mountWizard(): Promise<void> {
     if (step === 0) {
       body.innerHTML = `
         <h1>Welcome to Brevox</h1>
-        <p>Hold <kbd>Ctrl</kbd>+<kbd>Shift</kbd>+<kbd>Space</kbd>, speak, release — a structured prompt lands in whatever app has focus.</p>
+        <p>Press <kbd>Ctrl</kbd>+<kbd>Shift</kbd>+<kbd>Space</kbd> to start, speak, press again to stop — a structured prompt lands in whatever app has focus.</p>
         <p class="muted">BYOK: your audio goes to Google Gemini only while you dictate. Nothing is stored locally except the last 20 results (optional).</p>
         <button id="w-next" class="primary">Get started</button>`;
       body.querySelector("#w-next")!.addEventListener("click", () => goto(1));
@@ -185,7 +185,7 @@ export async function mountWizard(): Promise<void> {
     } else {
       body.innerHTML = `
         <h1>You're set</h1>
-        <p>Press <kbd>Ctrl</kbd>+<kbd>Shift</kbd>+<kbd>Space</kbd> anywhere and start talking. The pill shows live transcription; release or press <kbd>Esc</kbd> to cancel.</p>
+        <p>Press <kbd>Ctrl</kbd>+<kbd>Shift</kbd>+<kbd>Space</kbd> anywhere to start and again to stop. Hover the top-center pill for live status, or press <kbd>Esc</kbd> while recording to cancel.</p>
         <p class="muted">Tray icon → Mode for prompt modes, History for last 20 results, Settings for models, hotkey and diagnostics.</p>
         <button id="w-done" class="primary">Done</button>`;
       body.querySelector("#w-done")!.addEventListener("click", () => {

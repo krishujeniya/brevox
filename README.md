@@ -4,16 +4,71 @@
 
 **Speak once. Get a perfect prompt.**
 
-Hold a hotkey, talk naturally, and Brevox turns your voice into a clean,
-structured prompt — pasted straight into your editor, terminal, or chat.
+Press a hotkey, talk naturally, press again — and Brevox turns your voice into
+a clean, structured prompt pasted straight into your editor, terminal, or chat.
 Powered by Google Gemini. Your audio never touches the disk.
 
 [![CI](https://github.com/krishujeniya/brevox/actions/workflows/ci.yml/badge.svg)](https://github.com/krishujeniya/brevox/actions/workflows/ci.yml)
-[![Release](https://github.com/krishujeniya/brevox/actions/workflows/release.yml/badge.svg)](https://github.com/krishujeniya/brevox/releases)
+[![Release](https://img.shields.io/github/v/release/krishujeniya/brevox)](https://github.com/krishujeniya/brevox/releases/latest)
+[![License: MIT](https://img.shields.io/badge/License-MIT-blue.svg)](LICENSE)
+![Platforms](https://img.shields.io/badge/platform-Linux%20%7C%20macOS%20%7C%20Windows-lightgrey)
 
 </div>
 
 ---
+
+## Install (one line)
+
+Every installer downloads from [GitHub Releases](https://github.com/krishujeniya/brevox/releases/latest) and verifies the **SHA-256 checksum** against `SHA256SUMS.txt` before installing.
+
+### Linux & macOS
+
+```sh
+curl -fsSL https://raw.githubusercontent.com/krishujeniya/brevox/main/scripts/install.sh | sh
+```
+
+Optional flags (pass after `sh -s --`):
+
+```sh
+# Preview detected platform, method, and URLs without installing
+curl -fsSL https://raw.githubusercontent.com/krishujeniya/brevox/main/scripts/install.sh | sh -s -- --dry-run
+
+# Force AppImage on Linux (no sudo required, installs to ~/.local/bin)
+curl -fsSL https://raw.githubusercontent.com/krishujeniya/brevox/main/scripts/install.sh | sh -s -- --method appimage
+
+# Pin a specific version
+curl -fsSL https://raw.githubusercontent.com/krishujeniya/brevox/main/scripts/install.sh | sh -s -- --version v0.1.0
+
+# Uninstall AppImage or macOS .app install
+curl -fsSL https://raw.githubusercontent.com/krishujeniya/brevox/main/scripts/install.sh | sh -s -- --uninstall
+```
+
+### Windows (PowerShell)
+
+```powershell
+irm https://raw.githubusercontent.com/krishujeniya/brevox/main/scripts/install.ps1 | iex
+```
+
+Optional env vars: `$env:BREVOX_VERSION = "v0.1.0"`, `$env:BREVOX_SILENT = "1"`, `$env:BREVOX_DRY_RUN = "1"`.
+
+### Manual downloads
+
+Grab packages directly from [Releases](https://github.com/krishujeniya/brevox/releases/latest) (verify against `SHA256SUMS.txt`):
+
+| Platform | Artifact | Install |
+|---|---|---|
+| Debian / Ubuntu | `brevox_*_amd64.deb` | `sudo apt install ./brevox_*.deb` |
+| Fedora / RHEL | `brevox-*.x86_64.rpm` | `sudo dnf install ./brevox-*.x86_64.rpm` |
+| Any Linux (x86_64) | `Brevox_*_amd64.AppImage` | `chmod +x Brevox_*.AppImage && ./Brevox_*.AppImage` |
+| macOS (Apple Silicon) | `Brevox_*_aarch64.dmg` | Open DMG → drag `Brevox.app` to Applications |
+| macOS (Intel) | `Brevox_*_x64.dmg` | Open DMG → drag `Brevox.app` to Applications |
+| Windows (x64) | `Brevox_*_x64-setup.exe` / `.msi` | Run installer |
+
+> **First launch on unsigned builds (`v0.1.0`):**
+> - **macOS Gatekeeper**: if blocked, run `xattr -cr /Applications/Brevox.app && open /Applications/Brevox.app`.
+> - **Windows SmartScreen**: click **More info** → **Run anyway**.
+
+On first launch a guided wizard asks for your Gemini API key, runs an environment check, and walks you through a 20-second test dictation.
 
 ## What is Brevox?
 
@@ -28,69 +83,47 @@ across Linux (X11 & Wayland), macOS, and Windows.
 
 ## Why you'll love it
 
-- ⚡ **One hotkey, zero friction** — hold `Ctrl+Shift+Space`, speak, release. Done.
+- ⚡ **One hotkey, zero friction** — press `Ctrl+Shift+Space` to start, speak, press again to stop & paste.
 - 🧠 **Smart formatting** — raw speech becomes structured Markdown: objectives, requirements, edge cases, repro steps — automatically.
 - 🎯 **Prompt modes** — Architect, CLI Agent, Bug Report, Clean Dictation, plus your own custom modes.
 - 🔒 **Private by design** — audio lives in RAM only, never written to disk. Your Gemini API key stays in the OS keychain.
-- 🪶 **Featherweight** — a ~15 MB binary using < 80 MB RAM at idle.
+- 🪶 **Featherweight** — a < 15 MB binary using < 80 MB RAM at idle.
 - 🩺 **Self-diagnosing** — built-in environment check tells you exactly what's missing (mic, paste tools, portal) and how to fix it.
 
 ## How it works
 
 ```
-🎤 You speak ──► ☁️ Gemini Live (speech → text, live partials)
+🎤 You speak ──► ☁️ Gemini Live (speech → text, real-time transcription)
                      │
                      ▼
-              🧩 Gemini Flash (text → structured prompt)
+              🧩 Gemini Flash Lite (text → structured prompt)
                      │
                      ▼
               📋 Paste engine ──► into your focused app
 ```
 
 Two-stage pipeline: **Stage 1** transcribes speech in real time over a
-WebSocket (you see live partials in the pill). **Stage 2** restructures the
-transcript into your chosen mode's format. If the live connection drops,
-a batch transcription fallback kicks in automatically.
-
-## Install
-
-### Linux
-
-Download the `.deb`, `.rpm`, or AppImage from
-[Releases](https://github.com/krishujeniya/brevox/releases), then:
-
-```bash
-# Debian/Ubuntu
-sudo dpkg -i brevox_*.deb
-
-# Or AppImage (no install needed)
-chmod +x Brevox_*.AppImage && ./Brevox_*.AppImage
-```
-
-The first launch opens a guided wizard: paste your Gemini API key, run an
-environment check, and do a 20-second test dictation.
-
-### macOS / Windows
-
-DMG and NSIS installers are attached to each release.
+WebSocket (live status is exposed on the pill tooltip and screen-reader live
+region). **Stage 2** restructures the transcript into your chosen mode's
+format. If the live connection drops, a batch transcription fallback kicks in
+automatically.
 
 ## Getting a Gemini API key
 
-1. Go to [Google AI Studio](https://aistudio.google.com) → **Get API key**
-2. Create a key (free tier is plenty for dictation)
-3. Paste it into Brevox — it's stored in your OS keychain, never in a file
+1. Go to [Google AI Studio](https://aistudio.google.com/apikey) → **Create API key**
+2. Paste it into Brevox — it's stored in your OS keychain, never in a config file
 
 ## Usage
 
 | Action | How |
 |---|---|
-| Start dictation | Hold `Ctrl+Shift+Space` (configurable) |
-| See live transcript | Watch the pill at the bottom of your screen |
-| Cancel | Press `Esc` or right-click the pill |
-| Stop & paste | Release the hotkey |
+| Start / stop dictation | Press `Ctrl+Shift+Space` (configurable) or click the top-center `B` pill |
+| Check live phase / transcript | Hover the `B` pill (tooltip) or check the tray icon color |
+| Cancel | Press `Esc` while recording, or right-click the pill |
 | Switch mode | Tray icon → **Mode** submenu |
 | Recent dictations | Tray icon → **History** (last 20) |
 | Settings | Tray icon → **Settings…** |
+| Environment check | `brevox --diagnose` or Tray icon → **Run Diagnostics** |
 
 ### Prompt modes
 
@@ -105,19 +138,26 @@ DMG and NSIS installers are attached to each release.
 ## Privacy
 
 - 🎙️ **Audio**: processed in RAM only — never written to disk, never logged
-- 🔑 **API key**: OS keychain (GNOME Keyring / Keychain / Credential Manager)
+- 🔑 **API key**: OS keychain (GNOME Keyring / macOS Keychain / Windows Credential Manager)
 - 📝 **History**: last 20 transcripts stored locally, can be disabled
-- 🌐 **Network**: talks only to `generativelanguage.googleapis.com` — no telemetry, no analytics, no crash reporting
-- 🧹 **Secret scrubbing**: anything that looks like an API key, token, or PEM block is masked before it reaches the cloud or your clipboard
+- 🌐 **Network**: talks exclusively to `generativelanguage.googleapis.com` — no telemetry, no analytics, no crash reporting, no background update pings (signed auto-updates are planned as opt-in for `v0.2.0`)
+- 🧹 **Secret scrubbing**: anything that looks like an API key, token, or PEM block is masked before it reaches Stage 2 or your clipboard
 
 ## Requirements
 
 | Platform | Needs |
 |---|---|
-| Linux X11 | working mic, X11 session |
+| Linux X11 | Working mic, X11 session |
 | Linux Wayland | `wtype` **or** `ydotool` for pasting (Settings → diagnostics tells you which) |
-| macOS | macOS 12+ |
-| Windows | Windows 10+ |
+| macOS | macOS 12+ (Apple Silicon or Intel) |
+| Windows | Windows 10+ (x64) |
+
+## Uninstall
+
+- **Linux (`.deb`)**: `sudo apt remove brevox`
+- **Linux (`.rpm`)**: `sudo dnf remove brevox`
+- **Linux (AppImage) / macOS**: `curl -fsSL https://raw.githubusercontent.com/krishujeniya/brevox/main/scripts/install.sh | sh -s -- --uninstall`
+- **Windows**: Settings → Apps → Installed apps → **Brevox** → Uninstall
 
 ## Troubleshooting
 

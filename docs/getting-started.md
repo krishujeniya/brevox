@@ -4,19 +4,32 @@ From zero to your first dictated prompt in about five minutes.
 
 ## 1. Install
 
-Grab the installer for your platform from
-[Releases](https://github.com/krishujeniya/brevox/releases):
+Run the one-line installer (downloads from GitHub Releases and verifies
+SHA-256 checksums automatically):
+
+```sh
+# Linux & macOS
+curl -fsSL https://raw.githubusercontent.com/krishujeniya/brevox/main/scripts/install.sh | sh
+```
+
+```powershell
+# Windows (PowerShell)
+irm https://raw.githubusercontent.com/krishujeniya/brevox/main/scripts/install.ps1 | iex
+```
+
+Or download an installer manually from
+[Releases](https://github.com/krishujeniya/brevox/releases/latest):
 
 | Platform | Artifact |
 |---|---|
 | Ubuntu/Debian | `brevox_*_amd64.deb` |
 | Fedora/RHEL | `brevox-*.x86_64.rpm` |
-| Any Linux | `Brevox_*_amd64.AppImage` |
-| macOS | `Brevox_*_aarch64.dmg` / `x64.dmg` |
+| Any Linux (x86_64) | `Brevox_*_amd64.AppImage` |
+| macOS | `Brevox_*_aarch64.dmg` (Apple Silicon) / `Brevox_*_x64.dmg` (Intel) |
 | Windows | `Brevox_*_x64-setup.exe` (NSIS) or `.msi` |
 
-On Linux you can also run `scripts/install-linux.sh <artifact>` from a source
-checkout.
+On Linux you can also install a downloaded artifact with
+`scripts/install-linux.sh <artifact>` from a source checkout.
 
 ## 2. Add your Gemini API key
 
@@ -37,10 +50,10 @@ Already have the app installed? Tray icon → **Settings…** does the same.
 ## 3. Dictate
 
 1. Click into any app (editor, terminal, browser, chat).
-2. **Hold `Ctrl+Shift+Space`** and speak.
-3. Watch the pill — live partials appear as you talk.
-4. **Release** the hotkey. A few seconds later the structured prompt is
-   pasted where your cursor was.
+2. **Press `Ctrl+Shift+Space`** (or click the top-center `B` pill) and speak.
+3. The pill shifts color while recording — hover for live partial text.
+4. **Press `Ctrl+Shift+Space` again** (or click the pill) to stop. A few
+   seconds later the structured prompt is pasted where your cursor was.
 
 Press `Esc` while recording to cancel. Right-click the pill works too.
 

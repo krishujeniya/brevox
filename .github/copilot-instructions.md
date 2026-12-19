@@ -7,7 +7,7 @@ Voice-to-prompt desktop daemon: Rust + Tauri v2, BYOK Google Gemini.
 - `src-tauri/` — Rust backend (audio, gemini, platform, ipc, modes, storage, ui, daemon)
 - `frontend/` — vanilla TypeScript + CSS (no frameworks, no bundler)
 - `docs/` — user docs + `release-checklist.md` (internal)
-- `scripts/` — `check-budgets.sh`, `install-linux.sh`
+- `scripts/` — `check-budgets.sh`, `install.sh`, `install.ps1`, `install-linux.sh`
 
 ## Hard rules
 
