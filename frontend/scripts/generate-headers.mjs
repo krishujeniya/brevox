@@ -20,15 +20,106 @@ function walkHtmlFiles(dir) {
   return results;
 }
 
-const SCRIPT_RE = /<script\b([^>]*)>([\s\S]*?)<\/script>/gi;
-const SRC_ATTR_RE = /\bsrc\s*=/i;
-const TYPE_ATTR_RE = /\btype\s*=\s*(?:"([^"]*)"|'([^']*)'|([^\s>]+))/i;
 const NON_EXEC_TYPES = new Set([
   "application/ld+json",
   "application/json",
   "importmap",
   "speculationrules",
 ]);
+
+function isWordBoundaryChar(ch) {
+  return ch === "" || /[\s/>]/.test(ch);
+}
+
+function getAttrValue(attrs, name) {
+  const lower = attrs.toLowerCase();
+  const target = name.toLowerCase();
+  let pos = 0;
+  while (pos < lower.length) {
+    const idx = lower.indexOf(target, pos);
+    if (idx === -1) return null;
+    const before = idx === 0 ? "" : lower[idx - 1];
+    const afterIdx = idx + target.length;
+    const after = afterIdx < lower.length ? lower[afterIdx] : "";
+    if (!isWordBoundaryChar(before) && before !== "=") {
+      pos = afterIdx;
+      continue;
+    }
+    if (after !== "" && !/[\s=]/.test(after)) {
+      pos = afterIdx;
+      continue;
+    }
+    let eq = afterIdx;
+    while (eq < lower.length && /\s/.test(lower[eq])) eq++;
+    if (lower[eq] !== "=") return "";
+    eq++;
+    while (eq < lower.length && /\s/.test(lower[eq])) eq++;
+    const quote = attrs[eq];
+    if (quote === '"' || quote === "'") {
+      const endQuote = attrs.indexOf(quote, eq + 1);
+      return endQuote === -1 ? "" : attrs.slice(eq + 1, endQuote);
+    }
+    let end = eq;
+    while (end < attrs.length && !/[\s>]/.test(attrs[end])) end++;
+    return attrs.slice(eq, end);
+  }
+  return null;
+}
+
+/**
+ * Linear-time scanner for inline executable <script> blocks.
+ * Avoids regex tag matching (handles arbitrary whitespace before `>`).
+ */
+function extractInlineScripts(html) {
+  const lower = html.toLowerCase();
+  const scripts = [];
+  let cursor = 0;
+
+  while (cursor < html.length) {
+    const open = lower.indexOf("<script", cursor);
+    if (open === -1) break;
+    const nextChar = lower[open + 7] ?? "";
+    if (!isWordBoundaryChar(nextChar)) {
+      cursor = open + 7;
+      continue;
+    }
+
+    const openEnd = html.indexOf(">", open + 7);
+    if (openEnd === -1) break;
+    const attrs = html.slice(open + 7, openEnd);
+
+    // Find matching </script ...> end tag allowing whitespace before `>`
+    let search = openEnd + 1;
+    let closeStart = -1;
+    let closeEnd = -1;
+    while (search < html.length) {
+      const candidate = lower.indexOf("</script", search);
+      if (candidate === -1) break;
+      const tailChar = lower[candidate + 8] ?? "";
+      if (!isWordBoundaryChar(tailChar)) {
+        search = candidate + 8;
+        continue;
+      }
+      const endGt = html.indexOf(">", candidate + 8);
+      if (endGt === -1) break;
+      closeStart = candidate;
+      closeEnd = endGt + 1;
+      break;
+    }
+
+    if (closeStart === -1) break;
+    cursor = closeEnd;
+
+    if (getAttrValue(attrs, "src") !== null) continue;
+    const rawType = (getAttrValue(attrs, "type") ?? "").trim().toLowerCase();
+    if (NON_EXEC_TYPES.has(rawType)) continue;
+
+    const body = html.slice(openEnd + 1, closeStart);
+    if (body.length > 0) scripts.push(body);
+  }
+
+  return scripts;
+}
 
 const hashes = new Set();
 const htmlFiles = walkHtmlFiles(outDir);
@@ -38,14 +129,7 @@ if (htmlFiles.length === 0) {
 
 for (const file of htmlFiles) {
   const html = readFileSync(file, "utf8");
-  for (const match of html.matchAll(SCRIPT_RE)) {
-    const attrs = match[1] ?? "";
-    const body = match[2] ?? "";
-    if (SRC_ATTR_RE.test(attrs)) continue;
-    const typeMatch = attrs.match(TYPE_ATTR_RE);
-    const rawType = (typeMatch?.[1] ?? typeMatch?.[2] ?? typeMatch?.[3] ?? "").toLowerCase();
-    if (NON_EXEC_TYPES.has(rawType)) continue;
-    if (body.length === 0) continue;
+  for (const body of extractInlineScripts(html)) {
     const digest = createHash("sha256").update(body, "utf8").digest("base64");
     hashes.add(`'sha256-${digest}'`);
   }

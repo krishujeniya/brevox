@@ -69,7 +69,7 @@ export function InstallSection() {
             <button
               type="button"
               onClick={() => openInstall(activeTab)}
-              className="inline-flex shrink-0 items-center gap-2 whitespace-nowrap rounded-full border border-[#050505] bg-[#050505] px-6 py-3 text-sm font-medium text-white transition-all hover:-translate-y-px hover:opacity-88"
+              className="inline-flex shrink-0 items-center gap-2 whitespace-nowrap rounded-full border border-[#050505] bg-[#050505] px-7 py-3 text-sm font-medium text-white transition-all hover:-translate-y-px hover:opacity-88"
             >
               <Download className="h-4 w-4 shrink-0" aria-hidden="true" />
               <span>Download Brevox {VERSION_LABEL}</span>

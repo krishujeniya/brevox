@@ -121,7 +121,7 @@ export function PipelineSection() {
               <button
                 type="button"
                 onClick={replayPipeline}
-                className="inline-flex shrink-0 items-center gap-1.5 whitespace-nowrap rounded-full border border-[#333333] bg-[#141414] px-3.5 py-1.5 font-mono text-[11px] text-[#f4f4f5] transition-colors hover:border-white hover:bg-[#1e1e1e]"
+                className="inline-flex shrink-0 items-center gap-1.5 whitespace-nowrap rounded-full border border-[#333333] bg-[#141414] px-4 py-1.5 font-mono text-[11px] text-[#f4f4f5] transition-colors hover:border-white hover:bg-[#1e1e1e]"
               >
                 <RotateCcw className="h-3 w-3 shrink-0" aria-hidden="true" />
                 <span>Replay Pipeline</span>
