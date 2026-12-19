@@ -1,6 +1,10 @@
 <div align="center">
 
-# 🎙️ Brevox
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="assets/brevox-logo-dark.png">
+  <source media="(prefers-color-scheme: light)" srcset="assets/brevox-logo-light.png">
+  <img alt="Brevox" src="assets/brevox-logo-light.png" width="300">
+</picture>
 
 **Speak once. Get a perfect prompt.**
 
@@ -20,6 +24,14 @@ Powered by Google Gemini. Your audio never touches the disk.
 ## Install (one line)
 
 Every installer downloads from [GitHub Releases](https://github.com/krishujeniya/brevox/releases/latest) and verifies the **SHA-256 checksum** against `SHA256SUMS.txt` before installing.
+
+### Set up with your coding agent
+
+Paste this into Claude Code, Codex, OpenCode, Cursor, or Antigravity (or add the skill via `npx skills add krishujeniya/brevox`):
+
+```text
+Read https://raw.githubusercontent.com/krishujeniya/brevox/main/skills/brevox/SKILL.md and set up Brevox for me. Install the binary with SHA-256 verification and run `brevox --diagnose` to check my microphone and paste tooling.
+```
 
 ### Linux & macOS
 
@@ -51,22 +63,25 @@ irm https://raw.githubusercontent.com/krishujeniya/brevox/main/scripts/install.p
 
 Optional env vars: `$env:BREVOX_VERSION = "v0.1.0"`, `$env:BREVOX_SILENT = "1"`, `$env:BREVOX_DRY_RUN = "1"`.
 
-### Manual downloads
+Official binaries, install scripts, and `SHA256SUMS.txt` are published only on [GitHub Releases](https://github.com/krishujeniya/brevox/releases). Always verify checksums before running unsigned builds.
 
-Grab packages directly from [Releases](https://github.com/krishujeniya/brevox/releases/latest) (verify against `SHA256SUMS.txt`):
+<details>
+<summary>Manual v0.1.0 release downloads and first-run platform notes</summary>
 
-| Platform | Artifact | Install |
+| Platform | Artifact (`SHA256SUMS.txt` alongside) | Install |
 |---|---|---|
-| Debian / Ubuntu | `brevox_*_amd64.deb` | `sudo apt install ./brevox_*.deb` |
-| Fedora / RHEL | `brevox-*.x86_64.rpm` | `sudo dnf install ./brevox-*.x86_64.rpm` |
-| Any Linux (x86_64) | `Brevox_*_amd64.AppImage` | `chmod +x Brevox_*.AppImage && ./Brevox_*.AppImage` |
-| macOS (Apple Silicon) | `Brevox_*_aarch64.dmg` | Open DMG → drag `Brevox.app` to Applications |
-| macOS (Intel) | `Brevox_*_x64.dmg` | Open DMG → drag `Brevox.app` to Applications |
-| Windows (x64) | `Brevox_*_x64-setup.exe` / `.msi` | Run installer |
+| Debian / Ubuntu | [`Brevox_0.1.0_amd64.deb`](https://github.com/krishujeniya/brevox/releases/download/v0.1.0/Brevox_0.1.0_amd64.deb) | `sudo apt install ./Brevox_0.1.0_amd64.deb` |
+| Fedora / RHEL | [`Brevox-0.1.0-1.x86_64.rpm`](https://github.com/krishujeniya/brevox/releases/download/v0.1.0/Brevox-0.1.0-1.x86_64.rpm) | `sudo dnf install ./Brevox-0.1.0-1.x86_64.rpm` |
+| Any Linux (x86_64) | [`Brevox_0.1.0_amd64.AppImage`](https://github.com/krishujeniya/brevox/releases/download/v0.1.0/Brevox_0.1.0_amd64.AppImage) | `chmod +x Brevox_0.1.0_amd64.AppImage && ./Brevox_0.1.0_amd64.AppImage` |
+| macOS (Apple Silicon) | [`Brevox_0.1.0_aarch64.dmg`](https://github.com/krishujeniya/brevox/releases/download/v0.1.0/Brevox_0.1.0_aarch64.dmg) | Open DMG → drag `Brevox.app` to Applications |
+| macOS (Intel) | [`Brevox_0.1.0_x64.dmg`](https://github.com/krishujeniya/brevox/releases/download/v0.1.0/Brevox_0.1.0_x64.dmg) | Open DMG → drag `Brevox.app` to Applications |
+| Windows (x64) | [`Brevox_0.1.0_x64-setup.exe`](https://github.com/krishujeniya/brevox/releases/download/v0.1.0/Brevox_0.1.0_x64-setup.exe) / [`.msi`](https://github.com/krishujeniya/brevox/releases/download/v0.1.0/Brevox_0.1.0_x64_en-US.msi) | Run installer |
 
 > **First launch on unsigned builds (`v0.1.0`):**
 > - **macOS Gatekeeper**: if blocked, run `xattr -cr /Applications/Brevox.app && open /Applications/Brevox.app`.
 > - **Windows SmartScreen**: click **More info** → **Run anyway**.
+
+</details>
 
 On first launch a guided wizard asks for your Gemini API key, runs an environment check, and walks you through a 20-second test dictation.
 
@@ -88,19 +103,11 @@ across Linux (X11 & Wayland), macOS, and Windows.
 - 🎯 **Prompt modes** — Architect, CLI Agent, Bug Report, Clean Dictation, plus your own custom modes.
 - 🔒 **Private by design** — audio lives in RAM only, never written to disk. Your Gemini API key stays in the OS keychain.
 - 🪶 **Featherweight** — a < 15 MB binary using < 80 MB RAM at idle.
-- 🩺 **Self-diagnosing** — built-in environment check tells you exactly what's missing (mic, paste tools, portal) and how to fix it.
+- 🩺 **Self-diagnosing** — built-in environment check tells you exactly what's missing (mic, paste tools, portal) and prints single-line fixes.
 
 ## How it works
 
-```
-🎤 You speak ──► ☁️ Gemini Live (speech → text, real-time transcription)
-                     │
-                     ▼
-              🧩 Gemini Flash Lite (text → structured prompt)
-                     │
-                     ▼
-              📋 Paste engine ──► into your focused app
-```
+![How Brevox Works: Mic Input → Gemini Live WS → Gemini Flash Lite → Paste Engine](assets/brevox-how-it-works.png)
 
 Two-stage pipeline: **Stage 1** transcribes speech in real time over a
 WebSocket (live status is exposed on the pill tooltip and screen-reader live
@@ -167,18 +174,11 @@ automatically.
 
 Full troubleshooting guide: [`docs/troubleshooting.md`](docs/troubleshooting.md)
 
-## Documentation
+## Documentation & Community
 
-- [Getting started](docs/getting-started.md) — install to first dictation
-- [Usage guide](docs/usage.md) — modes, settings, CLI, per-app overrides
-- [Troubleshooting](docs/troubleshooting.md) — common issues & fixes
-- [Privacy & security](docs/privacy.md) — exactly what leaves your machine
-
-## Support
-
-- 🐛 Bugs & feature requests → [Issues](https://github.com/krishujeniya/brevox/issues)
-- 💬 Questions → [Discussions](https://github.com/krishujeniya/brevox/discussions)
-- ❤️ Support the project → [GitHub Sponsors](https://github.com/sponsors/krishujeniya)
+- **Guides**: [Getting started](docs/getting-started.md) · [Usage](docs/usage.md) · [Troubleshooting](docs/troubleshooting.md) · [Privacy](docs/privacy.md)
+- **AI & discovery**: [`llms.txt`](llms.txt) · [`skills/brevox/SKILL.md`](skills/brevox/SKILL.md)
+- **Support**: [Issues](https://github.com/krishujeniya/brevox/issues) · [Field Reports](https://github.com/krishujeniya/brevox/issues/new?template=platform_field_report.yml) · [Discussions](https://github.com/krishujeniya/brevox/discussions) · [Security Policy](.github/SECURITY.md) · [GitHub Sponsors](https://github.com/sponsors/krishujeniya)
 
 ## License
 

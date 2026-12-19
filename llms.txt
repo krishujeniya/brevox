@@ -1,0 +1,46 @@
+# Brevox
+
+> Ultra-lightweight voice-to-prompt desktop daemon built with Rust + Tauri v2 and BYOK Google Gemini. Press a hotkey, speak naturally, press again — Brevox transcribes in real time (RAM-only audio), structures the prompt for your active mode, scrubs credential-shaped strings, and pastes into your focused app.
+
+## Key Facts
+
+- Repository: https://github.com/krishujeniya/brevox
+- Latest release: https://github.com/krishujeniya/brevox/releases/latest
+- License: MIT
+- Platforms: Linux (X11 & Wayland, x86_64), macOS 12+ (Apple Silicon & Intel), Windows 10+ (x64)
+- Footprint: < 15 MiB stripped binary, < 80 MiB idle RAM target
+- Privacy: RAM-only audio ring buffer (~18.3 MiB cap, never written to disk), API key in OS keychain, local secret scrubber, zero telemetry, single outbound host (`generativelanguage.googleapis.com`)
+
+## Install
+
+- Linux & macOS (POSIX sh, verifies SHA-256 against `SHA256SUMS.txt`):
+  `curl -fsSL https://raw.githubusercontent.com/krishujeniya/brevox/main/scripts/install.sh | sh`
+- Windows (PowerShell 5.1+ / 7+, verifies SHA-256 against `SHA256SUMS.txt`):
+  `irm https://raw.githubusercontent.com/krishujeniya/brevox/main/scripts/install.ps1 | iex`
+- Uninstall (Linux AppImage / macOS `.app`):
+  `curl -fsSL https://raw.githubusercontent.com/krishujeniya/brevox/main/scripts/install.sh | sh -s -- --uninstall`
+
+## Pipeline & Modes
+
+- Stage 1: `gemini-3.5-transcribe-live` over WebSocket (16 kHz mono s16le PCM, 100 ms chunks, SMART mode, 9 min rollover), with automatic batch fallback to `gemini-3.5-transcribe`.
+- Stage 2: `gemini-3.5-flash-lite` (hard 400-token output cap, no deprecated sampling params).
+- Modes: `architect` (default), `cli-agent`, `bug-report`, `clean-dictation` (skips Stage 2), and custom modes.
+
+## CLI
+
+- `brevox --diagnose` (JSON environment report, no daemon required)
+- `brevox --status`
+- `brevox --toggle`
+- `brevox --mode <slug>`
+- `brevox --quit` / `--stop`
+- `brevox --version` / `--help`
+
+## Docs
+
+- [README](https://github.com/krishujeniya/brevox/blob/main/README.md)
+- [Getting Started](https://github.com/krishujeniya/brevox/blob/main/docs/getting-started.md)
+- [Usage Guide](https://github.com/krishujeniya/brevox/blob/main/docs/usage.md)
+- [Troubleshooting](https://github.com/krishujeniya/brevox/blob/main/docs/troubleshooting.md)
+- [Privacy & Security](https://github.com/krishujeniya/brevox/blob/main/docs/privacy.md)
+- [Security Policy](https://github.com/krishujeniya/brevox/blob/main/.github/SECURITY.md)
+- [Agent Setup Skill](https://raw.githubusercontent.com/krishujeniya/brevox/main/skills/brevox/SKILL.md)
