@@ -1260,6 +1260,14 @@
       -moz-osx-font-smoothing: grayscale;
     }
 
+    .original-stage-root #cover-title {
+      top: 41%;
+    }
+
+    .original-stage-root .s1-console-wrap {
+      padding-bottom: 7.5vh;
+    }
+
     .original-stage-root .s1-desk-object {
       width: min(680px, 86vw);
     }
@@ -1268,11 +1276,11 @@
       min-width: 238px;
       justify-content: center;
       gap: 12px;
-      padding: 9px 22px 9px 10px;
-      margin-bottom: 14px;
+      padding: 8px 22px 8px 10px;
+      margin-bottom: 10px;
       cursor: pointer;
       white-space: nowrap;
-      box-shadow: 0 12px 24px -10px rgba(5, 5, 5, 0.22), 0 2px 6px rgba(5, 5, 5, 0.06);
+      box-shadow: 0 10px 20px -10px rgba(5, 5, 5, 0.22), 0 2px 6px rgba(5, 5, 5, 0.06);
       transition: transform 180ms ease, border-color 180ms ease;
     }
 
@@ -1307,18 +1315,18 @@
     }
 
     .original-stage-root .s1-cmd-bar {
-      width: min(560px, 86vw);
-      margin-bottom: 20px;
+      width: min(760px, 86vw);
+      margin-bottom: 14px;
       display: flex;
       align-items: center;
       justify-content: space-between;
       gap: 10px;
-      padding: 9px 10px 9px 14px;
+      padding: 7px 9px 7px 14px;
       border-radius: 12px;
       background: var(--ink-dark);
       color: var(--code-ink);
       border: 1px solid #262626;
-      box-shadow: 0 14px 32px -16px rgba(5, 5, 5, 0.45);
+      box-shadow: 0 10px 20px -14px rgba(5, 5, 5, 0.45);
     }
 
     .original-stage-root .s1-cmd-code {
