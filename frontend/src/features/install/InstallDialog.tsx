@@ -1,5 +1,6 @@
 "use client";
 
+import Link from "next/link";
 import { useEffect, useRef } from "react";
 import { ArrowUpRight, X } from "lucide-react";
 import { CopyButton } from "@/components/CopyButton";
@@ -142,18 +143,31 @@ export function InstallDialog({
                 {tab.note}
               </p>
               <div className="mt-3.5 flex flex-wrap gap-x-5 gap-y-2 text-[12.5px] font-medium">
-                {tab.links.map((link) => (
-                  <a
-                    key={link.label}
-                    href={link.href}
-                    target="_blank"
-                    rel="noopener noreferrer"
-                    className="inline-flex items-center gap-1 underline underline-offset-4 transition-opacity hover:opacity-75"
-                  >
-                    <span>{link.label}</span>
-                    <ArrowUpRight className="h-3.5 w-3.5" aria-hidden="true" />
-                  </a>
-                ))}
+                {tab.links.map((link) => {
+                  const isExternal = link.href.startsWith("https://");
+                  return isExternal ? (
+                    <a
+                      key={link.label}
+                      href={link.href}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      className="inline-flex items-center gap-1 underline underline-offset-4 transition-opacity hover:opacity-75"
+                    >
+                      <span>{link.label}</span>
+                      <ArrowUpRight className="h-3.5 w-3.5" aria-hidden="true" />
+                    </a>
+                  ) : (
+                    <Link
+                      key={link.label}
+                      href={link.href}
+                      onClick={onClose}
+                      className="inline-flex items-center gap-1 underline underline-offset-4 transition-opacity hover:opacity-75"
+                    >
+                      <span>{link.label}</span>
+                      <ArrowUpRight className="h-3.5 w-3.5" aria-hidden="true" />
+                    </Link>
+                  );
+                })}
               </div>
             </div>
           );

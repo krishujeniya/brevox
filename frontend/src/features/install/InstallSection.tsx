@@ -180,14 +180,12 @@ export function InstallSection() {
         </details>
 
         <div className="mt-8 flex flex-wrap justify-center gap-x-6 gap-y-2 text-[13px] font-medium text-[var(--ink-muted-light)]">
-          <a
+          <Link
             href={LINKS.gettingStarted}
-            target="_blank"
-            rel="noopener noreferrer"
             className="transition-colors hover:text-[#050505]"
           >
             Getting Started
-          </a>
+          </Link>
           <a
             href={LINKS.usage}
             target="_blank"

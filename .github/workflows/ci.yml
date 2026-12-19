@@ -137,11 +137,13 @@ jobs:
       - name: Verify static export & strict CSP
         run: |
           set -euo pipefail
-          for f in index.html privacy.html 404.html _headers robots.txt sitemap.xml manifest.webmanifest llms.txt favicon.png og-image.png images/brevox-how-it-works.png images/brevox-logo-dark.png images/brevox-logo-light.png; do
+          for f in index.html privacy.html getting-started.html 404.html _headers robots.txt sitemap.xml manifest.webmanifest llms.txt favicon.png og-image.png images/brevox-how-it-works.png images/brevox-logo-dark.png images/brevox-logo-light.png; do
             test -f "frontend/out/${f}" || { echo "Missing frontend/out/${f}" >&2; exit 1; }
           done
           grep -q "generativelanguage.googleapis.com" frontend/out/privacy.html
           grep -q "RAM ring buffer" frontend/out/privacy.html
+          grep -q "brevox/scripts/install.sh" frontend/out/getting-started.html
+          grep -q "brevox/scripts/install.ps1" frontend/out/getting-started.html
           grep -Eq "Content-Security-Policy: .*script-src 'self' 'sha256-" frontend/out/_headers
           grep -q "! Content-Security-Policy" frontend/out/_headers
           if grep -Eq "script-src[^;]*'unsafe-inline'" frontend/out/_headers; then

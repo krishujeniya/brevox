@@ -28,9 +28,9 @@ if (prevContent !== nextContent) {
 
 /**
  * Deterministic inline markdown parser (zero external deps, zero raw HTML).
- * Supports **bold**, `code`, and [label](https://...) links.
+ * Supports **bold**, `code`, and [label](https://... | /...) links.
  */
-function parseInline(text) {
+function parseInline(text, sourceLabel) {
   const tokens = [];
   let i = 0;
   let plain = "";
@@ -69,7 +69,7 @@ function parseInline(text) {
           const label = text.slice(i + 1, closeLabel);
           const href = text.slice(closeLabel + 2, closeUrl).trim();
           if (!/^https:\/\//i.test(href) && !href.startsWith("/")) {
-            throw new Error(`Disallowed link URL in docs/privacy.md: "${href}"`);
+            throw new Error(`Disallowed link URL in ${sourceLabel}: "${href}"`);
           }
           flushPlain();
           tokens.push({ kind: "link", label, href });
@@ -95,16 +95,50 @@ function splitTableRow(line) {
     .map((cell) => cell.trim());
 }
 
-function parsePrivacyMarkdown(markdown) {
+const ORDERED_ITEM_RE = /^\d+\.\s+(.*)$/;
+
+function isBlockStarter(trimmed) {
+  return (
+    trimmed.startsWith("#") ||
+    trimmed.startsWith("```") ||
+    trimmed.startsWith("- ") ||
+    trimmed.startsWith("|") ||
+    ORDERED_ITEM_RE.test(trimmed)
+  );
+}
+
+function parseDocMarkdown(markdown, fallbackTitle, sourceLabel) {
   const lines = markdown.replace(/\r\n/g, "\n").split("\n");
-  let title = "Privacy & Security";
+  let title = fallbackTitle;
   const blocks = [];
   let i = 0;
 
   while (i < lines.length) {
-    const trimmed = lines[i].trim();
+    const rawLine = lines[i];
+    const trimmed = rawLine.trim();
     if (!trimmed) {
       i++;
+      continue;
+    }
+
+    if (trimmed.startsWith("```")) {
+      const lang = trimmed.slice(3).trim();
+      const codeLines = [];
+      i++;
+      let closed = false;
+      while (i < lines.length) {
+        if (lines[i].trim().startsWith("```")) {
+          closed = true;
+          i++;
+          break;
+        }
+        codeLines.push(lines[i]);
+        i++;
+      }
+      if (!closed) {
+        throw new Error(`Unclosed fenced code block in ${sourceLabel}`);
+      }
+      blocks.push({ kind: "codeblock", lang, code: codeLines.join("\n") });
       continue;
     }
 
@@ -129,7 +163,7 @@ function parsePrivacyMarkdown(markdown) {
       i += 2;
       const rows = [];
       while (i < lines.length && lines[i].trim().startsWith("|")) {
-        rows.push(splitTableRow(lines[i]).map((cell) => parseInline(cell)));
+        rows.push(splitTableRow(lines[i]).map((cell) => parseInline(cell, sourceLabel)));
         i++;
       }
       blocks.push({ kind: "table", headers, rows });
@@ -143,60 +177,92 @@ function parsePrivacyMarkdown(markdown) {
         if (cur.startsWith("- ")) {
           items.push(cur.slice(2).trim());
           i++;
-        } else if (cur && !cur.startsWith("#") && !cur.startsWith("|") && lines[i].startsWith("  ")) {
+        } else if (cur && !isBlockStarter(cur) && lines[i].startsWith("  ")) {
           items[items.length - 1] += ` ${cur}`;
           i++;
         } else {
           break;
         }
       }
-      blocks.push({ kind: "list", items: items.map((item) => parseInline(item)) });
+      blocks.push({
+        kind: "list",
+        ordered: false,
+        items: items.map((item) => parseInline(item, sourceLabel)),
+      });
+      continue;
+    }
+
+    const orderedMatch = trimmed.match(ORDERED_ITEM_RE);
+    if (orderedMatch) {
+      const items = [];
+      while (i < lines.length) {
+        const cur = lines[i].trim();
+        const m = cur.match(ORDERED_ITEM_RE);
+        if (m) {
+          items.push(m[1].trim());
+          i++;
+        } else if (cur && !isBlockStarter(cur) && lines[i].startsWith("  ")) {
+          items[items.length - 1] += ` ${cur}`;
+          i++;
+        } else {
+          break;
+        }
+      }
+      blocks.push({
+        kind: "list",
+        ordered: true,
+        items: items.map((item) => parseInline(item, sourceLabel)),
+      });
       continue;
     }
 
     const paraLines = [];
     while (i < lines.length) {
       const cur = lines[i].trim();
-      if (!cur || cur.startsWith("#") || cur.startsWith("- ") || cur.startsWith("|")) {
+      if (!cur || isBlockStarter(cur)) {
         break;
       }
       paraLines.push(cur);
       i++;
     }
-    blocks.push({ kind: "paragraph", inlines: parseInline(paraLines.join(" ")) });
+    blocks.push({ kind: "paragraph", inlines: parseInline(paraLines.join(" "), sourceLabel) });
   }
 
   return { title, blocks };
 }
 
-const privacyDocPath = path.join(repoRoot, "docs", "privacy.md");
-if (!existsSync(privacyDocPath)) {
-  throw new Error(`Missing canonical privacy document: ${privacyDocPath}`);
-}
-const privacyData = parsePrivacyMarkdown(readFileSync(privacyDocPath, "utf8"));
-const generatedPrivacyPath = path.join(frontendDir, "src", "lib", "generated-privacy.ts");
-const nextPrivacyContent = `// Auto-generated by scripts/sync-meta.mjs from docs/privacy.md
-export type InlineNode =
-  | { kind: "text"; value: string }
-  | { kind: "bold"; value: string }
-  | { kind: "code"; value: string }
-  | { kind: "link"; label: string; href: string };
+function syncMarkdownDoc({ relSource, outFile, exportName, fallbackTitle }) {
+  const srcPath = path.join(repoRoot, relSource);
+  if (!existsSync(srcPath)) {
+    throw new Error(`Missing canonical document: ${srcPath}`);
+  }
+  const parsed = parseDocMarkdown(readFileSync(srcPath, "utf8"), fallbackTitle, relSource);
+  const outPath = path.join(frontendDir, "src", "lib", outFile);
+  const content = `// Auto-generated by scripts/sync-meta.mjs from ${relSource}
+import type { DocContent } from "./doc-types";
 
-export type DocBlock =
-  | { kind: "heading"; text: string }
-  | { kind: "paragraph"; inlines: InlineNode[] }
-  | { kind: "list"; items: InlineNode[][] }
-  | { kind: "table"; headers: string[]; rows: InlineNode[][][] };
-
-export const PRIVACY_DOC: { title: string; blocks: DocBlock[] } = ${JSON.stringify(privacyData, null, 2)};
+export const ${exportName}: DocContent = ${JSON.stringify(parsed, null, 2)};
 `;
-
-const prevPrivacyContent = existsSync(generatedPrivacyPath)
-  ? readFileSync(generatedPrivacyPath, "utf8")
-  : "";
-if (prevPrivacyContent !== nextPrivacyContent) {
-  writeFileSync(generatedPrivacyPath, nextPrivacyContent, "utf8");
+  const prev = existsSync(outPath) ? readFileSync(outPath, "utf8") : "";
+  if (prev !== content) {
+    writeFileSync(outPath, content, "utf8");
+  }
+  return parsed.blocks.length;
 }
+
+const privacyBlocks = syncMarkdownDoc({
+  relSource: "docs/privacy.md",
+  outFile: "generated-privacy.ts",
+  exportName: "PRIVACY_DOC",
+  fallbackTitle: "Privacy & Security",
+});
+
+const gettingStartedBlocks = syncMarkdownDoc({
+  relSource: "docs/getting-started.md",
+  outFile: "generated-getting-started.ts",
+  exportName: "GETTING_STARTED_DOC",
+  fallbackTitle: "Getting Started with Brevox",
+});
 
 const publicDir = path.join(frontendDir, "public");
 const imagesDir = path.join(publicDir, "images");
@@ -218,4 +284,6 @@ for (const assetName of [
   }
 }
 
-console.log(`Synced Brevox metadata: v${version} (${privacyData.blocks.length} privacy blocks)`);
+console.log(
+  `Synced Brevox metadata: v${version} (privacy: ${privacyBlocks} blocks, getting-started: ${gettingStartedBlocks} blocks)`,
+);

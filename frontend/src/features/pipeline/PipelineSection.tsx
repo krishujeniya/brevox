@@ -1,6 +1,7 @@
 "use client";
 
 import Image from "next/image";
+import Link from "next/link";
 import { useEffect, useRef, useState } from "react";
 import { ArrowUpRight, RotateCcw } from "lucide-react";
 import { Reveal } from "@/components/Reveal";
@@ -73,15 +74,13 @@ export function PipelineSection() {
               >
                 Download {VERSION_LABEL}
               </button>
-              <a
+              <Link
                 href={LINKS.gettingStarted}
-                target="_blank"
-                rel="noopener noreferrer"
                 className="inline-flex shrink-0 items-center gap-1.5 whitespace-nowrap rounded-full border border-[#333333] bg-[#0f0f0f] px-6 py-3 text-sm font-medium text-[#f4f4f5] transition-all hover:-translate-y-px hover:border-white"
               >
                 <span>Getting Started</span>
                 <ArrowUpRight className="h-4 w-4" aria-hidden="true" />
-              </a>
+              </Link>
             </div>
           </div>
 
