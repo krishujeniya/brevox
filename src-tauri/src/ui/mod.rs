@@ -65,11 +65,11 @@ fn phase_icon(phase: &str) -> Image<'static> {
     Image::new_owned(rgba, size as u32, size as u32)
 }
 
-/// Compact square dimensions for the small round `B` pill button.
-pub const PILL_SIZE: f64 = 36.0;
+/// Compact square dimensions for the micro round `B` glass pill button.
+pub const PILL_SIZE: f64 = 30.0;
 
 /// Margin (logical px) keeping the round pill clear of screen edges.
-pub const PILL_MARGIN: f64 = 20.0;
+pub const PILL_MARGIN: f64 = 16.0;
 
 /// Compute logical top-left `(x, y)` placing a `size × size` pill at the
 /// bottom-right corner of a monitor work area given in physical pixels.
@@ -490,35 +490,35 @@ mod tests {
 
     #[test]
     fn pill_is_compact_round_button_size() {
-        const { assert!(PILL_SIZE >= 32.0 && PILL_SIZE <= 40.0) };
+        const { assert!(PILL_SIZE >= 26.0 && PILL_SIZE <= 36.0) };
     }
 
     #[test]
     fn pill_bottom_right_position_handles_1x_hidpi_and_offsets() {
-        // 1920x1080 at 1x -> (1920 - 36 - 20, 1080 - 36 - 20) = (1864, 1024).
-        let (x, y) = pill_bottom_right_position(0, 0, 1920, 1080, 1.0, 36.0, 20.0);
-        assert_eq!((x, y), (1864.0, 1024.0));
+        // 1920x1080 at 1x -> (1920 - 30 - 16, 1080 - 30 - 16) = (1874, 1034).
+        let (x, y) = pill_bottom_right_position(0, 0, 1920, 1080, 1.0, 30.0, 16.0);
+        assert_eq!((x, y), (1874.0, 1034.0));
 
         // 3840x2160 at 2x with offset work area (top bar + secondary monitor).
-        let (hx, hy) = pill_bottom_right_position(3840, 64, 3840, 2096, 2.0, 36.0, 20.0);
-        assert_eq!((hx, hy), (1920.0 + 1864.0, 32.0 + 992.0));
+        let (hx, hy) = pill_bottom_right_position(3840, 64, 3840, 2096, 2.0, 30.0, 16.0);
+        assert_eq!((hx, hy), (1920.0 + 1874.0, 32.0 + 1002.0));
     }
 
     #[test]
     fn pill_bottom_right_position_clamps_small_work_area_and_bad_scale() {
         // Tiny work area clamps to origin rather than going negative.
         assert_eq!(
-            pill_bottom_right_position(10, 20, 30, 30, 1.0, 36.0, 20.0),
+            pill_bottom_right_position(10, 20, 30, 30, 1.0, 30.0, 16.0),
             (10.0, 20.0)
         );
         // Zero / non-finite scale falls back safely to 1.0.
         assert_eq!(
-            pill_bottom_right_position(0, 0, 1000, 800, 0.0, 36.0, 20.0),
-            (944.0, 744.0)
+            pill_bottom_right_position(0, 0, 1000, 800, 0.0, 30.0, 16.0),
+            (954.0, 754.0)
         );
         assert_eq!(
-            pill_bottom_right_position(0, 0, 1000, 800, f64::NAN, 36.0, 20.0),
-            (944.0, 744.0)
+            pill_bottom_right_position(0, 0, 1000, 800, f64::NAN, 30.0, 16.0),
+            (954.0, 754.0)
         );
     }
 

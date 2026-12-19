@@ -1,13 +1,13 @@
-// Pill UI: small round `B` monogram button, always-on-top, non-focusable.
+// Pill UI: micro smoked-glass round `B` button, always-on-top, non-focusable.
 // Click toggles dictation; right-click cancels. Hover tooltip & screen-reader
 // live region carry phase/mode/error/partial text without cluttering the UI.
 
 import { invoke, listen, isTauri } from "./api.js";
 import type { DaemonSnapshot } from "./types.js";
 
-// Original high-contrast retro-serif `B` vector monogram (zero external fonts).
-const MONOGRAM_B_SVG = `<svg class="b-mark" viewBox="0 0 32 32" width="22" height="22" aria-hidden="true" focusable="false">
-  <path fill-rule="evenodd" d="M5.6 4.6H18.2C23.0 4.6 25.4 6.7 25.4 10.0C25.4 12.8 23.4 14.7 19.6 15.2C24.2 15.7 26.6 17.9 26.6 21.4C26.6 25.3 23.6 27.4 18.0 27.4H5.6V26.2C8.0 26.0 9.0 25.1 9.0 22.9V9.1C9.0 6.9 8.0 6.0 5.6 5.8V4.6ZM14.2 6.0V14.5H16.6C19.2 14.5 20.5 13.0 20.5 10.2C20.5 7.4 19.2 6.0 16.5 6.0H14.2ZM14.2 15.9V26.0H17.2C20.2 26.0 21.6 24.4 21.6 21.0C21.6 17.6 20.0 15.9 16.9 15.9H14.2Z" />
+// Original sculpted high-contrast retro-serif `B` monogram (zero external fonts).
+const MONOGRAM_B_SVG = `<svg class="b-mark" viewBox="0 0 32 32" width="19" height="19" aria-hidden="true" focusable="false">
+  <path fill-rule="evenodd" d="M5.0 4.5H17.8C22.9 4.5 25.0 6.5 25.0 9.8C25.0 12.6 23.1 14.5 18.8 15.0C23.9 15.5 26.8 17.8 26.8 21.6C26.8 25.5 23.6 27.6 17.6 27.6H5.0V26.4C7.7 26.2 9.0 25.2 9.0 22.8V9.2C9.0 6.8 7.7 5.8 5.0 5.6V4.5ZM14.0 5.8V14.3H16.2C19.0 14.3 20.4 12.9 20.4 10.0C20.4 7.1 19.0 5.8 16.2 5.8H14.0ZM14.0 15.7V26.3H17.0C20.2 26.3 21.8 24.6 21.8 21.0C21.8 17.4 20.1 15.7 16.8 15.7H14.0Z" />
 </svg>`;
 
 export async function mountPill(): Promise<void> {
