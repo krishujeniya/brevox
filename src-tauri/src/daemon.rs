@@ -616,6 +616,7 @@ impl Daemon {
                     .map_err(|e| e.to_string())?
             };
             let win = platform::active_window(&terminal_overrides(&cfg));
+            let original = transcript.clone();
             let req = StructureRequest {
                 transcript,
                 mode,
@@ -626,11 +627,12 @@ impl Daemon {
                     None
                 },
             };
-            client
+            let structured = client
                 .structure(&req)
                 .await
                 .map_err(|e| e.to_string())?
-                .prompt
+                .prompt;
+            append_original_transcript(&structured, &original)
         } else {
             // Clean Dictation: SMART transcript is final.
             transcript
@@ -704,6 +706,20 @@ fn join_transcript_parts(prefix: &str, suffix: &str) -> String {
         (p, "") => p.to_string(),
         (p, s) => format!("{p} {s}"),
     }
+}
+
+/// Append the scrubbed original recognized transcript below a Stage 2 prompt,
+/// omitting it when empty or unchanged (e.g. greetings/fragments).
+fn append_original_transcript(structured: &str, original: &str) -> String {
+    let s = structured.trim();
+    let o = original.trim();
+    if o.is_empty() || s.eq_ignore_ascii_case(o) {
+        return s.to_string();
+    }
+    if s.is_empty() {
+        return o.to_string();
+    }
+    format!("{s}\n\nOriginal transcript:\n{o}")
 }
 
 enum SessionOutcome {
@@ -1001,6 +1017,26 @@ mod tests {
         assert_eq!(join_transcript_parts("hello", ""), "hello");
         assert_eq!(join_transcript_parts("hello", "world"), "hello world");
         assert_eq!(join_transcript_parts("  ", "  "), "");
+    }
+
+    #[test]
+    fn append_original_transcript_includes_exact_text_and_skips_duplicates() {
+        let got = append_original_transcript(
+            "Task: Fix auth bug in `login.rs`.",
+            "fix the auth bug in login.rs please",
+        );
+        assert_eq!(
+            got,
+            "Task: Fix auth bug in `login.rs`.\n\n\
+             Original transcript:\nfix the auth bug in login.rs please"
+        );
+        assert_eq!(append_original_transcript("Hello", "hello"), "Hello");
+        assert_eq!(append_original_transcript("Task: X", "   "), "Task: X");
+        assert_eq!(append_original_transcript("   ", "raw text"), "raw text");
+        assert_eq!(
+            append_original_transcript("Use [REDACTED].", "set key [REDACTED]"),
+            "Use [REDACTED].\n\nOriginal transcript:\nset key [REDACTED]"
+        );
     }
 
     #[test]

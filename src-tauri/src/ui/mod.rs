@@ -65,9 +65,12 @@ fn phase_icon(phase: &str) -> Image<'static> {
     Image::new_owned(rgba, size as u32, size as u32)
 }
 
-/// Create the always-on-top, non-focusable pill window, bottom-center.
+/// Compact square dimensions for the round mic-icon-only pill button.
+pub const PILL_SIZE: f64 = 48.0;
+
+/// Create the always-on-top, non-focusable round mic button, bottom-center.
 pub fn create_pill(app: &AppHandle) -> tauri::Result<()> {
-    let (w, h) = (300.0f64, 56.0f64);
+    let (w, h) = (PILL_SIZE, PILL_SIZE);
     // Position: bottom-center of the primary monitor work area.
     let mut x = 100.0f64;
     let mut y = 100.0f64;
@@ -81,6 +84,7 @@ pub fn create_pill(app: &AppHandle) -> tauri::Result<()> {
         .inner_size(w, h)
         .position(x, y)
         .decorations(false)
+        .transparent(true)
         .always_on_top(true)
         .skip_taskbar(true)
         .resizable(false)
@@ -295,6 +299,11 @@ mod tests {
     #[test]
     fn pill_is_never_focusable() {
         const { assert!(!PILL_FOCUSABLE) };
+    }
+
+    #[test]
+    fn pill_is_compact_round_button_size() {
+        const { assert!(PILL_SIZE > 0.0 && PILL_SIZE <= 56.0) };
     }
 
     #[test]
