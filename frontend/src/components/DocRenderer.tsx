@@ -66,7 +66,7 @@ export function DocRenderer({ doc, sourceLabel, sourceUrl }: DocRendererProps) {
         id="main-content"
         className="studio-grid-light min-h-dvh bg-[var(--bg-light)] pt-28 pb-20 text-[var(--ink-dark)] sm:pt-32 sm:pb-24"
       >
-        <article className="mx-auto max-w-[820px] px-5 sm:px-8">
+        <article className="mx-auto max-w-[920px] px-5 sm:px-8">
           <Link
             href="/"
             className="mb-8 inline-flex items-center gap-1.5 whitespace-nowrap rounded-full border border-[var(--line-light)] bg-white px-4 py-1.5 text-xs font-medium text-[#050505] transition-colors hover:border-[#050505]"
