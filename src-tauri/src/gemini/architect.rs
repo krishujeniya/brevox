@@ -2,19 +2,19 @@
 //!
 //! thinking_level "minimal", NO temperature/top_p/top_k (deprecated
 //! 2026-07-21), hard 400-token output cap, model IDs validated at startup
-//! via GET /v1beta/models. Shared ~700-token system prefix is served via
-//! explicit context caching; per-mode suffix appended per call.
-//! Zero-invention contract lives in the system prefix.
+//! via GET /v1beta/models. Shared ~220-token system prefix relies on
+//! implicit caching (never explicit cachedContents); per-mode suffix
+//! appended per call. Zero-invention contract lives in the system prefix.
 
 use std::collections::HashSet;
-use std::time::Duration;
+use std::time::{Duration, Instant};
 
 use serde::Deserialize;
 
 use crate::gemini::{API_BASE, MODEL_ARCHITECT, STAGE2_MAX_OUTPUT_TOKENS};
 use crate::modes::Mode;
 
-/// Shared system prefix (~700 tokens) enforcing the zero-buzz contract.
+/// Shared system prefix (~220 tokens) enforcing the zero-invention contract.
 pub const SYSTEM_PREFIX: &str = "You are Brevox Stage 2, a strict prompt-structuring engine.\n\
 Rules:\n\
 1. Grounding: restructure ONLY facts present in Transcript. Never invent requirements, files, parent directories, edge cases, assumptions, or placeholder lines like 'None provided' or 'Unspecified'. Omit any template section that has no facts in Transcript.\n\
@@ -43,13 +43,12 @@ pub struct StructureResponse {
 /// Stage 2 client handle.
 pub struct ArchitectClient {
     http: reqwest::Client,
+    base_url: String,
     api_key: String,
     /// Model ID used for structuring (defaults to MODEL_ARCHITECT).
     pub model: String,
     /// Model IDs confirmed present via GET /v1beta/models.
     available_models: HashSet<String>,
-    /// Cached-content resource name for the shared prefix, if created.
-    cached_prefix: Option<String>,
 }
 
 impl ArchitectClient {
@@ -62,20 +61,31 @@ impl ArchitectClient {
     /// Create a client for a model ID already validated at startup, skipping
     /// the extra `/v1beta/models` round-trip per utterance.
     pub fn new_with_model(api_key: String, model: String) -> Result<Self, ArchitectError> {
-        let model = model.trim_start_matches("models/").to_string();
         let http = reqwest::Client::builder()
             .timeout(Duration::from_secs(30))
             .build()
             .map_err(|e| ArchitectError::Http(e.to_string()))?;
+        Ok(Self::with_client(http, api_key, model))
+    }
+
+    /// Create a client reusing a caller-owned `reqwest::Client` connection pool.
+    pub fn with_client(http: reqwest::Client, api_key: String, model: String) -> Self {
+        let model = model.trim_start_matches("models/").to_string();
         let mut available_models = HashSet::new();
         available_models.insert(model.clone());
-        Ok(Self {
+        Self {
             http,
+            base_url: API_BASE.to_string(),
             api_key,
             model,
             available_models,
-            cached_prefix: None,
-        })
+        }
+    }
+
+    #[cfg(test)]
+    fn with_base_url(mut self, base_url: impl Into<String>) -> Self {
+        self.base_url = base_url.into();
+        self
     }
 
     /// Connect with an explicit Stage 2 model override.
@@ -83,17 +93,26 @@ impl ArchitectClient {
         api_key: String,
         model: String,
     ) -> Result<Self, ArchitectError> {
-        let model = model.trim_start_matches("models/").to_string();
         let http = reqwest::Client::builder()
             .timeout(Duration::from_secs(30))
             .build()
             .map_err(|e| ArchitectError::Http(e.to_string()))?;
+        Self::connect_with_client(http, api_key, model).await
+    }
+
+    /// Connect with a shared `reqwest::Client` and validate the model ID.
+    pub async fn connect_with_client(
+        http: reqwest::Client,
+        api_key: String,
+        model: String,
+    ) -> Result<Self, ArchitectError> {
+        let model = model.trim_start_matches("models/").to_string();
         let mut client = Self {
             http,
+            base_url: API_BASE.to_string(),
             api_key,
             model,
             available_models: HashSet::new(),
-            cached_prefix: None,
         };
         client.refresh_models().await?;
         client.ensure_model(&client.model.clone())?;
@@ -102,7 +121,7 @@ impl ArchitectClient {
 
     /// GET /v1beta/models — refresh the available model ID set.
     pub async fn refresh_models(&mut self) -> Result<(), ArchitectError> {
-        let url = format!("{API_BASE}/v1beta/models?pageSize=200");
+        let url = format!("{}/v1beta/models?pageSize=200", self.base_url);
         let resp = self
             .http
             .get(&url)
@@ -146,35 +165,6 @@ impl ArchitectClient {
         &self.available_models
     }
 
-    /// Create (or reuse) the explicit context cache for the shared prefix.
-    /// Cached tokens bill at ~0.03/M vs ~0.30/M uncached; Gemini requires
-    /// >= 1,024 tokens, so short prefixes skip the call and pass inline.
-    pub async fn ensure_cached_prefix(&mut self) -> Result<(), ArchitectError> {
-        if self.cached_prefix.is_some() || SYSTEM_PREFIX.len() < 3000 {
-            return Ok(());
-        }
-        let url = format!("{API_BASE}/v1beta/cachedContents");
-        let body = serde_json::json!({
-            "model": format!("models/{}", self.model),
-            "systemInstruction": { "parts": [{ "text": SYSTEM_PREFIX }] },
-            "ttl": "3600s",
-        });
-        let resp = self
-            .http
-            .post(&url)
-            .header("x-goog-api-key", &self.api_key)
-            .json(&body)
-            .send()
-            .await
-            .map_err(|e| ArchitectError::Http(e.to_string()))?;
-        if resp.status().is_success() {
-            let v: serde_json::Value = resp.json().await.unwrap_or_default();
-            self.cached_prefix = v.get("name").and_then(|n| n.as_str()).map(String::from);
-        }
-        // Cache creation is an optimization — failure is non-fatal.
-        Ok(())
-    }
-
     /// Structure a transcript according to the active mode.
     pub async fn structure(
         &mut self,
@@ -187,13 +177,16 @@ impl ArchitectClient {
             });
         }
         self.ensure_model(&self.model.clone())?;
-        self.ensure_cached_prefix().await?;
 
-        let url = format!("{API_BASE}/v1beta/models/{}:generateContent", self.model);
-        let body = build_request_body(req, self.cached_prefix.as_deref());
-        // Retry once on transient transport/5xx/429 failure before surfacing error.
+        let started = Instant::now();
+        let url = format!(
+            "{}/v1beta/models/{}:generateContent",
+            self.base_url, self.model
+        );
+        let body = build_request_body(req);
+        // Retry once on transient transport/5xx/429 failure with bounded backoff.
         let mut last_err = None;
-        for attempt in 0..2 {
+        for attempt in 0..2u32 {
             let resp = match self
                 .http
                 .post(&url)
@@ -206,6 +199,7 @@ impl ArchitectClient {
                 Err(e) => {
                     last_err = Some(ArchitectError::Http(e.to_string()));
                     if attempt == 0 {
+                        tokio::time::sleep(retry_backoff(attempt, req.transcript.len())).await;
                         continue;
                     }
                     break;
@@ -217,6 +211,17 @@ impl ArchitectClient {
                     .await
                     .map_err(|e| ArchitectError::Malformed(e.to_string()))?;
                 let prompt = parse_generate_response(&v)?;
+                let (prompt_tokens, output_tokens, cached_tokens) = parse_usage_metadata(&v);
+                // Strictly local debug log — never prompt text, secrets, or PII.
+                tracing::debug!(
+                    model = %self.model,
+                    mode = %req.mode.slug,
+                    latency_ms = started.elapsed().as_millis() as u64,
+                    prompt_tokens,
+                    output_tokens,
+                    cached_tokens,
+                    "stage2_complete"
+                );
                 return Ok(StructureResponse { prompt });
             }
             let status = resp.status();
@@ -229,9 +234,30 @@ impl ArchitectClient {
             if !retryable || attempt == 1 {
                 break;
             }
+            tokio::time::sleep(retry_backoff(attempt, req.transcript.len())).await;
         }
         Err(last_err.unwrap_or_else(|| ArchitectError::Http("stage 2 request failed".into())))
     }
+}
+
+fn retry_backoff(attempt: u32, seed: usize) -> Duration {
+    let base_ms = 250u64.saturating_mul(1u64 << attempt.min(2));
+    let jitter_ms = (seed as u64 % 150) + 1;
+    Duration::from_millis((base_ms + jitter_ms).min(1000))
+}
+
+fn parse_usage_metadata(v: &serde_json::Value) -> (u64, u64, u64) {
+    let u = v.get("usageMetadata");
+    let get = |k: &str| {
+        u.and_then(|m| m.get(k))
+            .and_then(|n| n.as_u64())
+            .unwrap_or(0)
+    };
+    (
+        get("promptTokenCount"),
+        get("candidatesTokenCount"),
+        get("cachedContentTokenCount"),
+    )
 }
 
 fn truncate(s: &str, n: usize) -> String {
@@ -249,12 +275,9 @@ struct ModelEntry {
 }
 
 /// Build the generateContent request body. Pure — unit-tested for the
-/// deprecated-params contract (no temperature/top_p/top_k) and the 400
-/// token cap.
-pub fn build_request_body(
-    req: &StructureRequest,
-    cached_prefix: Option<&str>,
-) -> serde_json::Value {
+/// deprecated-params contract (no temperature/top_p/top_k), implicit caching
+/// (no cachedContent), and the 400-token output cap.
+pub fn build_request_body(req: &StructureRequest) -> serde_json::Value {
     let mut user_text = format!("Mode: {}\n\nTranscript:\n{}", req.mode.slug, req.transcript);
     if let Some(app) = &req.app_name {
         user_text.push_str(&format!(
@@ -266,7 +289,10 @@ pub fn build_request_body(
     }
     user_text.push_str(&format!("\n\nMode instructions: {}", req.mode.suffix));
 
-    let mut body = serde_json::json!({
+    serde_json::json!({
+        "systemInstruction": {
+            "parts": [{ "text": SYSTEM_PREFIX }]
+        },
         "contents": [{
             "role": "user",
             "parts": [{ "text": user_text }]
@@ -275,15 +301,7 @@ pub fn build_request_body(
             "maxOutputTokens": STAGE2_MAX_OUTPUT_TOKENS,
             "thinkingConfig": { "thinkingLevel": "minimal" }
         }
-    });
-    if let Some(cache) = cached_prefix {
-        body["cachedContent"] = serde_json::json!(cache);
-    } else {
-        body["systemInstruction"] = serde_json::json!({
-            "parts": [{ "text": SYSTEM_PREFIX }]
-        });
-    }
-    body
+    })
 }
 
 /// Extract the first candidate text from a generateContent response.
@@ -307,11 +325,20 @@ pub fn parse_generate_response(v: &serde_json::Value) -> Result<String, Architec
 /// Startup validation: fetch /v1beta/models once and check that every
 /// configured model ID exists. Returns the full available list on success.
 pub async fn validate_model_ids(api_key: &str, required: &[String]) -> Result<Vec<String>, String> {
-    let url = format!("{API_BASE}/v1beta/models?pageSize=200");
     let client = reqwest::Client::builder()
         .timeout(Duration::from_secs(20))
         .build()
         .map_err(|e| e.to_string())?;
+    validate_model_ids_with_client(&client, api_key, required).await
+}
+
+/// Same as `validate_model_ids` using a caller-owned HTTP client.
+pub async fn validate_model_ids_with_client(
+    client: &reqwest::Client,
+    api_key: &str,
+    required: &[String],
+) -> Result<Vec<String>, String> {
+    let url = format!("{API_BASE}/v1beta/models?pageSize=200");
     let resp = client
         .get(&url)
         .header("x-goog-api-key", api_key)
@@ -369,33 +396,34 @@ mod tests {
 
     #[test]
     fn request_body_has_no_deprecated_sampling_params() {
-        let body = build_request_body(&req(), None);
+        let body = build_request_body(&req());
         let s = body.to_string();
-        for banned in ["temperature", "topP", "top_p", "topK", "top_k"] {
-            assert!(!s.contains(banned), "found deprecated param {banned}");
+        for banned in [
+            "temperature",
+            "topP",
+            "top_p",
+            "topK",
+            "top_k",
+            "cachedContent",
+        ] {
+            assert!(!s.contains(banned), "found disallowed param {banned}");
         }
     }
 
     #[test]
     fn request_body_caps_output_at_400_and_minimal_thinking() {
-        let body = build_request_body(&req(), None);
+        let body = build_request_body(&req());
         assert_eq!(body["generationConfig"]["maxOutputTokens"], 400);
         assert_eq!(
             body["generationConfig"]["thinkingConfig"]["thinkingLevel"],
             "minimal"
         );
-    }
-
-    #[test]
-    fn request_body_uses_cached_content_when_available() {
-        let body = build_request_body(&req(), Some("cachedContents/abc"));
-        assert_eq!(body["cachedContent"], "cachedContents/abc");
-        assert!(body.get("systemInstruction").is_none());
+        assert!(body.get("systemInstruction").is_some());
     }
 
     #[test]
     fn request_body_includes_mode_suffix_and_app() {
-        let body = build_request_body(&req(), None);
+        let body = build_request_body(&req());
         let text = body["contents"][0]["parts"][0]["text"].as_str().unwrap();
         assert!(text.contains("Mode: architect"));
         assert!(text.contains("Active app: code"));
@@ -403,19 +431,110 @@ mod tests {
     }
 
     #[test]
-    fn fragment_under_two_words_bypasses_stage2() {
-        // Contract: <2 words returns transcript unchanged without a call.
-        // Verified via structure() early-return; here we assert the rule input.
+    fn parse_usage_metadata_extracts_counts_safely() {
+        let v = serde_json::json!({
+            "usageMetadata": {
+                "promptTokenCount": 120,
+                "candidatesTokenCount": 45,
+                "cachedContentTokenCount": 0
+            }
+        });
+        assert_eq!(parse_usage_metadata(&v), (120, 45, 0));
+        assert_eq!(parse_usage_metadata(&serde_json::json!({})), (0, 0, 0));
+    }
+
+    #[tokio::test]
+    async fn structure_bypasses_http_for_single_word_fragment() {
+        let listener = tokio::net::TcpListener::bind("127.0.0.1:0").await.unwrap();
+        let addr = listener.local_addr().unwrap();
+        let mut client = ArchitectClient::new_with_model("k".into(), MODEL_ARCHITECT.into())
+            .unwrap()
+            .with_base_url(format!("http://{addr}"));
         let short = StructureRequest {
-            transcript: "run tests".into(),
+            transcript: "  hello  ".into(),
             ..req()
         };
-        assert_eq!(short.transcript.split_whitespace().count(), 2);
-        let shorter = StructureRequest {
-            transcript: "go".into(),
-            ..req()
-        };
-        assert!(shorter.transcript.split_whitespace().count() < 2);
+        let out = client.structure(&short).await.unwrap();
+        assert_eq!(out.prompt, "hello");
+        // Confirm zero HTTP connections were opened.
+        assert!(
+            tokio::time::timeout(Duration::from_millis(50), listener.accept())
+                .await
+                .is_err()
+        );
+    }
+
+    #[tokio::test]
+    async fn structure_retries_429_then_succeeds() {
+        use tokio::io::{AsyncReadExt, AsyncWriteExt};
+
+        let listener = tokio::net::TcpListener::bind("127.0.0.1:0").await.unwrap();
+        let addr = listener.local_addr().unwrap();
+        let server = tokio::spawn(async move {
+            for attempt in 0..2 {
+                let (mut sock, _) = listener.accept().await.unwrap();
+                let mut buf = vec![0u8; 8192];
+                let _ = sock.read(&mut buf).await.unwrap();
+                let resp = if attempt == 0 {
+                    "HTTP/1.1 429 Too Many Requests\r\nContent-Length: 2\r\nConnection: close\r\n\r\n{}"
+                        .to_string()
+                } else {
+                    let body = serde_json::json!({
+                        "candidates": [{
+                            "content": { "parts": [{ "text": "## Objective\nDone" }] }
+                        }],
+                        "usageMetadata": {
+                            "promptTokenCount": 50,
+                            "candidatesTokenCount": 6
+                        }
+                    })
+                    .to_string();
+                    format!(
+                        "HTTP/1.1 200 OK\r\nContent-Type: application/json\r\nContent-Length: {}\r\nConnection: close\r\n\r\n{body}",
+                        body.len()
+                    )
+                };
+                sock.write_all(resp.as_bytes()).await.unwrap();
+            }
+        });
+        let mut client = ArchitectClient::new_with_model("k".into(), MODEL_ARCHITECT.into())
+            .unwrap()
+            .with_base_url(format!("http://{addr}"));
+        let out = client.structure(&req()).await.unwrap();
+        assert_eq!(out.prompt, "## Objective\nDone");
+        server.await.unwrap();
+    }
+
+    #[tokio::test]
+    async fn structure_surfaces_http_error_after_two_500s() {
+        use tokio::io::{AsyncReadExt, AsyncWriteExt};
+
+        let listener = tokio::net::TcpListener::bind("127.0.0.1:0").await.unwrap();
+        let addr = listener.local_addr().unwrap();
+        let server = tokio::spawn(async move {
+            for _ in 0..2 {
+                let (mut sock, _) = listener.accept().await.unwrap();
+                let mut buf = vec![0u8; 8192];
+                let _ = sock.read(&mut buf).await.unwrap();
+                let resp = "HTTP/1.1 500 Internal Server Error\r\nContent-Length: 4\r\nConnection: close\r\n\r\nboom";
+                sock.write_all(resp.as_bytes()).await.unwrap();
+            }
+        });
+        let mut client = ArchitectClient::new_with_model("k".into(), MODEL_ARCHITECT.into())
+            .unwrap()
+            .with_base_url(format!("http://{addr}"));
+        let err = client.structure(&req()).await.unwrap_err();
+        assert!(matches!(err, ArchitectError::Http(m) if m.contains("500")));
+        server.await.unwrap();
+    }
+
+    #[tokio::test]
+    async fn structure_rejects_unknown_model_before_http() {
+        let mut client =
+            ArchitectClient::new_with_model("k".into(), MODEL_ARCHITECT.into()).unwrap();
+        client.available_models.clear();
+        let err = client.structure(&req()).await.unwrap_err();
+        assert!(matches!(err, ArchitectError::UnknownModel { .. }));
     }
 
     #[test]
@@ -460,7 +579,7 @@ mod tests {
     fn request_body_marks_active_app_as_destination_only() {
         let mut r = req();
         r.window_title = None;
-        let body = build_request_body(&r, None);
+        let body = build_request_body(&r);
         let text = body["contents"][0]["parts"][0]["text"].as_str().unwrap();
         assert!(text.contains("paste destination UI only"));
         assert!(!text.contains("Window title:"));
