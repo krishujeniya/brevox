@@ -116,25 +116,11 @@ jobs:
       - uses: actions/setup-node@v7
         with:
           node-version: 24
+          cache: npm
+          cache-dependency-path: frontend/package-lock.json
 
-      - name: Install website deps (bootstrap lockfile on ci/* if absent)
-        id: deps
-        run: |
-          if [ -f frontend/package-lock.json ]; then
-            echo "generated=false" >> "$GITHUB_OUTPUT"
-            npm --prefix frontend ci
-          else
-            echo "generated=true" >> "$GITHUB_OUTPUT"
-            npm --prefix frontend install --no-audit --no-fund
-          fi
-
-      - name: Upload generated package-lock.json
-        if: steps.deps.outputs.generated == 'true'
-        uses: actions/upload-artifact@v7
-        with:
-          name: frontend-package-lock
-          path: frontend/package-lock.json
-          retention-days: 1
+      - name: Install website deps
+        run: npm --prefix frontend ci
 
       - name: Website typecheck
         run: npm --prefix frontend run typecheck
