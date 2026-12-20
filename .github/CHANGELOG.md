@@ -3,6 +3,12 @@
 All notable changes to Brevox are documented here.
 Format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
+## [0.1.4] — 2026-12-20
+
+### Fixed
+
+- Windows NSIS installer now registers `brevox.exe` under `App Paths` (HKCU, no admin), so `Win+R` → `brevox` and shell launches resolve the app; the entry is removed on uninstall. `.msi` builds are unchanged (NSIS hooks only)
+
 ## [0.1.3] — 2026-12-20
 
 ### Added

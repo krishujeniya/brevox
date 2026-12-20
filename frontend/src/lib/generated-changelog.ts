@@ -24,6 +24,66 @@ export const CHANGELOG_DOC: DocContent = {
     },
     {
       "kind": "heading",
+      "text": "[0.1.4] — 2026-12-20"
+    },
+    {
+      "kind": "heading",
+      "text": "Fixed"
+    },
+    {
+      "kind": "list",
+      "ordered": false,
+      "items": [
+        [
+          {
+            "kind": "text",
+            "value": "Windows NSIS installer now registers "
+          },
+          {
+            "kind": "code",
+            "value": "brevox.exe"
+          },
+          {
+            "kind": "text",
+            "value": " under "
+          },
+          {
+            "kind": "code",
+            "value": "App Paths"
+          },
+          {
+            "kind": "text",
+            "value": " (HKCU, no admin), so "
+          },
+          {
+            "kind": "code",
+            "value": "Win+R"
+          },
+          {
+            "kind": "text",
+            "value": " → "
+          },
+          {
+            "kind": "code",
+            "value": "brevox"
+          },
+          {
+            "kind": "text",
+            "value": " and shell launches resolve the app; the entry is removed on uninstall. "
+          },
+          {
+            "kind": "code",
+            "value": ".msi"
+          },
+          {
+            "kind": "text",
+            "value": " builds are unchanged (NSIS hooks only)"
+          }
+        ]
+      ]
+    },
+    {
+      "kind": "heading",
       "text": "[0.1.3] — 2026-12-20"
     },
     {
