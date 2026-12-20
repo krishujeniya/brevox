@@ -286,15 +286,16 @@ export function OriginalHome() {
         s1InteractiveRef.current.classList.toggle("is-inert", s1Inert);
       }
 
-      // Pure function of p: Wipe 2 swaps S2 <-> S3 strictly inside closed doors (p = 0.375).
+      // Scenes 1/2/4/5 stay pre-warmed off-screen; wipes stay mounted with opacity:0 outside windows
+      // (zero visibility-flip stalls on fast flicks, zero 48px shadow leak).
       setWipeActive(0, w1Ref.current, p >= 0.088 && p <= 0.162);
-      setSceneActive(1, p >= 0.088 && p < 0.375);
+      setSceneActive(1, p >= 0.02 && p < 0.375);
       setWipeActive(1, w2Ref.current, p >= 0.338 && p <= 0.412);
-      setSceneActive(2, p >= 0.375 && p < 0.652);
+      setSceneActive(2, p >= 0.375 && p < 0.72);
       setWipeActive(2, w3Ref.current, p >= 0.578 && p <= 0.652);
-      setSceneActive(3, p >= 0.578 && p < 0.872);
+      setSceneActive(3, p >= 0.50 && p < 0.94);
       setWipeActive(3, w4Ref.current, p >= 0.798 && p <= 0.872);
-      setSceneActive(4, p >= 0.798);
+      setSceneActive(4, p >= 0.72);
 
       applyCopyBeatState(0, bandFade(p, 0.165, 0.2, 0.305, 0.338));
       applyCopyBeatState(1, bandFade(p, 0.415, 0.45, 0.545, 0.578));
@@ -417,10 +418,12 @@ export function OriginalHome() {
       jumpRafId = requestAnimationFrame(stepJump);
     };
 
+    // Immediate 0-frame-lag scroll sync (no rAF delay on fast wheel/trackpad/scrollbar flicks).
     const onScroll = () => {
       targetP = computeTargetP();
+      currentP = targetP;
       bumpScrollActivity();
-      schedule();
+      render(currentP, pointerX, pointerY, false);
     };
 
     const onUserScrollIntent = () => {

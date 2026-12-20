@@ -151,7 +151,7 @@
   will-change: opacity;
   pointer-events: none;
   border-bottom: 1px solid transparent;
-  transition: background-color 200ms var(--ease-out-expo), color 200ms var(--ease-out-expo), border-color 200ms var(--ease-out-expo);
+  transition: background-color 140ms var(--ease-out-expo), color 140ms var(--ease-out-expo), border-color 140ms var(--ease-out-expo);
 }
 
 #corner-header.is-visible {
@@ -194,7 +194,7 @@
   font-weight: 700;
   font-size: 11px;
   letter-spacing: 0;
-  transition: background-color 200ms var(--ease-out-expo), color 200ms var(--ease-out-expo);
+  transition: background-color 140ms var(--ease-out-expo), color 140ms var(--ease-out-expo);
 }
 
 #corner-header.is-light-scene .hdr-pill-badge {
@@ -231,7 +231,7 @@
   font-size: 12px;
   font-weight: 500;
   white-space: nowrap;
-  transition: transform 180ms ease, opacity 180ms ease, background-color 200ms var(--ease-out-expo), color 200ms var(--ease-out-expo);
+  transition: transform 180ms ease, opacity 180ms ease, background-color 140ms var(--ease-out-expo), color 140ms var(--ease-out-expo);
 }
 
 .hdr-cta:hover {
@@ -280,7 +280,7 @@
   align-items: flex-end;
   gap: 10px;
   will-change: opacity;
-  transition: opacity 200ms var(--ease-out-expo);
+  transition: opacity 140ms var(--ease-out-expo);
 }
 
 @media (min-width: 960px) {
@@ -301,7 +301,7 @@
   font-size: 10px;
   letter-spacing: 0.08em;
   text-transform: uppercase;
-  transition: color 200ms var(--ease-out-expo);
+  transition: color 140ms var(--ease-out-expo);
 }
 
 .rail-label {
@@ -408,8 +408,8 @@
 .z-scene { z-index: 1; }
 .z-mid   { z-index: 3; }
 .z-near  { z-index: 4; }
-.z-wipe  { z-index: 12; position: absolute; inset: 0; pointer-events: none; visibility: hidden; }
-.z-wipe.is-active { visibility: visible; }
+.z-wipe  { z-index: 12; position: absolute; inset: 0; pointer-events: none; opacity: 0; }
+.z-wipe.is-active { opacity: 1; }
 
 /* =====================================================================
    PURE-CSS ARCHITECTURAL SCENES (zero SVGs, zero double-painted rects)
@@ -1019,13 +1019,12 @@
   right: 0;
   bottom: 0;
   left: 0;
-  overflow-y: auto;
-  scrollbar-width: none;
+  overflow: visible;
   display: flex;
   flex-direction: column;
   justify-content: center;
   justify-content: safe center;
-  padding: 16px clamp(14px, 4vw, 28px);
+  padding: 12px clamp(12px, 3.8vw, 24px);
   contain: layout style;
   --beat-in-u: 0;
   --beat-out-u: 0;
@@ -1044,17 +1043,22 @@
   backface-visibility: hidden;
 }
 
-.copy-beat::-webkit-scrollbar {
-  display: none;
-}
-
 .copy-beat > * {
   min-width: 0;
   max-width: 100%;
 }
 
 .copy-beat.is-visible { visibility: visible; }
-.copy-beat.is-interactive { pointer-events: auto; }
+.copy-beat.is-interactive .btn-pill,
+.copy-beat.is-interactive .pipeline-replay,
+.copy-beat.is-interactive .mode-row,
+.copy-beat.is-interactive .alt-formats-link,
+.copy-beat.is-interactive .finale-links a,
+.copy-beat.is-interactive .pipeline-card,
+.copy-beat.is-interactive .modes-panel,
+.copy-beat.is-interactive .privacy-vault {
+  pointer-events: auto;
+}
 
 #copy-2 {
   --beat-in-u: clamp(0, calc((var(--p) - 0.165) / 0.035), 1);
@@ -1525,7 +1529,9 @@
 .site-footer {
   position: relative;
   z-index: 30;
-  contain: layout style;
+  contain: layout style paint;
+  content-visibility: auto;
+  contain-intrinsic-size: 0 420px;
   background: var(--bg-dark);
   color: var(--ink-light);
   border-top: 1px solid var(--line-light);
