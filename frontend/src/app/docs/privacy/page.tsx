@@ -25,7 +25,6 @@ export default function DocsPrivacyPage() {
   return (
     <DocRenderer
       doc={PRIVACY_DOC}
-      sectionLabel="Docs · Privacy & Security"
       activeHref="/docs/privacy"
     />
   );

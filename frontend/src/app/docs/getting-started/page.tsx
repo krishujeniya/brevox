@@ -25,7 +25,6 @@ export default function DocsGettingStartedPage() {
   return (
     <DocRenderer
       doc={GETTING_STARTED_DOC}
-      sectionLabel="Docs · Getting Started"
       activeHref="/docs/getting-started"
     />
   );

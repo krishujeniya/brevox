@@ -55,7 +55,6 @@ function renderInlines(nodes: InlineNode[], keyPrefix: string) {
 type DocRendererProps = {
   doc: DocContent;
   activeHref: string;
-  sectionLabel?: string;
 };
 
 export function DocRenderer({ doc, activeHref }: DocRendererProps) {
@@ -139,8 +138,11 @@ export function DocRenderer({ doc, activeHref }: DocRendererProps) {
                     <table className="w-full min-w-[520px] border-collapse text-left text-[13.5px]">
                       <thead>
                         <tr className="border-b border-[#050505] font-mono text-[11px] uppercase tracking-[0.08em] text-[#525252]">
-                          {block.headers.map((header) => (
-                            <th key={header} className="px-3 py-2.5 font-medium first:pl-0">
+                          {block.headers.map((header, hIdx) => (
+                            <th
+                              key={`${key}-h-${hIdx}`}
+                              className="px-3 py-2.5 font-medium first:pl-0"
+                            >
                               {header}
                             </th>
                           ))}

@@ -6,19 +6,21 @@ import { fileURLToPath } from "node:url";
 const here = path.dirname(fileURLToPath(import.meta.url));
 const outDir = path.resolve(here, "..", "out");
 
-function walkHtmlFiles(dir) {
+function walkFiles(dir, ext) {
   const results = [];
   for (const entry of readdirSync(dir)) {
     const full = path.join(dir, entry);
     const st = statSync(full);
     if (st.isDirectory()) {
-      results.push(...walkHtmlFiles(full));
-    } else if (entry.endsWith(".html")) {
+      results.push(...walkFiles(full, ext));
+    } else if (entry.endsWith(ext)) {
       results.push(full);
     }
   }
   return results;
 }
+
+const htmlFiles = walkFiles(outDir, ".html").sort();
 
 const NON_EXEC_TYPES = new Set([
   "application/ld+json",
@@ -146,7 +148,6 @@ function buildCsp(scriptHashes) {
   return csp;
 }
 
-const htmlFiles = walkHtmlFiles(outDir).sort();
 if (htmlFiles.length === 0) {
   throw new Error(`No HTML files found in ${outDir}`);
 }
@@ -204,6 +205,32 @@ for (const [rel, hashes] of routeHashes.entries()) {
 const overridesSection =
   overrideBlocks.length > 0 ? `\n${overrideBlocks.join("\n\n")}\n` : "";
 
+// Cache rules for extensionless routes and .txt RSC payloads — /*​.html only
+// matches literal ".html" requests, and Pages matches rules on the request path.
+const cachePaths = new Set();
+for (const rel of routeHashes.keys()) {
+  if (rel.startsWith("_not-found")) continue;
+  if (rel === "index.html") continue;
+  if (rel.endsWith("/index.html")) {
+    cachePaths.add(`/${rel.slice(0, -"/index.html".length)}`);
+  } else if (rel.endsWith(".html")) {
+    cachePaths.add(`/${rel.slice(0, -".html".length)}`);
+  } else {
+    cachePaths.add(`/${rel}`);
+  }
+}
+for (const file of walkFiles(outDir, ".txt")) {
+  const rel = path.relative(outDir, file).split(path.sep).join("/");
+  if (rel.startsWith("_not-found")) continue;
+  cachePaths.add(`/${rel}`);
+}
+// These already carry explicit long-cache rules below.
+for (const p of ["/llms.txt", "/robots.txt", "/sitemap.xml"]) cachePaths.delete(p);
+const cacheBlocks = [...cachePaths]
+  .sort()
+  .map((p) => `${p}\n  Cache-Control: public, max-age=0, must-revalidate`);
+const cacheSection = `\n${cacheBlocks.join("\n\n")}\n`;
+
 const headersFile = `/*
   X-Content-Type-Options: nosniff
   X-Frame-Options: DENY
@@ -211,8 +238,7 @@ const headersFile = `/*
   Permissions-Policy: camera=(), microphone=(), geolocation=(), payment=()
   Strict-Transport-Security: max-age=31536000; includeSubDomains
   Content-Security-Policy: ${defaultCsp}
-${overridesSection}
-/*.html
+${overridesSection}${cacheSection}/*.html
   Cache-Control: public, max-age=0, must-revalidate
 
 /

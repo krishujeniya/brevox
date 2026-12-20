@@ -25,7 +25,8 @@ export function CopyButton({
   }, []);
 
   async function handleCopy() {
-    await copyTextToClipboard(text);
+    const ok = await copyTextToClipboard(text);
+    if (!ok) return;
     setCopied(true);
     if (timerRef.current !== null) clearTimeout(timerRef.current);
     timerRef.current = setTimeout(() => setCopied(false), 1600);

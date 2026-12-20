@@ -8,11 +8,7 @@ import { LINKS } from "@/lib/site-data";
 
 export function SiteHeader() {
   const pathname = usePathname() || "";
-  const isDocsRoute =
-    pathname === "/docs" ||
-    pathname.startsWith("/docs/") ||
-    pathname === "/privacy" ||
-    pathname === "/getting-started";
+  const isDocsRoute = pathname === "/docs" || pathname.startsWith("/docs/");
   const [isDark, setIsDark] = useState(false);
 
   useEffect(() => {

@@ -137,14 +137,13 @@ jobs:
       - name: Verify static export & strict CSP
         run: |
           set -euo pipefail
-          for f in index.html docs.html docs/getting-started.html docs/usage.html docs/troubleshooting.html docs/privacy.html privacy.html getting-started.html 404.html _headers robots.txt sitemap.xml manifest.webmanifest llms.txt favicon.png og-image.png images/brevox-how-it-works.png images/brevox-logo-dark.png images/brevox-logo-light.png; do
+          for f in index.html docs.html docs/getting-started.html docs/usage.html docs/troubleshooting.html docs/privacy.html 404.html _headers robots.txt sitemap.xml manifest.webmanifest llms.txt favicon.png og-image.png images/brevox-how-it-works.png images/brevox-logo-dark.png images/brevox-logo-light.png; do
             test -f "frontend/out/${f}" || { echo "Missing frontend/out/${f}" >&2; exit 1; }
           done
-          grep -q "generativelanguage.googleapis.com" frontend/out/privacy.html
           grep -q "generativelanguage.googleapis.com" frontend/out/docs/privacy.html
-          grep -q "RAM ring buffer" frontend/out/privacy.html
-          grep -q "brevox/scripts/install.sh" frontend/out/getting-started.html
-          grep -q "brevox/scripts/install.ps1" frontend/out/getting-started.html
+          grep -q "RAM ring buffer" frontend/out/docs/privacy.html
+          grep -q "brevox/scripts/install.sh" frontend/out/docs/getting-started.html
+          grep -q "brevox/scripts/install.ps1" frontend/out/docs/getting-started.html
           grep -q "Prompt modes" frontend/out/docs/usage.html
           grep -q "brevox --diagnose" frontend/out/docs/troubleshooting.html
           if grep -Eq "github\.com/krishujeniya/brevox/(tree|blob)/main/docs" frontend/out/index.html frontend/out/docs.html; then

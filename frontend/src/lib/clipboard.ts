@@ -1,4 +1,4 @@
-function fallbackCopy(value: string): void {
+function fallbackCopy(value: string): boolean {
   const ta = document.createElement("textarea");
   ta.value = value;
   ta.setAttribute("readonly", "");
@@ -6,15 +6,17 @@ function fallbackCopy(value: string): void {
   ta.style.opacity = "0";
   document.body.appendChild(ta);
   ta.select();
+  let ok = false;
   try {
-    document.execCommand("copy");
+    ok = document.execCommand("copy");
   } catch {
-    // Clipboard blocked; callers keep default state gracefully.
+    ok = false;
   }
   document.body.removeChild(ta);
+  return ok;
 }
 
-export async function copyTextToClipboard(text: string): Promise<void> {
+export async function copyTextToClipboard(text: string): Promise<boolean> {
   try {
     if (
       typeof navigator !== "undefined" &&
@@ -22,10 +24,10 @@ export async function copyTextToClipboard(text: string): Promise<void> {
       typeof navigator.clipboard.writeText === "function"
     ) {
       await navigator.clipboard.writeText(text);
-    } else {
-      fallbackCopy(text);
+      return true;
     }
+    return fallbackCopy(text);
   } catch {
-    fallbackCopy(text);
+    return fallbackCopy(text);
   }
 }

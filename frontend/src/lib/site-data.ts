@@ -2,7 +2,6 @@ import { BREVOX_TAG, BREVOX_VERSION } from "./generated-meta";
 
 export const SITE_URL = "https://brevox.pages.dev";
 export const REPO_URL = "https://github.com/krishujeniya/brevox";
-export const DOCS_BASE = `${REPO_URL}/blob/main/docs`;
 
 export const LINKS = {
   repo: REPO_URL,
@@ -10,11 +9,9 @@ export const LINKS = {
   releases: `${REPO_URL}/releases`,
   latestRelease: `${REPO_URL}/releases/tag/${BREVOX_TAG}`,
   gettingStarted: "/docs/getting-started",
-  gettingStartedSource: `${DOCS_BASE}/getting-started.md`,
   usage: "/docs/usage",
   troubleshooting: "/docs/troubleshooting",
   privacy: "/docs/privacy",
-  privacySource: `${DOCS_BASE}/privacy.md`,
   skill: `${REPO_URL}/blob/main/brevox/skills/brevox/SKILL.md`,
   llms: "/llms.txt",
   agyos: "https://agyos.pages.dev/",
@@ -70,15 +67,6 @@ export const DOC_NAV_ITEMS: readonly DocNavItem[] = [
 ];
 
 export const VERSION_LABEL = BREVOX_TAG;
-export const VERSION_NUMBER = BREVOX_VERSION;
-
-export const NAV_SECTIONS = [
-  { id: "overview", railLabel: "01 Overview", label: "Overview", theme: "light" },
-  { id: "pipeline", railLabel: "02 Pipeline", label: "Pipeline", theme: "dark" },
-  { id: "modes", railLabel: "03 Modes", label: "Modes", theme: "light" },
-  { id: "privacy", railLabel: "04 Privacy", label: "Privacy", theme: "dark" },
-  { id: "install", railLabel: "05 Install", label: "Install", theme: "light" },
-] as const;
 
 export type PipelineStage = {
   step: string;
@@ -185,39 +173,6 @@ Trigger Ctrl+Shift+Space inside Alacritty on Wayland.`,
   },
 ];
 
-export type PrivacyItem = {
-  title: string;
-  detail: string;
-  badge: string;
-};
-
-export const PRIVACY_ITEMS: readonly PrivacyItem[] = [
-  {
-    title: "RAM-Only Audio Buffer",
-    detail:
-      "16 kHz PCM ring buffer (~18.3 MiB cap), freed immediately on stop. Audio never touches disk and is never logged.",
-    badge: "0 Disk Writes",
-  },
-  {
-    title: "OS Keychain Credentials",
-    detail:
-      "Your Gemini API key is stored in GNOME Keyring, macOS Keychain, or Windows Credential Manager—never plaintext config.",
-    badge: "BYOK",
-  },
-  {
-    title: "Local Secret Scrubbing",
-    detail:
-      "Masks token prefixes (AIza…, sk-…, ghp_…, AKIA…, xox…, ya29.…), KEY=value pairs, and PEM blocks before Stage 2.",
-    badge: "Auto-Masked",
-  },
-  {
-    title: "Single Network Host",
-    detail:
-      "Communicates exclusively with generativelanguage.googleapis.com (WS + REST). Zero telemetry, analytics, or crash upload.",
-    badge: "Zero Telemetry",
-  },
-];
-
 export type InstallTabId = "unix" | "windows" | "agent" | "diagnose";
 
 export type InstallTab = {
@@ -261,65 +216,6 @@ export const INSTALL_TABS: readonly InstallTab[] = [
     command: "brevox --diagnose",
     note: "Prints a JSON environment report covering microphone access, paste engines, and Wayland/X11 portals with single-line fix hints. First launch opens a 20-second guided wizard to store your Gemini API key in the OS keychain.",
     links: [{ label: "Troubleshooting Docs", href: LINKS.troubleshooting }],
-  },
-];
-
-export type ReleaseArtifact = {
-  platform: string;
-  file: string;
-  install: string;
-};
-
-export const RELEASE_ARTIFACTS: readonly ReleaseArtifact[] = [
-  {
-    platform: "Debian / Ubuntu (x86_64)",
-    file: `Brevox_${BREVOX_VERSION}_amd64.deb`,
-    install: `sudo apt install ./Brevox_${BREVOX_VERSION}_amd64.deb`,
-  },
-  {
-    platform: "Debian / Ubuntu (ARM64)",
-    file: `Brevox_${BREVOX_VERSION}_arm64.deb`,
-    install: `sudo apt install ./Brevox_${BREVOX_VERSION}_arm64.deb`,
-  },
-  {
-    platform: "Fedora / RHEL (x86_64)",
-    file: `Brevox-${BREVOX_VERSION}-1.x86_64.rpm`,
-    install: `sudo dnf install ./Brevox-${BREVOX_VERSION}-1.x86_64.rpm`,
-  },
-  {
-    platform: "Fedora / RHEL (ARM64)",
-    file: `Brevox-${BREVOX_VERSION}-1.aarch64.rpm`,
-    install: `sudo dnf install ./Brevox-${BREVOX_VERSION}-1.aarch64.rpm`,
-  },
-  {
-    platform: "Linux AppImage (x86_64)",
-    file: `Brevox_${BREVOX_VERSION}_amd64.AppImage`,
-    install: `chmod +x Brevox_${BREVOX_VERSION}_amd64.AppImage`,
-  },
-  {
-    platform: "Linux AppImage (ARM64)",
-    file: `Brevox_${BREVOX_VERSION}_aarch64.AppImage`,
-    install: `chmod +x Brevox_${BREVOX_VERSION}_aarch64.AppImage`,
-  },
-  {
-    platform: "macOS Apple Silicon",
-    file: `Brevox_${BREVOX_VERSION}_aarch64.dmg`,
-    install: "Drag Brevox.app to Applications",
-  },
-  {
-    platform: "macOS Intel",
-    file: `Brevox_${BREVOX_VERSION}_x64.dmg`,
-    install: "Drag Brevox.app to Applications",
-  },
-  {
-    platform: "Windows 10+ (x64 NSIS)",
-    file: `Brevox_${BREVOX_VERSION}_x64-setup.exe`,
-    install: "Run NSIS installer",
-  },
-  {
-    platform: "Windows 10+ (x64 MSI)",
-    file: `Brevox_${BREVOX_VERSION}_x64_en-US.msi`,
-    install: "Run MSI installer",
   },
 ];
 

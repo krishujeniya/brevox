@@ -43,7 +43,10 @@ export const DEFAULT_PLATFORM_TARGET: PlatformTarget = {
   oneLineCommand: UNIX_CMD,
 };
 
-function buildTarget(os: PlatformOs, arch: PlatformArch): PlatformTarget {
+function buildTarget(
+  os: PlatformOs,
+  arch: PlatformArch | null,
+): PlatformTarget {
   if (os === "windows") {
     const file = `Brevox_${BREVOX_VERSION}_x64-setup.exe`;
     return {
@@ -59,6 +62,37 @@ function buildTarget(os: PlatformOs, arch: PlatformArch): PlatformTarget {
     };
   }
 
+  // Without client hints we cannot tell Apple Silicon from Intel (or ARM from
+  // x86 Linux) — Safari/Firefox expose no arch API. Send users to the release
+  // page rather than risk the wrong binary.
+  if (os === "macos" && arch === null) {
+    return {
+      os,
+      arch: "arm64",
+      downloadLabel: `Download ${BREVOX_TAG}`,
+      shortLabel: "macOS — choose Apple Silicon or Intel",
+      commandLabel: "macOS & Linux",
+      artifactFile: null,
+      downloadUrl: LINKS.latestRelease,
+      installTab: "unix",
+      oneLineCommand: UNIX_CMD,
+    };
+  }
+
+  if (os === "linux" && arch === null) {
+    return {
+      os,
+      arch: "x64",
+      downloadLabel: `Download ${BREVOX_TAG}`,
+      shortLabel: "Linux — choose x86_64 or ARM64",
+      commandLabel: "Linux & macOS",
+      artifactFile: null,
+      downloadUrl: LINKS.latestRelease,
+      installTab: "unix",
+      oneLineCommand: UNIX_CMD,
+    };
+  }
+
   if (os === "macos") {
     const isArm = arch === "arm64";
     const file = isArm
@@ -66,7 +100,7 @@ function buildTarget(os: PlatformOs, arch: PlatformArch): PlatformTarget {
       : `Brevox_${BREVOX_VERSION}_x64.dmg`;
     return {
       os,
-      arch,
+      arch: arch ?? "arm64",
       downloadLabel: "Download for macOS",
       shortLabel: isArm ? "macOS Apple Silicon (.dmg)" : "macOS Intel (.dmg)",
       commandLabel: "macOS & Linux",
@@ -84,7 +118,7 @@ function buildTarget(os: PlatformOs, arch: PlatformArch): PlatformTarget {
       : `Brevox_${BREVOX_VERSION}_amd64.AppImage`;
     return {
       os,
-      arch,
+      arch: arch ?? "x64",
       downloadLabel: "Download for Linux",
       shortLabel: isArm ? "Linux ARM64 (.AppImage)" : "Linux x86_64 (.AppImage)",
       commandLabel: "Linux & macOS",
@@ -106,11 +140,18 @@ type NavigatorUADataLike = {
   }>;
 };
 
-function detectFromStrings(ua: string, platform: string, hintArch?: string): PlatformTarget {
+function detectFromStrings(
+  ua: string,
+  platform: string,
+  hintArch?: string,
+): PlatformTarget {
   const combined = `${ua} ${platform}`.toLowerCase();
   const isMobile = /android|iphone|ipad|ipod|mobile/.test(combined);
   if (isMobile) return DEFAULT_PLATFORM_TARGET;
 
+  // Only trust architecture when it came from client hints — UA strings
+  // (including navigator.platform) never carry CPU arch for macOS/Linux.
+  const archKnown = Boolean(hintArch && hintArch.trim());
   const archRaw = `${hintArch ?? ""} ${combined}`.toLowerCase();
   const hasExplicitArm = /\b(arm64|aarch64|arm)\b/.test(archRaw);
 
@@ -118,13 +159,15 @@ function detectFromStrings(ua: string, platform: string, hintArch?: string): Pla
     return buildTarget("windows", "x64");
   }
   if (combined.includes("mac")) {
+    if (!archKnown) return buildTarget("macos", null);
     // Safari masks Apple Silicon as MacIntel; default to arm64 unless client hints explicitly report x86.
-    const isExplicitIntel = Boolean(
-      hintArch && /\b(x86|amd64|x86_64|x64)\b/.test(hintArch.toLowerCase()),
+    const isExplicitIntel = /\b(x86|amd64|x86_64|x64)\b/.test(
+      (hintArch ?? "").toLowerCase(),
     );
     return buildTarget("macos", isExplicitIntel ? "x64" : "arm64");
   }
   if (combined.includes("linux") || combined.includes("x11")) {
+    if (!archKnown) return buildTarget("linux", null);
     const arch: PlatformArch = hasExplicitArm ? "arm64" : "x64";
     return buildTarget("linux", arch);
   }

@@ -61,14 +61,31 @@ function parseInline(text, sourceLabel) {
         continue;
       }
     }
+    if (text[i] === "!" && text[i + 1] === "[") {
+      const closeLabel = text.indexOf("]", i + 2);
+      if (closeLabel !== -1 && text[closeLabel + 1] === "(") {
+        const closeUrl = text.indexOf(")", closeLabel + 2);
+        if (closeUrl !== -1) {
+          const alt = text.slice(i + 2, closeLabel);
+          const href = text.slice(closeLabel + 2, closeUrl).trim().split(/\s+/)[0];
+          if (!/^https?:\/\//i.test(href) && !href.startsWith("/")) {
+            throw new Error(`Disallowed image URL in ${sourceLabel}: "${href}"`);
+          }
+          flushPlain();
+          tokens.push({ kind: "link", label: alt || href, href });
+          i = closeUrl + 1;
+          continue;
+        }
+      }
+    }
     if (text[i] === "[") {
       const closeLabel = text.indexOf("]", i + 1);
       if (closeLabel !== -1 && text[closeLabel + 1] === "(") {
         const closeUrl = text.indexOf(")", closeLabel + 2);
         if (closeUrl !== -1) {
           const label = text.slice(i + 1, closeLabel);
-          const href = text.slice(closeLabel + 2, closeUrl).trim();
-          if (!/^https:\/\//i.test(href) && !href.startsWith("/")) {
+          const href = text.slice(closeLabel + 2, closeUrl).trim().split(/\s+/)[0];
+          if (!/^https?:\/\//i.test(href) && !href.startsWith("/")) {
             throw new Error(`Disallowed link URL in ${sourceLabel}: "${href}"`);
           }
           flushPlain();
@@ -95,13 +112,16 @@ function splitTableRow(line) {
     .map((cell) => cell.trim());
 }
 
-const ORDERED_ITEM_RE = /^\d+\.\s+(.*)$/;
+const ORDERED_ITEM_RE = /^\d+[.)]\s+(.*)$/;
+const HEADING_RE = /^(#{1,6})\s+(.*)$/;
 
 function isBlockStarter(trimmed) {
   return (
     trimmed.startsWith("#") ||
     trimmed.startsWith("```") ||
     trimmed.startsWith("- ") ||
+    trimmed.startsWith("* ") ||
+    trimmed.startsWith(">") ||
     trimmed.startsWith("|") ||
     ORDERED_ITEM_RE.test(trimmed)
   );
@@ -142,15 +162,31 @@ function parseDocMarkdown(markdown, fallbackTitle, sourceLabel) {
       continue;
     }
 
-    if (trimmed.startsWith("# ")) {
-      title = trimmed.slice(2).trim();
+    const headingMatch = trimmed.match(HEADING_RE);
+    if (headingMatch) {
+      const level = headingMatch[1].length;
+      const text = headingMatch[2].trim();
+      if (level === 1) {
+        title = text;
+      } else {
+        blocks.push({ kind: "heading", text });
+      }
       i++;
       continue;
     }
 
-    if (trimmed.startsWith("## ")) {
-      blocks.push({ kind: "heading", text: trimmed.slice(3).trim() });
-      i++;
+    if (trimmed.startsWith(">")) {
+      const quoteLines = [];
+      while (i < lines.length) {
+        const cur = lines[i].trim();
+        if (!cur.startsWith(">")) break;
+        quoteLines.push(cur.replace(/^>\s?/, ""));
+        i++;
+      }
+      blocks.push({
+        kind: "paragraph",
+        inlines: parseInline(quoteLines.join(" "), sourceLabel),
+      });
       continue;
     }
 
@@ -170,11 +206,11 @@ function parseDocMarkdown(markdown, fallbackTitle, sourceLabel) {
       continue;
     }
 
-    if (trimmed.startsWith("- ")) {
+    if (trimmed.startsWith("- ") || trimmed.startsWith("* ")) {
       const items = [];
       while (i < lines.length) {
         const cur = lines[i].trim();
-        if (cur.startsWith("- ")) {
+        if (cur.startsWith("- ") || cur.startsWith("* ")) {
           items.push(cur.slice(2).trim());
           i++;
         } else if (cur && !isBlockStarter(cur) && lines[i].startsWith("  ")) {

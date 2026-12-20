@@ -25,7 +25,6 @@ export default function DocsTroubleshootingPage() {
   return (
     <DocRenderer
       doc={TROUBLESHOOTING_DOC}
-      sectionLabel="Docs · Troubleshooting"
       activeHref="/docs/troubleshooting"
     />
   );

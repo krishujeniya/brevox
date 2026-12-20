@@ -25,7 +25,6 @@ export default function DocsUsagePage() {
   return (
     <DocRenderer
       doc={USAGE_DOC}
-      sectionLabel="Docs · Usage Guide"
       activeHref="/docs/usage"
     />
   );

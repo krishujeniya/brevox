@@ -72,7 +72,8 @@ export function OriginalHome() {
 
   useEffect(() => {
     const triggerCopy = async () => {
-      await copyTextToClipboard(commandRef.current);
+      const ok = await copyTextToClipboard(commandRef.current);
+      if (!ok) return;
       setCopied(true);
       if (copyTimerRef.current !== null) clearTimeout(copyTimerRef.current);
       copyTimerRef.current = setTimeout(() => setCopied(false), 1800);
@@ -103,7 +104,8 @@ export function OriginalHome() {
   }, []);
 
   async function handleCopyCommand() {
-    await copyTextToClipboard(commandRef.current);
+    const ok = await copyTextToClipboard(commandRef.current);
+    if (!ok) return;
     setCopied(true);
     if (copyTimerRef.current !== null) clearTimeout(copyTimerRef.current);
     copyTimerRef.current = setTimeout(() => setCopied(false), 1800);
@@ -603,6 +605,27 @@ export function OriginalHome() {
 
   return (
     <div ref={rootRef} className="original-stage-root">
+      <noscript>
+        <style>{"#stage-loader{display:none}"}</style>
+        <div
+          style={{
+            position: "fixed",
+            inset: 0,
+            zIndex: 95,
+            display: "flex",
+            alignItems: "center",
+            justifyContent: "center",
+            background: "var(--bg-light)",
+            color: "var(--ink-dark)",
+            fontFamily: "var(--font-body)",
+            padding: "24px",
+            textAlign: "center",
+          }}
+        >
+          Brevox is a scroll-driven experience — please enable JavaScript to
+          explore the site.
+        </div>
+      </noscript>
       {/* Preload Curtain (z-index: 90) */}
       <div id="stage-loader" ref={loaderRef} aria-hidden="true">
         <span className="loader-mark">
