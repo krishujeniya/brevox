@@ -126,11 +126,10 @@ export function OriginalHome() {
     let reducedMotion = reducedMotionMq.matches;
     const isCoarsePointer = window.matchMedia("(pointer: coarse)").matches;
 
-    const SCROLL_K = 28;
-    const SCROLL_EPS = 0.0025;
-    const PTR_K = 18;
-    const PTR_EPS = 0.01;
+    const PTR_K = 14;
+    const PTR_EPS = 0.008;
     const SCROLL_IDLE_MS = 80;
+    const JUMP_DURATION_MS = 480;
 
     let targetP = 0;
     let currentP = 0;
@@ -139,11 +138,19 @@ export function OriginalHome() {
     let pointerX = 0;
     let pointerY = 0;
     let rafId: number | null = null;
+    let jumpRafId: number | null = null;
     let lastTickMs = 0;
     let lastScrollMs = -SCROLL_IDLE_MS;
     let scrollIdleTimer: ReturnType<typeof setTimeout> | null = null;
     let isScrolling = false;
     let disposed = false;
+
+    const cancelJump = () => {
+      if (jumpRafId !== null) {
+        cancelAnimationFrame(jumpRafId);
+        jumpRafId = null;
+      }
+    };
 
     const setScrolling = (next: boolean) => {
       if (isScrolling === next) return;
@@ -227,13 +234,13 @@ export function OriginalHome() {
         }
 
         if (allowPointerWrite && !reducedMotion && !isCoarsePointer) {
-          const dx = px * 26;
-          const dy = py * 18;
-          if (Math.abs(dx - prevDx) >= 0.25) {
+          const dx = px * 14;
+          const dy = py * 10;
+          if (Math.abs(dx - prevDx) >= 0.2) {
             prevDx = dx;
             rootEl.style.setProperty("--dx", `${dx.toFixed(2)}px`);
           }
-          if (Math.abs(dy - prevDy) >= 0.25) {
+          if (Math.abs(dy - prevDy) >= 0.2) {
             prevDy = dy;
             rootEl.style.setProperty("--dy", `${dy.toFixed(2)}px`);
           }
@@ -247,7 +254,7 @@ export function OriginalHome() {
         headerRef.current.classList.toggle("is-visible", hdrVisible);
       }
 
-      const inDarkScene = (p >= 0.145 && p < 0.39) || (p >= 0.635 && p < 0.855);
+      const inDarkScene = (p >= 0.125 && p < 0.375) || (p >= 0.615 && p < 0.835);
       if (prevInDarkScene !== inDarkScene) {
         prevInDarkScene = inDarkScene;
         if (headerRef.current) {
@@ -261,10 +268,10 @@ export function OriginalHome() {
       }
 
       let activeIdx = 0;
-      if (p >= 0.83) activeIdx = 4;
-      else if (p >= 0.62) activeIdx = 3;
-      else if (p >= 0.39) activeIdx = 2;
-      else if (p >= 0.145) activeIdx = 1;
+      if (p >= 0.835) activeIdx = 4;
+      else if (p >= 0.615) activeIdx = 3;
+      else if (p >= 0.375) activeIdx = 2;
+      else if (p >= 0.125) activeIdx = 1;
       if (prevActiveIdx !== activeIdx) {
         railBtnRefs.current.forEach((btn, idx) => {
           btn?.classList.toggle("is-active", idx === activeIdx);
@@ -272,29 +279,30 @@ export function OriginalHome() {
         prevActiveIdx = activeIdx;
       }
 
-      setSceneActive(0, p < 0.165);
+      setSceneActive(0, p < 0.162);
       const s1Inert = p >= 0.085;
       if (s1InteractiveRef.current && prevS1Inert !== s1Inert) {
         prevS1Inert = s1Inert;
         s1InteractiveRef.current.classList.toggle("is-inert", s1Inert);
       }
 
-      setWipeActive(0, w1Ref.current, p >= 0.09 && p <= 0.165);
-      setSceneActive(1, p >= 0.09 && p < 0.39);
-      setWipeActive(1, w2Ref.current, p >= 0.34 && p <= 0.415);
-      setSceneActive(2, p >= 0.37 && p <= 0.645);
-      setWipeActive(2, w3Ref.current, p >= 0.58 && p <= 0.655);
-      setSceneActive(3, p >= 0.58 && p <= 0.865);
-      setWipeActive(3, w4Ref.current, p >= 0.8 && p <= 0.875);
-      setSceneActive(4, p >= 0.8);
+      // Pure function of p: Wipe 2 swaps S2 <-> S3 strictly inside closed doors (p = 0.375).
+      setWipeActive(0, w1Ref.current, p >= 0.088 && p <= 0.162);
+      setSceneActive(1, p >= 0.088 && p < 0.375);
+      setWipeActive(1, w2Ref.current, p >= 0.338 && p <= 0.412);
+      setSceneActive(2, p >= 0.375 && p < 0.652);
+      setWipeActive(2, w3Ref.current, p >= 0.578 && p <= 0.652);
+      setSceneActive(3, p >= 0.578 && p < 0.872);
+      setWipeActive(3, w4Ref.current, p >= 0.798 && p <= 0.872);
+      setSceneActive(4, p >= 0.798);
 
-      applyCopyBeatState(0, bandFade(p, 0.155, 0.185, 0.31, 0.34));
-      applyCopyBeatState(1, bandFade(p, 0.405, 0.435, 0.56, 0.585));
-      applyCopyBeatState(2, bandFade(p, 0.645, 0.675, 0.78, 0.805));
-      applyCopyBeatState(3, bandFade(p, 0.865, 0.895, null, null));
+      applyCopyBeatState(0, bandFade(p, 0.165, 0.2, 0.305, 0.338));
+      applyCopyBeatState(1, bandFade(p, 0.415, 0.45, 0.545, 0.578));
+      applyCopyBeatState(2, bandFade(p, 0.655, 0.69, 0.765, 0.798));
+      applyCopyBeatState(3, bandFade(p, 0.875, 0.91, null, null));
     };
 
-    // Delta-time exponential damping keeps motion identical across 60Hz/120Hz/144Hz.
+    // 1:1 scroll tracking (zero double-easing, zero stop snap, exact forward/reverse symmetry).
     const tick = (now: number) => {
       rafId = null;
       if (disposed || document.hidden) {
@@ -305,24 +313,15 @@ export function OriginalHome() {
       const dt = lastTickMs === 0 ? 1 / 60 : Math.min(0.05, Math.max(0.001, (now - lastTickMs) / 1000));
       lastTickMs = now;
 
-      const dp = targetP - currentP;
+      currentP = targetP;
       const scrollCooling = now - lastScrollMs < SCROLL_IDLE_MS;
 
       if (reducedMotion) {
-        currentP = targetP;
         pointerX = 0;
         pointerY = 0;
-      } else {
-        const scrollAlpha = 1 - Math.exp(-SCROLL_K * dt);
-        currentP += dp * scrollAlpha;
       }
 
-      const scrollSettled = Math.abs(targetP - currentP) <= SCROLL_EPS;
-      if (scrollSettled) {
-        currentP = targetP;
-      }
-
-      const gatePointer = scrollCooling || !scrollSettled;
+      const gatePointer = scrollCooling;
       let ptrSettled = true;
       if (!reducedMotion && !isCoarsePointer && !gatePointer) {
         const dpx = pointerTargetX - pointerX;
@@ -339,11 +338,11 @@ export function OriginalHome() {
         }
       }
 
-      if (scrollSettled && !scrollCooling) {
+      if (!scrollCooling) {
         setScrolling(false);
       }
 
-      const settled = scrollSettled && (gatePointer || ptrSettled);
+      const settled = gatePointer || ptrSettled;
       if (settled) {
         lastTickMs = 0;
       }
@@ -367,31 +366,64 @@ export function OriginalHome() {
       if (scrollIdleTimer !== null) clearTimeout(scrollIdleTimer);
       scrollIdleTimer = setTimeout(() => {
         scrollIdleTimer = null;
-        if (Math.abs(targetP - currentP) <= SCROLL_EPS) {
-          setScrolling(false);
-        }
+        setScrolling(false);
       }, SCROLL_IDLE_MS);
     };
 
-    // Single-stage easing: jump scroll position directly and let exponential damping animate.
+    // One-shot easeOutCubic animation only for explicit rail/brand/back-to-top jumps.
     jumpToRef.current = (pVal: number) => {
+      cancelJump();
       const clamped = clamp(pVal, 0, 1);
-      const y = Math.round(clamped * trackMaxScroll);
-      targetP = clamped;
-      window.scrollTo({ top: y, behavior: "auto" });
-      if (reducedMotion) {
+      const destY = Math.round(clamped * trackMaxScroll);
+      const startY = getScrollY();
+      if (reducedMotion || Math.abs(destY - startY) < 2) {
+        targetP = clamped;
         currentP = clamped;
+        window.scrollTo({ top: destY, behavior: "auto" });
         render(currentP, 0, 0, false);
-      } else {
-        bumpScrollActivity();
-        schedule();
+        return;
       }
+      const startTime = performance.now();
+      const stepJump = (now: number) => {
+        jumpRafId = null;
+        if (disposed || document.hidden) return;
+        const u = clamp((now - startTime) / JUMP_DURATION_MS, 0, 1);
+        const eased = 1 - Math.pow(1 - u, 3);
+        const nextY = Math.round(startY + (destY - startY) * eased);
+        window.scrollTo({ top: nextY, behavior: "auto" });
+        targetP = clamp(nextY / trackMaxScroll, 0, 1);
+        currentP = targetP;
+        bumpScrollActivity();
+        render(currentP, pointerX, pointerY, false);
+        if (u < 1) {
+          jumpRafId = requestAnimationFrame(stepJump);
+        }
+      };
+      jumpRafId = requestAnimationFrame(stepJump);
     };
 
     const onScroll = () => {
       targetP = computeTargetP();
       bumpScrollActivity();
       schedule();
+    };
+
+    const onUserScrollIntent = () => {
+      cancelJump();
+    };
+
+    const onNavKeyDown = (ev: KeyboardEvent) => {
+      if (
+        ev.key === "ArrowUp" ||
+        ev.key === "ArrowDown" ||
+        ev.key === "PageUp" ||
+        ev.key === "PageDown" ||
+        ev.key === "Home" ||
+        ev.key === "End" ||
+        ev.key === " "
+      ) {
+        cancelJump();
+      }
     };
 
     const onResize = () => {
@@ -401,11 +433,7 @@ export function OriginalHome() {
     };
 
     const onPointerMove = (ev: PointerEvent) => {
-      if (
-        document.hidden ||
-        performance.now() - lastScrollMs < SCROLL_IDLE_MS ||
-        Math.abs(targetP - currentP) > SCROLL_EPS
-      ) {
+      if (document.hidden || performance.now() - lastScrollMs < SCROLL_IDLE_MS) {
         return;
       }
       pointerTargetX = (ev.clientX / window.innerWidth) * 2 - 1;
@@ -415,6 +443,7 @@ export function OriginalHome() {
 
     const onVisibilityChange = () => {
       if (document.hidden) {
+        cancelJump();
         if (rafId !== null) {
           cancelAnimationFrame(rafId);
           rafId = null;
@@ -434,6 +463,7 @@ export function OriginalHome() {
     const onMotionPrefChange = (ev: MediaQueryListEvent) => {
       reducedMotion = ev.matches;
       if (reducedMotion) {
+        cancelJump();
         pointerTargetX = 0;
         pointerTargetY = 0;
         pointerX = 0;
@@ -457,6 +487,9 @@ export function OriginalHome() {
     reducedMotionMq.addEventListener("change", onMotionPrefChange);
     document.addEventListener("visibilitychange", onVisibilityChange);
     window.addEventListener("scroll", onScroll, { passive: true });
+    window.addEventListener("wheel", onUserScrollIntent, { passive: true });
+    window.addEventListener("touchstart", onUserScrollIntent, { passive: true });
+    window.addEventListener("keydown", onNavKeyDown);
     window.addEventListener("resize", onResize, { passive: true });
     if (!isCoarsePointer && !reducedMotion) {
       window.addEventListener("pointermove", onPointerMove, { passive: true });
@@ -512,7 +545,7 @@ export function OriginalHome() {
             footerWordmarkRef.current?.classList.toggle("in-view", entry.isIntersecting);
           }
         },
-        { threshold: 0.45 },
+        { threshold: 0.25 },
       );
       io.observe(footerWordmarkRef.current);
     } else {
@@ -521,6 +554,7 @@ export function OriginalHome() {
 
     return () => {
       disposed = true;
+      cancelJump();
       clearTimeout(loaderTimer);
       if (scrollIdleTimer !== null) clearTimeout(scrollIdleTimer);
       if (rafId !== null) cancelAnimationFrame(rafId);
@@ -530,6 +564,9 @@ export function OriginalHome() {
       reducedMotionMq.removeEventListener("change", onMotionPrefChange);
       document.removeEventListener("visibilitychange", onVisibilityChange);
       window.removeEventListener("scroll", onScroll);
+      window.removeEventListener("wheel", onUserScrollIntent);
+      window.removeEventListener("touchstart", onUserScrollIntent);
+      window.removeEventListener("keydown", onNavKeyDown);
       window.removeEventListener("resize", onResize);
       window.removeEventListener("pointermove", onPointerMove);
       document.documentElement.classList.remove("has-motion");
@@ -697,9 +734,9 @@ export function OriginalHome() {
             </div>
 
             <div className="layer z-near" aria-hidden="true">
-              <svg viewBox="0 0 1920 1080" preserveAspectRatio="xMidYMid slice">
+              <svg viewBox="0 0 1920 1080" preserveAspectRatio="xMinYMin slice">
                 <g fill="#050505">
-                  <polygon points="0,0 148,0 246,356 198,376 62,140 0,140" opacity="0.92" />
+                  <polygon points="-160,-80 148,-80 148,0 246,356 198,376 62,140 -160,140" opacity="0.94" />
                   <circle cx="222" cy="366" r="34" fill="#141414" stroke="#2e2e2e" strokeWidth="3" />
                   <rect x="208" y="392" width="28" height="96" rx="14" fill="#050505" />
                 </g>
@@ -837,6 +874,7 @@ export function OriginalHome() {
 
       {/* Copy Beats Stage (z-index: 25) */}
       <main className="copy-stage" id="top">
+        <span id="main-content" className="sr-only" tabIndex={-1} />
         {/* Beat 2: Two-Stage Gemini Pipeline (Dark) */}
         <article
           className="copy-beat copy-split beat-dark"
