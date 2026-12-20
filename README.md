@@ -116,18 +116,18 @@ region). **Stage 2** restructures the transcript into your chosen mode's
 format. If the live connection drops, a batch transcription fallback kicks in
 automatically.
 
-## Screenshots & Carousel
+## Real-use screenshots
 
-| 01 · Overview | 02 · Real Use |
+| ChatGPT (Architect mode) | AGY CLI (CLI Agent mode) |
 |---|---|
-| ![Brevox Overview — Speak once, get a perfect prompt](assets/carousel-01-overview.png) | ![Brevox Real Use — Speech to structured Markdown and Settings](assets/carousel-02-real-use.png) |
+| ![Brevox pasting an Architect prompt into ChatGPT](assets/brevox-use-chatgpt.png) | ![Brevox pasting a CLI Agent prompt into AGY CLI](assets/brevox-use-agy-cli.png) |
 
-| 03 · How to Install & Run | 04 · Modes & Privacy |
+| WhatsApp Web (Clean Dictation) | Google Forms (Clean Dictation) |
 |---|---|
-| ![Brevox Install & Run — One-line installers, wizard, CLI](assets/carousel-03-how-to-run.png) | ![Brevox Modes & Privacy — 5 prompt modes, RAM-only audio, zero telemetry](assets/carousel-04-modes-privacy.png) |
+| ![Brevox pasting clean dictated text into WhatsApp Web](assets/brevox-use-whatsapp.png) | ![Brevox pasting clean dictated text into Google Forms](assets/brevox-use-google-form.png) |
 
 <details>
-<summary>Full real-use desktop & website screenshots</summary>
+<summary>Desktop app &amp; website screenshots</summary>
 
 | View | Screenshot |
 |---|---|
