@@ -9,6 +9,8 @@ on:
       - "docs/getting-started.md"
       - "docs/usage.md"
       - "docs/troubleshooting.md"
+      - "docs/faq.md"
+      - "docs/terms.md"
       - ".github/CHANGELOG.md"
       - "CHANGELOG.md"
       - "llms.txt"
@@ -61,7 +63,7 @@ jobs:
       - name: Verify static export outputs
         run: |
           set -euo pipefail
-          for f in index.html docs.html docs/getting-started.html docs/usage.html docs/troubleshooting.html docs/privacy.html changelog.html 404.html _headers robots.txt sitemap.xml manifest.webmanifest llms.txt favicon.png og-image.png images/brevox-how-it-works.png; do
+          for f in index.html docs.html docs/getting-started.html docs/usage.html docs/troubleshooting.html docs/privacy.html changelog.html faq.html terms.html 404.html _headers robots.txt sitemap.xml manifest.webmanifest llms.txt favicon.png og-image.png images/brevox-how-it-works.png; do
             test -f "frontend/out/${f}" || { echo "Missing frontend/out/${f}" >&2; exit 1; }
           done
 

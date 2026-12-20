@@ -1072,8 +1072,17 @@ export function OriginalHome() {
             <Link href={LINKS.usage}>Usage</Link>
             <Link href={LINKS.troubleshooting}>Troubleshooting</Link>
             <Link href={LINKS.privacy}>Privacy</Link>
+            <Link href={LINKS.faq}>FAQ</Link>
+            <Link href={LINKS.terms}>Terms</Link>
             <Link href={LINKS.changelog}>Changelog</Link>
             <a href={LINKS.llms}>llms.txt</a>
+          </div>
+          <div className="beat-metrics finale-proof" aria-label="Brevox facts">
+            <span className="metric-pill">MIT License</span>
+            <span className="metric-pill">{VERSION_LABEL}</span>
+            <span className="metric-pill">Linux · macOS · Windows</span>
+            <span className="metric-pill">SHA-256 Verified</span>
+            <span className="metric-pill">Zero Telemetry</span>
           </div>
         </article>
       </main>
@@ -1094,6 +1103,8 @@ export function OriginalHome() {
               <Link href={LINKS.usage}>Usage</Link>
               <Link href={LINKS.changelog}>Changelog</Link>
               <Link href={LINKS.privacy}>Privacy</Link>
+              <Link href={LINKS.faq}>FAQ</Link>
+              <Link href={LINKS.terms}>Terms</Link>
               <Link href={LINKS.troubleshooting}>Troubleshooting</Link>
               <a href={LINKS.agyos} target="_blank" rel="noopener noreferrer">
                 AGYOS

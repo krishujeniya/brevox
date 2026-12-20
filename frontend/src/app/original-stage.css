@@ -1244,6 +1244,11 @@
 
 .finale-links a:hover { color: var(--ink-dark); }
 
+.finale-proof {
+  margin: 16px 0 0;
+  margin-bottom: 0;
+}
+
 @media (min-width: 640px) {
   .copy-beat { padding: 20px 28px; }
   .beat-kicker { font-size: 11px; letter-spacing: 0.12em; border-radius: 999px; margin-bottom: 14px; }

@@ -96,6 +96,12 @@ export function SiteFooter() {
             >
               Troubleshooting
             </Link>
+            <Link href={LINKS.faq} className="transition-colors hover:text-white">
+              FAQ
+            </Link>
+            <Link href={LINKS.terms} className="transition-colors hover:text-white">
+              Terms
+            </Link>
             <a
               href={LINKS.issues}
               target="_blank"
