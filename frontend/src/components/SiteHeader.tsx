@@ -91,7 +91,7 @@ export function SiteHeader() {
 
   return (
     <header
-      className={`fixed top-0 right-0 left-0 z-40 flex items-center justify-between border-b px-[clamp(20px,4vw,48px)] py-4 transition-[background-color,color,border-color] duration-[240ms] max-[480px]:px-4 max-[480px]:py-3 ${
+      className={`fixed top-0 right-0 left-0 z-40 flex items-center justify-between gap-2 border-b px-3.5 py-3 transition-[background-color,color,border-color] duration-[200ms] min-[480px]:px-5 min-[480px]:py-3.5 md:px-[clamp(24px,4vw,48px)] md:py-4 ${
         isDark
           ? "border-white/10 bg-[#050505]/94 text-[#f4f4f5]"
           : "border-[var(--line-light)] bg-white/96 text-[#050505]"
@@ -99,10 +99,10 @@ export function SiteHeader() {
     >
       <Link
         href="/"
-        className="inline-flex items-center gap-2.5 font-display text-[15px] font-semibold uppercase tracking-[0.08em]"
+        className="inline-flex shrink-0 items-center gap-2 font-display text-[13px] font-semibold uppercase tracking-[0.05em] min-[480px]:text-[14px] md:gap-2.5 md:text-[15px] md:tracking-[0.08em]"
       >
         <span
-          className={`inline-flex h-6 w-6 shrink-0 items-center justify-center rounded-full font-display text-xs font-bold tracking-normal transition-colors duration-[240ms] ${
+          className={`inline-flex h-[22px] w-[22px] shrink-0 items-center justify-center rounded-full font-display text-[11px] font-bold tracking-normal transition-colors duration-[200ms] md:h-6 md:w-6 md:text-xs ${
             isDark ? "bg-white text-[#050505]" : "bg-[#050505] text-white"
           }`}
           aria-hidden="true"
@@ -114,12 +114,12 @@ export function SiteHeader() {
 
       <nav
         aria-label="Primary navigation"
-        className="flex items-center gap-5 max-[480px]:gap-2.5 max-[420px]:gap-2"
+        className="flex min-w-0 items-center gap-2 min-[480px]:gap-3.5 md:gap-5"
       >
         <Link
           href={LINKS.docs}
           aria-current={isDocsRoute ? "page" : undefined}
-          className={`text-[13.5px] font-medium transition-opacity duration-[180ms] max-[420px]:text-[12.5px] ${
+          className={`text-xs font-medium transition-opacity duration-[180ms] min-[480px]:text-[13px] md:text-[13.5px] ${
             isDocsRoute
               ? "opacity-100 underline underline-offset-4"
               : "opacity-[0.72] hover:opacity-100"
@@ -131,12 +131,12 @@ export function SiteHeader() {
           href={LINKS.repo}
           target="_blank"
           rel="noopener noreferrer"
-          className="text-[13.5px] font-medium opacity-[0.72] transition-opacity duration-[180ms] hover:opacity-100 max-[420px]:text-[12.5px]"
+          className="text-xs font-medium opacity-[0.72] transition-opacity duration-[180ms] hover:opacity-100 min-[480px]:text-[13px] md:text-[13.5px]"
         >
           GitHub
         </a>
         <DirectDownloadLink
-          className={`whitespace-nowrap rounded-full px-[18px] py-2 text-[13px] font-medium transition-[transform,opacity,background-color,color] duration-[180ms] hover:-translate-y-px hover:opacity-90 max-[420px]:px-3.5 max-[420px]:py-[7px] max-[420px]:text-xs ${
+          className={`whitespace-nowrap rounded-full px-3 py-1.5 text-xs font-medium transition-[transform,opacity,background-color,color] duration-[180ms] hover:-translate-y-px hover:opacity-90 min-[480px]:px-3.5 min-[480px]:py-[7px] md:px-[18px] md:py-2 md:text-[13px] ${
             isDark ? "bg-white text-[#050505]" : "bg-[#050505] text-white"
           }`}
         >

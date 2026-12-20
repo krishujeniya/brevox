@@ -72,12 +72,12 @@ export function InstallDialog({
       onClick={(e) => {
         if (e.target === dialogRef.current) onClose();
       }}
-      className="studio-dialog m-auto w-[min(640px,92vw)] overflow-hidden rounded-[20px] border border-[var(--line-light)] bg-[var(--bg-light)] p-0 text-[var(--ink-dark)] shadow-2xl"
+      className="studio-dialog m-auto max-h-[90dvh] w-[min(640px,calc(100vw-24px))] overflow-y-auto rounded-[20px] border border-[var(--line-light)] bg-[var(--bg-light)] p-0 text-[var(--ink-dark)] shadow-2xl"
     >
-      <div className="flex items-center justify-between border-b border-[var(--line-light)] bg-white px-6 py-5">
+      <div className="flex flex-wrap items-center justify-between gap-2 border-b border-[var(--line-light)] bg-white px-4 py-4 sm:px-6 sm:py-5">
         <h2
           id="install-dialog-title"
-          className="font-display text-lg font-semibold tracking-[-0.02em]"
+          className="font-display text-base font-semibold tracking-[-0.02em] sm:text-lg"
         >
           Install Brevox {VERSION_LABEL}
         </h2>
@@ -85,7 +85,7 @@ export function InstallDialog({
           type="button"
           onClick={onClose}
           aria-label="Close install dialog"
-          className="inline-flex items-center gap-1.5 rounded-full border border-[var(--line-light)] px-3.5 py-1.5 text-xs font-medium text-[var(--ink-muted-light)] transition-colors hover:border-[#050505] hover:text-[#050505]"
+          className="inline-flex shrink-0 items-center gap-1.5 rounded-full border border-[var(--line-light)] px-3 py-1.5 text-xs font-medium text-[var(--ink-muted-light)] transition-colors hover:border-[#050505] hover:text-[#050505] sm:px-3.5"
         >
           <X className="h-3.5 w-3.5" aria-hidden="true" />
           <span>Close</span>
@@ -95,7 +95,7 @@ export function InstallDialog({
       <div
         role="tablist"
         aria-label="Install platforms"
-        className="flex flex-wrap gap-1.5 border-b border-[var(--line-light)] bg-[var(--bg-light)] px-6 py-3.5"
+        className="flex flex-wrap gap-1.5 border-b border-[var(--line-light)] bg-[var(--bg-light)] px-4 py-3 sm:px-6 sm:py-3.5"
       >
         {INSTALL_TABS.map((tab, idx) => {
           const selected = tab.id === activeTab;
@@ -122,7 +122,7 @@ export function InstallDialog({
         })}
       </div>
 
-      <div className="px-6 pt-5 pb-6">
+      <div className="px-4 pt-4 pb-5 sm:px-6 sm:pt-5 sm:pb-6">
         {INSTALL_TABS.map((tab) => {
           const selected = tab.id === activeTab;
           return (
@@ -133,8 +133,8 @@ export function InstallDialog({
               aria-labelledby={`dialog-tab-${tab.id}`}
               hidden={!selected}
             >
-              <div className="mb-3.5 flex items-center justify-between gap-3 rounded-xl bg-[#050505] px-4 py-3.5 text-[#f5f5f5]">
-                <code className="overflow-x-auto whitespace-nowrap font-mono text-[12px] leading-relaxed">
+              <div className="mb-3.5 flex min-w-0 items-center justify-between gap-2.5 rounded-xl bg-[#050505] px-3 py-3 text-[#f5f5f5] sm:gap-3 sm:px-4 sm:py-3.5">
+                <code className="min-w-0 flex-1 overflow-x-auto whitespace-nowrap font-mono text-[11.5px] leading-relaxed sm:text-[12px]">
                   {tab.command}
                 </code>
                 <CopyButton text={tab.command} />

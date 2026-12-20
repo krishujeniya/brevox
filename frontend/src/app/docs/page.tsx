@@ -59,15 +59,15 @@ export default function DocsIndexPage() {
             <Link
               key={item.href}
               href={item.href}
-              className="group grid grid-cols-[36px_minmax(0,1fr)_20px] items-baseline gap-4 border-b border-[#e5e5e5] py-6 transition-colors hover:bg-[#f7f7f7] sm:grid-cols-[44px_200px_minmax(0,1fr)_20px] sm:items-center sm:px-2"
+              className="group grid min-w-0 grid-cols-[28px_minmax(0,1fr)_18px] items-baseline gap-3 border-b border-[#e5e5e5] py-5 transition-colors hover:bg-[#f7f7f7] sm:grid-cols-[44px_200px_minmax(0,1fr)_20px] sm:items-center sm:gap-4 sm:px-2 sm:py-6"
             >
               <span className="font-mono text-[11px] text-[#525252]">
                 0{idx + 1}
               </span>
-              <span className="font-display text-[1.15rem] font-semibold tracking-[-0.025em] text-[#050505]">
+              <span className="min-w-0 font-display text-[1.1rem] font-semibold tracking-[-0.025em] text-[#050505] sm:text-[1.15rem]">
                 {item.title}
               </span>
-              <span className="col-start-2 text-[13.5px] leading-relaxed text-[#525252] sm:col-start-auto">
+              <span className="col-start-2 min-w-0 text-[13.5px] leading-relaxed text-[#525252] sm:col-start-auto">
                 {item.description}
               </span>
               <ArrowRight

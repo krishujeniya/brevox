@@ -60,7 +60,7 @@ export function SiteFooter() {
       data-theme="dark"
       className="relative z-20 border-t border-white/10 bg-[#050505] text-[#f4f4f5]"
     >
-      <div className="mx-auto flex max-w-[1400px] flex-col gap-10 px-5 pt-16 pb-8 sm:px-8 lg:px-16">
+      <div className="mx-auto flex max-w-[1400px] flex-col gap-7 px-4 pt-12 pb-6 sm:gap-10 sm:px-8 sm:pt-16 sm:pb-8 lg:px-16">
         <div className="flex flex-wrap items-center justify-between gap-6 border-b border-white/10 pb-8">
           <p className="text-[13px] text-[var(--ink-muted-dark)]">
             © 2026 Brevox — Speak once. Get a perfect prompt.
@@ -117,7 +117,7 @@ export function SiteFooter() {
         >
           <div
             ref={wordmarkRef}
-            className="footer-wordmark in-view flex items-baseline justify-center whitespace-nowrap font-display text-[clamp(3.25rem,15vw,13rem)] leading-[0.9] font-semibold tracking-[-0.045em] text-white"
+            className="footer-wordmark in-view flex items-baseline justify-center whitespace-nowrap font-display text-[clamp(2.8rem,15vw,13rem)] leading-[0.9] font-semibold tracking-[-0.045em] text-white"
           >
             <span className="footer-part footer-left">
               <span className="footer-letter">B</span>
@@ -133,7 +133,7 @@ export function SiteFooter() {
         </div>
 
         <div className="flex flex-wrap items-center justify-between gap-4 border-t border-white/10 pt-6">
-          <div className="flex items-center gap-3 text-[13px] text-[var(--ink-muted-dark)]">
+          <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-[13px] text-[var(--ink-muted-dark)]">
             <span>Brevox</span>
             <span className="text-white/25" aria-hidden="true">
               /

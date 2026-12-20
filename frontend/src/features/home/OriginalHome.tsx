@@ -661,25 +661,8 @@ export function OriginalHome() {
             }}
           >
             <div className="layer z-scene s1-wall" aria-hidden="true">
-              <svg viewBox="0 0 1920 1080" preserveAspectRatio="xMidYMid slice">
-                <defs>
-                  <linearGradient id="s1Light" x1="0" y1="0" x2="1" y2="1">
-                    <stop offset="0%" stopColor="#ffffff" />
-                    <stop offset="58%" stopColor="#f7f7f7" />
-                    <stop offset="100%" stopColor="#e9e9e9" />
-                  </linearGradient>
-                  <linearGradient id="s1Shadow" x1="0" y1="0" x2="0" y2="1">
-                    <stop offset="0%" stopColor="#050505" stopOpacity="0.045" />
-                    <stop offset="100%" stopColor="#050505" stopOpacity="0" />
-                  </linearGradient>
-                </defs>
-                <rect width="1920" height="1080" fill="url(#s1Light)" />
-                <line x1="480" y1="0" x2="480" y2="1080" stroke="#dcdcdc" strokeWidth="1" />
-                <line x1="1440" y1="0" x2="1440" y2="1080" stroke="#dcdcdc" strokeWidth="1" />
-                <line x1="0" y1="760" x2="1920" y2="760" stroke="#dcdcdc" strokeWidth="1" />
-                <polygon points="1080,0 1640,0 1320,1080 760,1080" fill="url(#s1Shadow)" />
-                <rect x="0" y="760" width="1920" height="320" fill="#efefef" />
-              </svg>
+              <div className="s1-beam" />
+              <div className="s1-floor" />
             </div>
 
             <h1 id="cover-title">
@@ -732,16 +715,6 @@ export function OriginalHome() {
                 </div>
               </div>
             </div>
-
-            <div className="layer z-near" aria-hidden="true">
-              <svg viewBox="0 0 1920 1080" preserveAspectRatio="xMinYMin slice">
-                <g fill="#050505">
-                  <polygon points="-160,-80 148,-80 148,0 246,356 198,376 62,140 -160,140" opacity="0.94" />
-                  <circle cx="222" cy="366" r="34" fill="#141414" stroke="#2e2e2e" strokeWidth="3" />
-                  <rect x="208" y="392" width="28" height="96" rx="14" fill="#050505" />
-                </g>
-              </svg>
-            </div>
           </section>
 
           {/* Scene 2: Dark Acoustic Pipeline Room */}
@@ -755,19 +728,7 @@ export function OriginalHome() {
           >
             <div className="scene-content">
               <div className="layer z-scene s2-room">
-                <svg viewBox="0 0 1920 1080" preserveAspectRatio="xMidYMid slice">
-                  <rect width="1920" height="1080" fill="#050505" />
-                  <g stroke="#1a1a1a" strokeWidth="1">
-                    <line x1="240" y1="0" x2="240" y2="1080" />
-                    <line x1="480" y1="0" x2="480" y2="1080" />
-                    <line x1="960" y1="0" x2="960" y2="1080" />
-                    <line x1="1440" y1="0" x2="1440" y2="1080" />
-                    <line x1="1680" y1="0" x2="1680" y2="1080" />
-                    <line x1="0" y1="220" x2="1920" y2="220" />
-                    <line x1="0" y1="860" x2="1920" y2="860" />
-                  </g>
-                  <circle cx="960" cy="540" r="420" fill="none" stroke="#181818" strokeWidth="1" />
-                </svg>
+                <div className="s2-ring" />
               </div>
               <div className="edge-bar edge-bar-s2-l z-near" />
               <div className="edge-bar edge-bar-s2-r z-near" />
@@ -784,16 +745,7 @@ export function OriginalHome() {
             }}
           >
             <div className="layer z-scene s3-wall">
-              <svg viewBox="0 0 1920 1080" preserveAspectRatio="xMidYMid slice">
-                <rect width="1920" height="1080" fill="#f7f7f7" />
-                <g stroke="#dcdcdc" strokeWidth="1">
-                  <line x1="0" y1="180" x2="1920" y2="180" />
-                  <line x1="0" y1="900" x2="1920" y2="900" />
-                  <line x1="640" y1="0" x2="640" y2="1080" />
-                  <line x1="1280" y1="0" x2="1280" y2="1080" />
-                </g>
-                <polygon points="0,0 560,0 320,1080 0,1080" fill="#ffffff" opacity="0.55" />
-              </svg>
+              <div className="s3-beam" />
             </div>
             <div className="edge-bar edge-bar-s3-r z-near" />
           </section>
@@ -809,25 +761,7 @@ export function OriginalHome() {
           >
             <div className="scene-content">
               <div className="layer z-scene s4-room">
-                <svg viewBox="0 0 1920 1080" preserveAspectRatio="xMidYMid slice">
-                  <rect width="1920" height="1080" fill="#050505" />
-                  <g stroke="#191919" strokeWidth="1">
-                    <line x1="320" y1="0" x2="320" y2="1080" />
-                    <line x1="960" y1="0" x2="960" y2="1080" />
-                    <line x1="1600" y1="0" x2="1600" y2="1080" />
-                    <line x1="0" y1="540" x2="1920" y2="540" />
-                  </g>
-                  <rect
-                    x="180"
-                    y="180"
-                    width="560"
-                    height="720"
-                    rx="24"
-                    fill="none"
-                    stroke="#1f1f1f"
-                    strokeWidth="1"
-                  />
-                </svg>
+                <div className="s4-frame" />
               </div>
               <div className="edge-bar edge-bar-s4-l z-near" />
             </div>
@@ -844,12 +778,8 @@ export function OriginalHome() {
           >
             <div className="scene-content">
               <div className="layer z-scene s5-terrace">
-                <svg viewBox="0 0 1920 1080" preserveAspectRatio="xMidYMid slice">
-                  <rect width="1920" height="1080" fill="#f7f7f7" />
-                  <line x1="0" y1="740" x2="1920" y2="740" stroke="#dcdcdc" strokeWidth="1" />
-                  <rect x="0" y="740" width="1920" height="340" fill="#efefef" />
-                  <circle cx="960" cy="480" r="360" fill="none" stroke="#e4e4e4" strokeWidth="1" />
-                </svg>
+                <div className="s5-floor" />
+                <div className="s5-ring" />
               </div>
               <div className="s5-plinth-bar z-mid" />
             </div>

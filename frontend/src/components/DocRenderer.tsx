@@ -19,7 +19,7 @@ function renderInlines(nodes: InlineNode[], keyPrefix: string) {
         return (
           <code
             key={key}
-            className="rounded border border-[#e5e5e5] bg-[#f4f4f5] px-1.5 py-0.5 font-mono text-[0.84em] text-[#050505]"
+            className="rounded border border-[#e5e5e5] bg-[#f4f4f5] px-1.5 py-0.5 font-mono text-[0.84em] [overflow-wrap:anywhere] text-[#050505]"
           >
             {node.value}
           </code>
@@ -87,7 +87,11 @@ export function DocRenderer({ doc, activeHref }: DocRendererProps) {
                   </h2>
                 );
               case "paragraph":
-                return <p key={key}>{renderInlines(block.inlines, key)}</p>;
+                return (
+                  <p key={key} className="min-w-0 [overflow-wrap:anywhere]">
+                    {renderInlines(block.inlines, key)}
+                  </p>
+                );
               case "codeblock":
                 return (
                   <div
@@ -131,7 +135,7 @@ export function DocRenderer({ doc, activeHref }: DocRendererProps) {
                 );
               case "table":
                 return (
-                  <div key={key} className="my-6 overflow-x-auto">
+                  <div key={key} className="my-6 max-w-full overflow-x-auto">
                     <table className="w-full min-w-[520px] border-collapse text-left text-[13.5px]">
                       <thead>
                         <tr className="border-b border-[#050505] font-mono text-[11px] uppercase tracking-[0.08em] text-[#525252]">
