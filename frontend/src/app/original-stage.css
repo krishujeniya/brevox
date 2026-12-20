@@ -48,6 +48,10 @@
       color: var(--ink-dark);
       overflow-x: clip;
       min-height: 100dvh;
+      --p: 0;
+      --dx: 0px;
+      --dy: 0px;
+      --motion: 1;
     }
 
     @layer base {
@@ -126,7 +130,8 @@
       align-items: center;
       justify-content: space-between;
       padding: 16px clamp(20px, 4vw, 48px);
-      opacity: 0;
+      --hdr-u: clamp(0, calc((var(--p) - 0.04) / 0.045), 1);
+      opacity: calc(var(--hdr-u) * var(--hdr-u) * (3 - 2 * var(--hdr-u)));
       pointer-events: none;
       border-bottom: 1px solid transparent;
       transition: background-color 240ms ease, color 240ms ease, border-color 240ms ease;
@@ -311,21 +316,17 @@
       background: var(--bg-light);
     }
 
-    /* 8% Overscan Canvas */
+    /* Exact viewport canvas (eliminates 4.5x mobile and 1.3x desktop overscan). */
     .stage-canvas {
       position: absolute;
-      top: 50%;
-      left: 50%;
-      width: max(108vw, calc(108dvh * 16 / 9));
-      height: max(108dvh, calc(108vw * 9 / 16));
-      transform: translate(-50%, -50%);
+      inset: 0;
       pointer-events: none;
     }
 
     .scene {
       position: absolute;
       inset: 0;
-      overflow: hidden;
+      overflow: clip;
       visibility: hidden;
     }
 
@@ -333,14 +334,28 @@
       visibility: visible;
     }
 
+    .scene-content {
+      position: absolute;
+      inset: 0;
+      will-change: transform;
+    }
+
     .layer {
       position: absolute;
       inset: 0;
       transform-origin: center center;
+      will-change: transform;
     }
 
-    .scene.is-active .layer {
-      will-change: transform;
+    /* Minimal overscan strictly for parallaxed background layers on fine pointers. */
+    .layer.z-scene {
+      inset: -12px;
+    }
+
+    @media (pointer: coarse), (prefers-reduced-motion: reduce) {
+      .layer.z-scene {
+        inset: 0;
+      }
     }
 
     .z-scene { z-index: 1; }
@@ -349,6 +364,137 @@
     .z-wipe  { z-index: 12; position: absolute; inset: 0; pointer-events: none; visibility: hidden; }
     .z-wipe.is-active { visibility: visible; }
 
+    /* Pure-CSS architectural progress curves (single --p write/frame, zero clip-path repaints). */
+    #scene-1 {
+      --t1: clamp(0, calc(var(--p) / 0.16), 1);
+      --s1-fade-u: clamp(0, calc((var(--p) - 0.035) / 0.06), 1);
+      --s1-fade: calc(1 - var(--s1-fade-u) * var(--s1-fade-u) * (3 - 2 * var(--s1-fade-u)));
+      --s1-drift-u: clamp(0, calc(var(--p) / 0.095), 1);
+      --s1-drift-ss: calc(var(--s1-drift-u) * var(--s1-drift-u) * (3 - 2 * var(--s1-drift-u)));
+      --s1-drift: calc(var(--motion) * -12% * var(--s1-drift-ss));
+      --s1-near-x: calc(var(--motion) * -9.5vw * var(--t1));
+    }
+
+    #scene-1 > .s1-wall {
+      transform: translate3d(calc(var(--dx) * 0.3), calc(var(--dy) * 0.2), 0);
+    }
+
+    #scene-1 > .z-mid {
+      opacity: var(--s1-fade);
+      transform: translate3d(calc(var(--dx) * 0.78), calc(var(--dy) * 0.38 - var(--motion) * var(--t1) * 16px), 0);
+    }
+
+    #scene-1 > .z-near {
+      transform: translate3d(calc(var(--s1-near-x) + var(--dx) * -1.35), calc(var(--dy) * -0.6), 0);
+    }
+
+    #scene-2 {
+      --wt1-u: clamp(0, calc((var(--p) - 0.09) / 0.07), 1);
+      --wt1-ss: calc(var(--wt1-u) * var(--wt1-u) * (3 - 2 * var(--wt1-u)));
+      --seam-left: calc(100% * (1 - var(--wt1-ss)));
+      --t2: clamp(0, calc((var(--p) - 0.09) / 0.3), 1);
+      --s2-part-x: calc(var(--motion) * 10.5vw * var(--t2));
+      will-change: transform;
+      transform: translate3d(var(--seam-left), 0, 0);
+    }
+
+    #scene-2 > .scene-content {
+      transform: translate3d(calc(var(--seam-left) * -1), 0, 0);
+    }
+
+    #scene-2 .s2-room {
+      transform: translate3d(calc(var(--dx) * 0.3), calc(var(--dy) * 0.2), 0);
+    }
+
+    .edge-bar {
+      position: absolute;
+      top: 0;
+      bottom: 0;
+      pointer-events: none;
+      will-change: transform;
+    }
+
+    .edge-bar-s2-l {
+      left: 0;
+      width: 5vw;
+      background: #0b0b0b;
+      border-right: 1.5px solid #262626;
+      transform: translate3d(calc(var(--s2-part-x) * -1 + var(--dx) * -1.25), calc(var(--dy) * -0.55), 0);
+    }
+
+    .edge-bar-s2-r {
+      right: 0;
+      width: 5vw;
+      background: #0b0b0b;
+      border-left: 1.5px solid #262626;
+      transform: translate3d(calc(var(--s2-part-x) + var(--dx) * 1.25), calc(var(--dy) * -0.55), 0);
+    }
+
+    #scene-3 > .s3-wall {
+      transform: translate3d(calc(var(--dx) * 0.28), calc(var(--dy) * 0.18), 0);
+    }
+
+    .edge-bar-s3-r {
+      right: 0;
+      width: 4.375vw;
+      background: #eaeaea;
+      border-left: 2px solid #dcdcdc;
+      transform: translate3d(calc(var(--dx) * -1.25), calc(var(--dy) * -0.55), 0);
+    }
+
+    #scene-4 {
+      --wt3-u: clamp(0, calc((var(--p) - 0.58) / 0.07), 1);
+      --wt3-ss: calc(var(--wt3-u) * var(--wt3-u) * (3 - 2 * var(--wt3-u)));
+      --seam-top: calc(100% * (1 - var(--wt3-ss)));
+      will-change: transform;
+      transform: translate3d(0, var(--seam-top), 0);
+    }
+
+    #scene-4 > .scene-content {
+      transform: translate3d(0, calc(var(--seam-top) * -1), 0);
+    }
+
+    #scene-4 .s4-room {
+      transform: translate3d(calc(var(--dx) * 0.3), calc(var(--dy) * 0.2), 0);
+    }
+
+    .edge-bar-s4-l {
+      left: 0;
+      width: 3.96vw;
+      background: #0d0d0d;
+      border-right: 1.5px solid #262626;
+      transform: translate3d(calc(var(--dx) * -1.35), calc(var(--dy) * -0.6), 0);
+    }
+
+    #scene-5 {
+      --wt4-u: clamp(0, calc((var(--p) - 0.8) / 0.07), 1);
+      --wt4-ss: calc(var(--wt4-u) * var(--wt4-u) * (3 - 2 * var(--wt4-u)));
+      --seam-right: calc(100% * (1 - var(--wt4-ss)));
+      will-change: transform;
+      transform: translate3d(calc(var(--seam-right) * -1), 0, 0);
+    }
+
+    #scene-5 > .scene-content {
+      transform: translate3d(var(--seam-right), 0, 0);
+    }
+
+    #scene-5 .s5-terrace {
+      transform: translate3d(calc(var(--dx) * 0.28), calc(var(--dy) * 0.18), 0);
+    }
+
+    .s5-plinth-bar {
+      position: absolute;
+      left: 18.75%;
+      right: 18.75%;
+      top: 75.9%;
+      height: clamp(10px, 1.67vh, 18px);
+      border-radius: 9px;
+      background: #dcdcdc;
+      pointer-events: none;
+      will-change: transform;
+      transform: translate3d(calc(var(--dx) * 0.78), calc(var(--dy) * 0.36), 0);
+    }
+
     /* =====================================================================
        COVER HERO TITLE (z-index: 2 — sandwiched between z-scene and z-mid)
        ===================================================================== */
@@ -356,7 +502,9 @@
       position: absolute;
       top: 50.5%;
       left: 50%;
-      transform: translate(-50%, -50%);
+      opacity: var(--s1-fade, 1);
+      will-change: transform, opacity;
+      transform: translate3d(calc(-50% + var(--dx) * 0.5), calc(-50% + var(--s1-drift, 0%) + var(--dy) * 0.32), 0);
       z-index: 2;
       font-family: var(--font-display);
       font-weight: 600;
@@ -422,7 +570,10 @@
       animation: wavePulse 1.3s ease-in-out infinite;
     }
 
-    #scene-1:not(.is-active) .pill-wave span {
+    #scene-1:not(.is-active) .pill-wave span,
+    .s1-interactive.is-inert .pill-wave span,
+    .original-stage-root.is-scrolling .pill-wave span,
+    .original-stage-root.is-doc-hidden .pill-wave span {
       animation-play-state: paused;
     }
 
@@ -474,8 +625,8 @@
        ===================================================================== */
     .wipe-pier {
       position: absolute;
-      top: -6%;
-      bottom: -6%;
+      top: 0;
+      bottom: 0;
       left: 50%;
       width: 24vw;
       min-width: 180px;
@@ -484,6 +635,9 @@
       border-left: 1px solid #2e2e2e;
       border-right: 1px solid #2e2e2e;
       will-change: transform;
+      --wt1-u: clamp(0, calc((var(--p) - 0.09) / 0.07), 1);
+      --wt1-ss: calc(var(--wt1-u) * var(--wt1-u) * (3 - 2 * var(--wt1-u)));
+      transform: translate3d(calc((68 - 136 * var(--wt1-ss)) * 1vw), 0, 0);
     }
 
     .wipe-pier::before,
@@ -506,11 +660,20 @@
       background: linear-gradient(90deg, rgba(0, 0, 0, 0.45) 0%, rgba(0, 0, 0, 0) 100%);
     }
 
+    #wipe-2 {
+      --wt2: clamp(0, calc((var(--p) - 0.34) / 0.07), 1);
+      --w2-in: clamp(0, calc(var(--wt2) / 0.42), 1);
+      --w2-in-ss: calc(var(--w2-in) * var(--w2-in) * (3 - 2 * var(--w2-in)));
+      --w2-out: clamp(0, calc((var(--wt2) - 0.58) / 0.42), 1);
+      --w2-out-ss: calc(var(--w2-out) * var(--w2-out) * (3 - 2 * var(--w2-out)));
+      --door-offset: calc(102% * (1 - var(--w2-in-ss) + var(--w2-out-ss)));
+    }
+
     .wipe-door {
       position: absolute;
-      top: -4%;
-      bottom: -4%;
-      width: 52%;
+      top: 0;
+      bottom: 0;
+      width: 50.5%;
       background: #050505;
       will-change: transform;
     }
@@ -519,18 +682,20 @@
       left: 0;
       border-right: 1px solid #2e2e2e;
       background: linear-gradient(90deg, #050505 0%, #0d0d0d 92%, #181818 100%);
+      transform: translate3d(calc(var(--door-offset) * -1), 0, 0);
     }
 
     .wipe-door-right {
       right: 0;
       border-left: 1px solid #2e2e2e;
       background: linear-gradient(270deg, #050505 0%, #0d0d0d 92%, #181818 100%);
+      transform: translate3d(var(--door-offset), 0, 0);
     }
 
     .wipe-slab {
       position: absolute;
-      left: -6%;
-      right: -6%;
+      left: 0;
+      right: 0;
       top: 50%;
       height: 22vh;
       min-height: 120px;
@@ -539,6 +704,9 @@
       border-top: 1px solid #2e2e2e;
       border-bottom: 1px solid #2e2e2e;
       will-change: transform;
+      --wt3-u: clamp(0, calc((var(--p) - 0.58) / 0.07), 1);
+      --wt3-ss: calc(var(--wt3-u) * var(--wt3-u) * (3 - 2 * var(--wt3-u)));
+      transform: translate3d(0, calc((62 - 133 * var(--wt3-ss)) * 1vh), 0);
     }
 
     .wipe-slab::before,
@@ -563,8 +731,8 @@
 
     .wipe-mullion {
       position: absolute;
-      top: -6%;
-      bottom: -6%;
+      top: 0;
+      bottom: 0;
       left: 50%;
       width: 22vw;
       min-width: 160px;
@@ -573,6 +741,9 @@
       border-left: 1px solid #050505;
       border-right: 1px solid #050505;
       will-change: transform;
+      --wt4-u: clamp(0, calc((var(--p) - 0.8) / 0.07), 1);
+      --wt4-ss: calc(var(--wt4-u) * var(--wt4-u) * (3 - 2 * var(--wt4-u)));
+      transform: translate3d(calc((-68 + 136 * var(--wt4-ss)) * 1vw), 0, 0);
     }
 
     .wipe-mullion::before,
@@ -607,37 +778,64 @@
 
     .copy-beat {
       position: absolute;
-      opacity: 0;
+      --beat-in-u: 0;
+      --beat-out-u: 0;
+      --beat-in: calc(var(--beat-in-u) * var(--beat-in-u) * (3 - 2 * var(--beat-in-u)));
+      --beat-out: calc(var(--beat-out-u) * var(--beat-out-u) * (3 - 2 * var(--beat-out-u)));
+      --beat-o: calc(var(--beat-in) * (1 - var(--beat-out)));
+      --beat-tx: 0%;
+      --beat-y: calc((1 - var(--beat-o)) * 18px * var(--motion));
+      opacity: var(--beat-o);
+      transform: translate3d(var(--beat-tx), calc(-50% + var(--beat-y)), 0);
       visibility: hidden;
       pointer-events: none;
       max-width: min(560px, 88vw);
+      will-change: opacity, transform;
     }
 
-    .copy-beat.is-animating {
-      will-change: opacity, transform;
+    .copy-beat.is-visible {
+      visibility: visible;
     }
 
     .copy-beat.is-interactive {
       pointer-events: auto;
     }
 
+    #copy-2 {
+      --beat-in-u: clamp(0, calc((var(--p) - 0.155) / 0.03), 1);
+      --beat-out-u: clamp(0, calc((var(--p) - 0.31) / 0.03), 1);
+    }
+
+    #copy-3 {
+      --beat-in-u: clamp(0, calc((var(--p) - 0.405) / 0.03), 1);
+      --beat-out-u: clamp(0, calc((var(--p) - 0.56) / 0.025), 1);
+    }
+
+    #copy-4 {
+      --beat-in-u: clamp(0, calc((var(--p) - 0.645) / 0.03), 1);
+      --beat-out-u: clamp(0, calc((var(--p) - 0.78) / 0.025), 1);
+    }
+
+    #copy-5 {
+      --beat-in-u: clamp(0, calc((var(--p) - 0.865) / 0.03), 1);
+      --beat-out-u: 0;
+    }
+
     /* Positions */
     .copy-left {
       left: clamp(24px, 6vw, 88px);
       top: 50%;
-      transform: translateY(-50%);
     }
 
     .copy-right {
       right: clamp(24px, 6vw, 88px);
       top: 50%;
-      transform: translateY(-50%);
     }
 
     .copy-center {
       left: 50%;
       top: 50%;
-      transform: translate(-50%, -50%);
+      --beat-tx: -50%;
       text-align: center;
       max-width: min(680px, 90vw);
     }
@@ -648,7 +846,6 @@
       right: clamp(24px, 5vw, 76px);
       padding-right: clamp(0px, 7vw, 108px);
       top: 50%;
-      transform: translateY(-50%);
       max-width: 1260px;
       margin: 0 auto;
       display: grid;
@@ -1164,7 +1361,13 @@
 
     .footer-wordmark:not(.in-view) .footer-float-1,
     .footer-wordmark:not(.in-view) .footer-float-2,
-    .footer-wordmark:not(.in-view) .footer-float-3 {
+    .footer-wordmark:not(.in-view) .footer-float-3,
+    .original-stage-root.is-scrolling .footer-float-1,
+    .original-stage-root.is-scrolling .footer-float-2,
+    .original-stage-root.is-scrolling .footer-float-3,
+    .original-stage-root.is-doc-hidden .footer-float-1,
+    .original-stage-root.is-doc-hidden .footer-float-2,
+    .original-stage-root.is-doc-hidden .footer-float-3 {
       animation-play-state: paused;
     }
 
@@ -1249,7 +1452,7 @@
         left: 20px;
         right: 20px;
         top: 50%;
-        transform: translateY(-50%);
+        --beat-tx: 0%;
         max-width: none;
         text-align: left;
       }
@@ -1301,6 +1504,25 @@
     }
 
     @media (prefers-reduced-motion: reduce) {
+      .original-stage-root {
+        --motion: 0;
+      }
+
+      .layer,
+      .scene,
+      .scene-content,
+      .edge-bar,
+      .s5-plinth-bar,
+      .wipe-pier,
+      .wipe-door,
+      .wipe-slab,
+      .wipe-mullion,
+      .copy-beat,
+      #cover-title,
+      .footer-part {
+        will-change: auto !important;
+      }
+
       .footer-float-1,
       .footer-float-2,
       .footer-float-3,

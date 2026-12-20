@@ -16,7 +16,6 @@ import { useInstallDialog } from "@/features/install/InstallProvider";
 
 const clamp = (v: number, lo: number, hi: number) =>
   v < lo ? lo : v > hi ? hi : v;
-const mix = (a: number, b: number, t: number) => a + (b - a) * t;
 const smoothstep = (e0: number, e1: number, x: number) => {
   const t = clamp((x - e0) / (e1 - e0), 0, 1);
   return t * t * (3 - 2 * t);
@@ -47,35 +46,16 @@ export function OriginalHome() {
   const scrollTrackRef = useRef<HTMLDivElement | null>(null);
   const footerRef = useRef<HTMLElement | null>(null);
   const footerWordmarkRef = useRef<HTMLDivElement | null>(null);
-  const coverTitleRef = useRef<HTMLHeadingElement | null>(null);
   const s1InteractiveRef = useRef<HTMLDivElement | null>(null);
 
   const sceneRefs = useRef<Array<HTMLElement | null>>([null, null, null, null, null]);
   const copyRefs = useRef<Array<HTMLElement | null>>([null, null, null, null]);
   const railBtnRefs = useRef<Array<HTMLButtonElement | null>>([]);
 
-  const s1BgRef = useRef<HTMLDivElement | null>(null);
-  const s1MidRef = useRef<HTMLDivElement | null>(null);
-  const s1NearRef = useRef<HTMLDivElement | null>(null);
-  const s2BgRef = useRef<HTMLDivElement | null>(null);
-  const s2NearLRef = useRef<HTMLDivElement | null>(null);
-  const s2NearRRef = useRef<HTMLDivElement | null>(null);
-  const s3BgRef = useRef<HTMLDivElement | null>(null);
-  const s3NearRef = useRef<HTMLDivElement | null>(null);
-  const s4BgRef = useRef<HTMLDivElement | null>(null);
-  const s4NearRef = useRef<HTMLDivElement | null>(null);
-  const s5BgRef = useRef<HTMLDivElement | null>(null);
-  const s5MidRef = useRef<HTMLDivElement | null>(null);
-
   const w1Ref = useRef<HTMLDivElement | null>(null);
-  const w1ElRef = useRef<HTMLDivElement | null>(null);
   const w2Ref = useRef<HTMLDivElement | null>(null);
-  const w2LRef = useRef<HTMLDivElement | null>(null);
-  const w2RRef = useRef<HTMLDivElement | null>(null);
   const w3Ref = useRef<HTMLDivElement | null>(null);
-  const w3ElRef = useRef<HTMLDivElement | null>(null);
   const w4Ref = useRef<HTMLDivElement | null>(null);
-  const w4ElRef = useRef<HTMLDivElement | null>(null);
 
   const jumpToRef = useRef<(pVal: number) => void>(() => {});
 
@@ -146,6 +126,12 @@ export function OriginalHome() {
     let reducedMotion = reducedMotionMq.matches;
     const isCoarsePointer = window.matchMedia("(pointer: coarse)").matches;
 
+    const SCROLL_K = 28;
+    const SCROLL_EPS = 0.0025;
+    const PTR_K = 18;
+    const PTR_EPS = 0.01;
+    const SCROLL_IDLE_MS = 140;
+
     let targetP = 0;
     let currentP = 0;
     let pointerTargetX = 0;
@@ -154,7 +140,16 @@ export function OriginalHome() {
     let pointerY = 0;
     let rafId: number | null = null;
     let lastTickMs = 0;
+    let lastScrollMs = -SCROLL_IDLE_MS;
+    let scrollIdleTimer: ReturnType<typeof setTimeout> | null = null;
+    let isScrolling = false;
     let disposed = false;
+
+    const setScrolling = (next: boolean) => {
+      if (isScrolling === next) return;
+      isScrolling = next;
+      rootRef.current?.classList.toggle("is-scrolling", next);
+    };
 
     // Cache track max scroll to avoid offsetHeight reads on every scroll/frame.
     let trackMaxScroll = Math.max(1, window.innerHeight * 4.4);
@@ -169,34 +164,24 @@ export function OriginalHome() {
 
     const computeTargetP = () => clamp(getScrollY() / trackMaxScroll, 0, 1);
 
-    // Cached DOM state so unchanged properties/classes are never rewritten mid-frame.
+    // Cached discrete DOM state so unchanged properties/classes are never rewritten mid-frame.
     const prevSceneActive = [true, false, false, false, false];
-    const prevSceneClip = ["none", "none", "none", "none", "none"];
     const prevWipeActive = [false, false, false, false];
-    const prevCopyOpacity = [-1, -1, -1, -1];
+    const prevCopyVisible: Array<boolean | null> = [null, null, null, null];
     const prevCopyInteractive: Array<boolean | null> = [null, null, null, null];
-    let prevHdrAlpha = -1;
+    let prevP = -1;
+    let prevDx = 0;
+    let prevDy = 0;
     let prevHdrVisible = false;
     let prevInDarkScene: boolean | null = null;
     let prevActiveIdx = -1;
     let prevS1Inert: boolean | null = null;
 
-    const setSceneState = (
-      index: number,
-      active: boolean,
-      clipPath: string | null,
-    ) => {
+    const setSceneActive = (index: number, active: boolean) => {
       const sceneEl = sceneRefs.current[index];
-      if (!sceneEl) return;
-      if (prevSceneActive[index] !== active) {
-        prevSceneActive[index] = active;
-        sceneEl.classList.toggle("is-active", active);
-      }
-      const nextClip = active && clipPath ? clipPath : "none";
-      if (prevSceneClip[index] !== nextClip) {
-        prevSceneClip[index] = nextClip;
-        sceneEl.style.clipPath = nextClip;
-      }
+      if (!sceneEl || prevSceneActive[index] === active) return;
+      prevSceneActive[index] = active;
+      sceneEl.classList.toggle("is-active", active);
     };
 
     const setWipeActive = (
@@ -209,28 +194,16 @@ export function OriginalHome() {
       el.classList.toggle("is-active", active);
     };
 
-    const applyCopyBeat = (index: number, opacity: number) => {
+    const applyCopyBeatState = (index: number, opacity: number) => {
       const el = copyRefs.current[index];
       if (!el) return;
-      const quantized = opacity <= 0.004 ? 0 : opacity >= 0.996 ? 1 : opacity;
-      if (Math.abs(prevCopyOpacity[index] - quantized) < 0.001) return;
-      prevCopyOpacity[index] = quantized;
-
-      const isVisible = quantized > 0;
-      const isAnimating = quantized > 0 && quantized < 1;
-      el.style.visibility = isVisible ? "visible" : "hidden";
-      el.classList.toggle("is-animating", isAnimating);
-      el.style.opacity = quantized.toFixed(3);
-      if (isVisible) {
-        const yOffset = (1 - quantized) * 18;
-        if (el.classList.contains("copy-center")) {
-          el.style.transform = `translate3d(-50%, calc(-50% + ${yOffset.toFixed(2)}px), 0)`;
-        } else {
-          el.style.transform = `translate3d(0, calc(-50% + ${yOffset.toFixed(2)}px), 0)`;
-        }
+      const isVisible = opacity > 0.004;
+      if (prevCopyVisible[index] !== isVisible) {
+        prevCopyVisible[index] = isVisible;
+        el.classList.toggle("is-visible", isVisible);
       }
 
-      const interactive = quantized > 0.45;
+      const interactive = opacity > 0.45;
       if (prevCopyInteractive[index] !== interactive) {
         prevCopyInteractive[index] = interactive;
         el.classList.toggle("is-interactive", interactive);
@@ -244,17 +217,30 @@ export function OriginalHome() {
       }
     };
 
-    // Time/space: O(1) math and O(1) cached DOM writes per rAF tick (zero reflows).
-    const render = (p: number, px: number, py: number) => {
-      const pScale = reducedMotion || isCoarsePointer ? 0 : 1;
-      const dx = px * 26 * pScale;
-      const dy = py * 18 * pScale;
+    // Time/space: O(1) math and 1 CSS custom property write (--p) per scroll frame; zero reflows.
+    const render = (p: number, px: number, py: number, allowPointerWrite: boolean) => {
+      const rootEl = rootRef.current;
+      if (rootEl) {
+        if (Math.abs(p - prevP) >= 0.0004) {
+          prevP = p;
+          rootEl.style.setProperty("--p", p.toFixed(4));
+        }
+
+        if (allowPointerWrite && !reducedMotion && !isCoarsePointer) {
+          const dx = px * 26;
+          const dy = py * 18;
+          if (Math.abs(dx - prevDx) >= 0.25) {
+            prevDx = dx;
+            rootEl.style.setProperty("--dx", `${dx.toFixed(2)}px`);
+          }
+          if (Math.abs(dy - prevDy) >= 0.25) {
+            prevDy = dy;
+            rootEl.style.setProperty("--dy", `${dy.toFixed(2)}px`);
+          }
+        }
+      }
 
       const hdrAlpha = smoothstep(0.04, 0.085, p);
-      if (headerRef.current && Math.abs(prevHdrAlpha - hdrAlpha) >= 0.002) {
-        prevHdrAlpha = hdrAlpha;
-        headerRef.current.style.opacity = hdrAlpha.toFixed(3);
-      }
       const hdrVisible = hdrAlpha > 0.05;
       if (headerRef.current && prevHdrVisible !== hdrVisible) {
         prevHdrVisible = hdrVisible;
@@ -286,204 +272,83 @@ export function OriginalHome() {
         prevActiveIdx = activeIdx;
       }
 
-      /* Scene 1: Hero wordmark + single command bar (0.00 - 0.165) */
-      const s1Active = p < 0.165;
-      setSceneState(0, s1Active, null);
+      setSceneActive(0, p < 0.165);
       const s1Inert = p >= 0.085;
       if (s1InteractiveRef.current && prevS1Inert !== s1Inert) {
         prevS1Inert = s1Inert;
         s1InteractiveRef.current.classList.toggle("is-inert", s1Inert);
       }
-      if (s1Active) {
-        const t1 = clamp(p / 0.16, 0, 1);
-        const titleFade = 1 - smoothstep(0.035, 0.095, p);
-        const titleDrift = reducedMotion ? 0 : mix(0, -12, smoothstep(0.0, 0.095, p));
-        if (coverTitleRef.current) {
-          coverTitleRef.current.style.opacity = titleFade.toFixed(3);
-          coverTitleRef.current.style.transform = `translate3d(calc(-50% + ${(dx * 0.5).toFixed(2)}px), calc(-50% + ${titleDrift.toFixed(2)}% + ${(dy * 0.32).toFixed(2)}px), 0)`;
-        }
-        if (s1BgRef.current) {
-          s1BgRef.current.style.transform = `translate3d(${(dx * 0.3).toFixed(2)}px, ${(dy * 0.2).toFixed(2)}px, 0)`;
-        }
-        if (s1MidRef.current) {
-          s1MidRef.current.style.opacity = titleFade.toFixed(3);
-          s1MidRef.current.style.transform = `translate3d(${(dx * 0.78).toFixed(2)}px, ${(dy * 0.38 - t1 * 16).toFixed(2)}px, 0)`;
-        }
-        const nearX = reducedMotion ? 0 : mix(0, -9.5, t1);
-        if (s1NearRef.current) {
-          s1NearRef.current.style.transform = `translate3d(calc(${nearX.toFixed(2)}% + ${(dx * -1.35).toFixed(2)}px), ${(dy * -0.6).toFixed(2)}px, 0)`;
-        }
-      }
 
-      /* Wipe 1 (0.09 - 0.16) */
-      const w1Active = p >= 0.09 && p <= 0.165;
-      setWipeActive(0, w1Ref.current, w1Active);
-      let seamLeft = 100;
-      if (p > 0.16) seamLeft = 0;
-      else if (w1Active) {
-        const wt1 = smoothstep(0.09, 0.16, p);
-        const pierX = mix(68, -68, wt1);
-        if (w1ElRef.current) {
-          w1ElRef.current.style.transform = `translate3d(${pierX.toFixed(2)}vw, 0, 0)`;
-        }
-        seamLeft = clamp(mix(100, 0, wt1), 0, 100);
-      }
+      setWipeActive(0, w1Ref.current, p >= 0.09 && p <= 0.165);
+      setSceneActive(1, p >= 0.09 && p < 0.39);
+      setWipeActive(1, w2Ref.current, p >= 0.34 && p <= 0.415);
+      setSceneActive(2, p >= 0.37 && p <= 0.645);
+      setWipeActive(2, w3Ref.current, p >= 0.58 && p <= 0.655);
+      setSceneActive(3, p >= 0.58 && p <= 0.865);
+      setWipeActive(3, w4Ref.current, p >= 0.8 && p <= 0.875);
+      setSceneActive(4, p >= 0.8);
 
-      /* Scene 2: Pipeline (0.09 - 0.39) */
-      const s2Active = p >= 0.09 && p < 0.39;
-      setSceneState(
-        1,
-        s2Active,
-        p < 0.16 ? `inset(0 0 0 ${seamLeft.toFixed(2)}%)` : null,
-      );
-      if (s2Active) {
-        const t2 = clamp((p - 0.09) / 0.3, 0, 1);
-        const partX = reducedMotion ? 0 : mix(0, 10.5, t2);
-        if (s2BgRef.current) {
-          s2BgRef.current.style.transform = `translate3d(${(dx * 0.3).toFixed(2)}px, ${(dy * 0.2).toFixed(2)}px, 0)`;
-        }
-        if (s2NearLRef.current) {
-          s2NearLRef.current.style.transform = `translate3d(calc(${(-partX).toFixed(2)}% + ${(dx * -1.25).toFixed(2)}px), ${(dy * -0.55).toFixed(2)}px, 0)`;
-        }
-        if (s2NearRRef.current) {
-          s2NearRRef.current.style.transform = `translate3d(calc(${partX.toFixed(2)}% + ${(dx * 1.25).toFixed(2)}px), ${(dy * -0.55).toFixed(2)}px, 0)`;
-        }
-      }
-
-      /* Wipe 2 (0.34 - 0.41) */
-      const w2Active = p >= 0.34 && p <= 0.415;
-      setWipeActive(1, w2Ref.current, w2Active);
-      if (w2Active) {
-        const wt2 = clamp((p - 0.34) / 0.07, 0, 1);
-        let doorOffset = 0;
-        if (wt2 < 0.42) {
-          doorOffset = mix(102, 0, smoothstep(0, 0.42, wt2));
-        } else if (wt2 > 0.58) {
-          doorOffset = mix(0, 102, smoothstep(0.58, 1, wt2));
-        }
-        if (w2LRef.current) {
-          w2LRef.current.style.transform = `translate3d(${(-doorOffset).toFixed(2)}%, 0, 0)`;
-        }
-        if (w2RRef.current) {
-          w2RRef.current.style.transform = `translate3d(${doorOffset.toFixed(2)}%, 0, 0)`;
-        }
-      }
-
-      /* Scene 3: Prompt Modes (0.37 - 0.645) */
-      const s3Active = p >= 0.37 && p <= 0.645;
-      setSceneState(2, s3Active, null);
-      if (s3Active) {
-        if (s3BgRef.current) {
-          s3BgRef.current.style.transform = `translate3d(${(dx * 0.28).toFixed(2)}px, ${(dy * 0.18).toFixed(2)}px, 0)`;
-        }
-        if (s3NearRef.current) {
-          s3NearRef.current.style.transform = `translate3d(${(dx * -1.25).toFixed(2)}px, ${(dy * -0.55).toFixed(2)}px, 0)`;
-        }
-      }
-
-      /* Wipe 3 (0.58 - 0.65) */
-      const w3Active = p >= 0.58 && p <= 0.655;
-      setWipeActive(2, w3Ref.current, w3Active);
-      let seamTop = 100;
-      if (p > 0.65) seamTop = 0;
-      else if (w3Active) {
-        const wt3 = smoothstep(0.58, 0.65, p);
-        const slabY = mix(62, -71, wt3);
-        if (w3ElRef.current) {
-          w3ElRef.current.style.transform = `translate3d(0, ${slabY.toFixed(2)}vh, 0)`;
-        }
-        seamTop = clamp(mix(100, 0, wt3), 0, 100);
-      }
-
-      /* Scene 4: Privacy Vault (0.58 - 0.865) */
-      const s4Active = p >= 0.58 && p <= 0.865;
-      setSceneState(
-        3,
-        s4Active,
-        p < 0.65 ? `inset(${seamTop.toFixed(2)}% 0 0 0)` : null,
-      );
-      if (s4Active) {
-        if (s4BgRef.current) {
-          s4BgRef.current.style.transform = `translate3d(${(dx * 0.3).toFixed(2)}px, ${(dy * 0.2).toFixed(2)}px, 0)`;
-        }
-        if (s4NearRef.current) {
-          s4NearRef.current.style.transform = `translate3d(${(dx * -1.35).toFixed(2)}px, ${(dy * -0.6).toFixed(2)}px, 0)`;
-        }
-      }
-
-      /* Wipe 4 (0.80 - 0.87) */
-      const w4Active = p >= 0.8 && p <= 0.875;
-      setWipeActive(3, w4Ref.current, w4Active);
-      let seamRight = 100;
-      if (p > 0.87) seamRight = 0;
-      else if (w4Active) {
-        const wt4 = smoothstep(0.8, 0.87, p);
-        const mullionX = mix(-68, 68, wt4);
-        if (w4ElRef.current) {
-          w4ElRef.current.style.transform = `translate3d(${mullionX.toFixed(2)}vw, 0, 0)`;
-        }
-        seamRight = clamp(mix(100, 0, wt4), 0, 100);
-      }
-
-      /* Scene 5: Terrace Finale (0.80 - 1.00) */
-      const s5Active = p >= 0.8;
-      setSceneState(
-        4,
-        s5Active,
-        p < 0.87 ? `inset(0 ${seamRight.toFixed(2)}% 0 0)` : null,
-      );
-      if (s5Active) {
-        if (s5BgRef.current) {
-          s5BgRef.current.style.transform = `translate3d(${(dx * 0.28).toFixed(2)}px, ${(dy * 0.18).toFixed(2)}px, 0)`;
-        }
-        if (s5MidRef.current) {
-          s5MidRef.current.style.transform = `translate3d(${(dx * 0.78).toFixed(2)}px, ${(dy * 0.36).toFixed(2)}px, 0)`;
-        }
-      }
-
-      applyCopyBeat(0, bandFade(p, 0.155, 0.185, 0.31, 0.34));
-      applyCopyBeat(1, bandFade(p, 0.405, 0.435, 0.56, 0.585));
-      applyCopyBeat(2, bandFade(p, 0.645, 0.675, 0.78, 0.805));
-      applyCopyBeat(3, bandFade(p, 0.865, 0.895, null, null));
+      applyCopyBeatState(0, bandFade(p, 0.155, 0.185, 0.31, 0.34));
+      applyCopyBeatState(1, bandFade(p, 0.405, 0.435, 0.56, 0.585));
+      applyCopyBeatState(2, bandFade(p, 0.645, 0.675, 0.78, 0.805));
+      applyCopyBeatState(3, bandFade(p, 0.865, 0.895, null, null));
     };
 
     // Delta-time exponential damping keeps motion identical across 60Hz/120Hz/144Hz.
     const tick = (now: number) => {
       rafId = null;
-      if (disposed) return;
+      if (disposed || document.hidden) {
+        lastTickMs = 0;
+        return;
+      }
 
       const dt = lastTickMs === 0 ? 1 / 60 : Math.min(0.05, Math.max(0.001, (now - lastTickMs) / 1000));
       lastTickMs = now;
 
       const dp = targetP - currentP;
-      const dpx = pointerTargetX - pointerX;
-      const dpy = pointerTargetY - pointerY;
+      const scrollCooling = now - lastScrollMs < SCROLL_IDLE_MS;
 
       if (reducedMotion) {
         currentP = targetP;
-        pointerX = pointerTargetX;
-        pointerY = pointerTargetY;
+        pointerX = 0;
+        pointerY = 0;
       } else {
-        const scrollAlpha = 1 - Math.exp(-12 * dt);
-        const ptrAlpha = 1 - Math.exp(-8.5 * dt);
+        const scrollAlpha = 1 - Math.exp(-SCROLL_K * dt);
         currentP += dp * scrollAlpha;
-        pointerX += dpx * ptrAlpha;
-        pointerY += dpy * ptrAlpha;
       }
 
-      const settled =
-        Math.abs(targetP - currentP) <= 0.00018 &&
-        Math.abs(pointerTargetX - pointerX) <= 0.001 &&
-        Math.abs(pointerTargetY - pointerY) <= 0.001;
-
-      if (settled) {
+      const scrollSettled = Math.abs(targetP - currentP) <= SCROLL_EPS;
+      if (scrollSettled) {
         currentP = targetP;
-        pointerX = pointerTargetX;
-        pointerY = pointerTargetY;
+      }
+
+      const gatePointer = scrollCooling || !scrollSettled;
+      let ptrSettled = true;
+      if (!reducedMotion && !isCoarsePointer && !gatePointer) {
+        const dpx = pointerTargetX - pointerX;
+        const dpy = pointerTargetY - pointerY;
+        const ptrAlpha = 1 - Math.exp(-PTR_K * dt);
+        pointerX += dpx * ptrAlpha;
+        pointerY += dpy * ptrAlpha;
+        ptrSettled =
+          Math.abs(pointerTargetX - pointerX) <= PTR_EPS &&
+          Math.abs(pointerTargetY - pointerY) <= PTR_EPS;
+        if (ptrSettled) {
+          pointerX = pointerTargetX;
+          pointerY = pointerTargetY;
+        }
+      }
+
+      if (scrollSettled && !scrollCooling) {
+        setScrolling(false);
+      }
+
+      const settled = scrollSettled && (gatePointer || ptrSettled);
+      if (settled) {
         lastTickMs = 0;
       }
 
-      render(currentP, pointerX, pointerY);
+      render(currentP, pointerX, pointerY, !gatePointer);
 
       if (!disposed && !settled) {
         rafId = requestAnimationFrame(tick);
@@ -491,9 +356,21 @@ export function OriginalHome() {
     };
 
     const schedule = () => {
-      if (rafId === null && !disposed) {
+      if (rafId === null && !disposed && !document.hidden) {
         rafId = requestAnimationFrame(tick);
       }
+    };
+
+    const bumpScrollActivity = () => {
+      lastScrollMs = performance.now();
+      setScrolling(true);
+      if (scrollIdleTimer !== null) clearTimeout(scrollIdleTimer);
+      scrollIdleTimer = setTimeout(() => {
+        scrollIdleTimer = null;
+        if (Math.abs(targetP - currentP) <= SCROLL_EPS) {
+          setScrolling(false);
+        }
+      }, SCROLL_IDLE_MS);
     };
 
     // Single-stage easing: jump scroll position directly and let exponential damping animate.
@@ -504,14 +381,16 @@ export function OriginalHome() {
       window.scrollTo({ top: y, behavior: "auto" });
       if (reducedMotion) {
         currentP = clamped;
-        render(currentP, 0, 0);
+        render(currentP, 0, 0, false);
       } else {
+        bumpScrollActivity();
         schedule();
       }
     };
 
     const onScroll = () => {
       targetP = computeTargetP();
+      bumpScrollActivity();
       schedule();
     };
 
@@ -522,9 +401,34 @@ export function OriginalHome() {
     };
 
     const onPointerMove = (ev: PointerEvent) => {
+      if (
+        document.hidden ||
+        performance.now() - lastScrollMs < SCROLL_IDLE_MS ||
+        Math.abs(targetP - currentP) > SCROLL_EPS
+      ) {
+        return;
+      }
       pointerTargetX = (ev.clientX / window.innerWidth) * 2 - 1;
       pointerTargetY = (ev.clientY / window.innerHeight) * 2 - 1;
       schedule();
+    };
+
+    const onVisibilityChange = () => {
+      if (document.hidden) {
+        if (rafId !== null) {
+          cancelAnimationFrame(rafId);
+          rafId = null;
+        }
+        lastTickMs = 0;
+        setScrolling(false);
+        rootRef.current?.classList.add("is-doc-hidden");
+      } else {
+        rootRef.current?.classList.remove("is-doc-hidden");
+        targetP = computeTargetP();
+        currentP = targetP;
+        lastTickMs = 0;
+        render(currentP, pointerX, pointerY, false);
+      }
     };
 
     const onMotionPrefChange = (ev: MediaQueryListEvent) => {
@@ -534,6 +438,10 @@ export function OriginalHome() {
         pointerTargetY = 0;
         pointerX = 0;
         pointerY = 0;
+        prevDx = 0;
+        prevDy = 0;
+        rootRef.current?.style.setProperty("--dx", "0px");
+        rootRef.current?.style.setProperty("--dy", "0px");
         window.removeEventListener("pointermove", onPointerMove);
         document.documentElement.classList.remove("has-motion");
         footerWordmarkRef.current?.classList.add("in-view");
@@ -543,10 +451,11 @@ export function OriginalHome() {
           window.addEventListener("pointermove", onPointerMove, { passive: true });
         }
       }
-      render(targetP, pointerX, pointerY);
+      render(targetP, pointerX, pointerY, false);
     };
 
     reducedMotionMq.addEventListener("change", onMotionPrefChange);
+    document.addEventListener("visibilitychange", onVisibilityChange);
     window.addEventListener("scroll", onScroll, { passive: true });
     window.addEventListener("resize", onResize, { passive: true });
     if (!isCoarsePointer && !reducedMotion) {
@@ -565,7 +474,7 @@ export function OriginalHome() {
 
     targetP = computeTargetP();
     currentP = targetP;
-    render(currentP, 0, 0);
+    render(currentP, 0, 0, false);
 
     const releaseLoader = () => {
       loaderRef.current?.classList.add("is-ready");
@@ -613,11 +522,13 @@ export function OriginalHome() {
     return () => {
       disposed = true;
       clearTimeout(loaderTimer);
+      if (scrollIdleTimer !== null) clearTimeout(scrollIdleTimer);
       if (rafId !== null) cancelAnimationFrame(rafId);
       io?.disconnect();
       footerRailObserver?.disconnect();
       resizeObserver?.disconnect();
       reducedMotionMq.removeEventListener("change", onMotionPrefChange);
+      document.removeEventListener("visibilitychange", onVisibilityChange);
       window.removeEventListener("scroll", onScroll);
       window.removeEventListener("resize", onResize);
       window.removeEventListener("pointermove", onPointerMove);
@@ -712,7 +623,7 @@ export function OriginalHome() {
               sceneRefs.current[0] = el;
             }}
           >
-            <div className="layer z-scene s1-wall" ref={s1BgRef} aria-hidden="true">
+            <div className="layer z-scene s1-wall" aria-hidden="true">
               <svg viewBox="0 0 1920 1080" preserveAspectRatio="xMidYMid slice">
                 <defs>
                   <linearGradient id="s1Light" x1="0" y1="0" x2="1" y2="1">
@@ -734,11 +645,11 @@ export function OriginalHome() {
               </svg>
             </div>
 
-            <h1 id="cover-title" ref={coverTitleRef}>
+            <h1 id="cover-title">
               BREVOX
             </h1>
 
-            <div className="layer z-mid" ref={s1MidRef}>
+            <div className="layer z-mid">
               <div className="s1-console-wrap">
                 <div className="s1-desk-object">
                   <div ref={s1InteractiveRef} className="s1-interactive">
@@ -785,7 +696,7 @@ export function OriginalHome() {
               </div>
             </div>
 
-            <div className="layer z-near" ref={s1NearRef} aria-hidden="true">
+            <div className="layer z-near" aria-hidden="true">
               <svg viewBox="0 0 1920 1080" preserveAspectRatio="xMidYMid slice">
                 <g fill="#050505">
                   <polygon points="0,0 148,0 246,356 198,376 62,140 0,140" opacity="0.92" />
@@ -805,32 +716,24 @@ export function OriginalHome() {
               sceneRefs.current[1] = el;
             }}
           >
-            <div className="layer z-scene s2-room" ref={s2BgRef}>
-              <svg viewBox="0 0 1920 1080" preserveAspectRatio="xMidYMid slice">
-                <rect width="1920" height="1080" fill="#050505" />
-                <g stroke="#1a1a1a" strokeWidth="1">
-                  <line x1="240" y1="0" x2="240" y2="1080" />
-                  <line x1="480" y1="0" x2="480" y2="1080" />
-                  <line x1="960" y1="0" x2="960" y2="1080" />
-                  <line x1="1440" y1="0" x2="1440" y2="1080" />
-                  <line x1="1680" y1="0" x2="1680" y2="1080" />
-                  <line x1="0" y1="220" x2="1920" y2="220" />
-                  <line x1="0" y1="860" x2="1920" y2="860" />
-                </g>
-                <circle cx="960" cy="540" r="420" fill="none" stroke="#181818" strokeWidth="1" />
-              </svg>
-            </div>
-            <div className="layer z-near" ref={s2NearLRef}>
-              <svg viewBox="0 0 1920 1080" preserveAspectRatio="xMidYMid slice">
-                <rect x="0" y="0" width="96" height="1080" fill="#0b0b0b" />
-                <line x1="96" y1="0" x2="96" y2="1080" stroke="#262626" strokeWidth="1.5" />
-              </svg>
-            </div>
-            <div className="layer z-near" ref={s2NearRRef}>
-              <svg viewBox="0 0 1920 1080" preserveAspectRatio="xMidYMid slice">
-                <rect x="1824" y="0" width="96" height="1080" fill="#0b0b0b" />
-                <line x1="1824" y1="0" x2="1824" y2="1080" stroke="#262626" strokeWidth="1.5" />
-              </svg>
+            <div className="scene-content">
+              <div className="layer z-scene s2-room">
+                <svg viewBox="0 0 1920 1080" preserveAspectRatio="xMidYMid slice">
+                  <rect width="1920" height="1080" fill="#050505" />
+                  <g stroke="#1a1a1a" strokeWidth="1">
+                    <line x1="240" y1="0" x2="240" y2="1080" />
+                    <line x1="480" y1="0" x2="480" y2="1080" />
+                    <line x1="960" y1="0" x2="960" y2="1080" />
+                    <line x1="1440" y1="0" x2="1440" y2="1080" />
+                    <line x1="1680" y1="0" x2="1680" y2="1080" />
+                    <line x1="0" y1="220" x2="1920" y2="220" />
+                    <line x1="0" y1="860" x2="1920" y2="860" />
+                  </g>
+                  <circle cx="960" cy="540" r="420" fill="none" stroke="#181818" strokeWidth="1" />
+                </svg>
+              </div>
+              <div className="edge-bar edge-bar-s2-l z-near" />
+              <div className="edge-bar edge-bar-s2-r z-near" />
             </div>
           </section>
 
@@ -843,7 +746,7 @@ export function OriginalHome() {
               sceneRefs.current[2] = el;
             }}
           >
-            <div className="layer z-scene s3-wall" ref={s3BgRef}>
+            <div className="layer z-scene s3-wall">
               <svg viewBox="0 0 1920 1080" preserveAspectRatio="xMidYMid slice">
                 <rect width="1920" height="1080" fill="#f7f7f7" />
                 <g stroke="#dcdcdc" strokeWidth="1">
@@ -855,12 +758,7 @@ export function OriginalHome() {
                 <polygon points="0,0 560,0 320,1080 0,1080" fill="#ffffff" opacity="0.55" />
               </svg>
             </div>
-            <div className="layer z-near" ref={s3NearRef}>
-              <svg viewBox="0 0 1920 1080" preserveAspectRatio="xMidYMid slice">
-                <rect x="1836" y="0" width="84" height="1080" fill="#eaeaea" />
-                <line x1="1836" y1="0" x2="1836" y2="1080" stroke="#dcdcdc" strokeWidth="2" />
-              </svg>
-            </div>
+            <div className="edge-bar edge-bar-s3-r z-near" />
           </section>
 
           {/* Scene 4: Dark Privacy & Keychain Vault */}
@@ -872,32 +770,29 @@ export function OriginalHome() {
               sceneRefs.current[3] = el;
             }}
           >
-            <div className="layer z-scene s4-room" ref={s4BgRef}>
-              <svg viewBox="0 0 1920 1080" preserveAspectRatio="xMidYMid slice">
-                <rect width="1920" height="1080" fill="#050505" />
-                <g stroke="#191919" strokeWidth="1">
-                  <line x1="320" y1="0" x2="320" y2="1080" />
-                  <line x1="960" y1="0" x2="960" y2="1080" />
-                  <line x1="1600" y1="0" x2="1600" y2="1080" />
-                  <line x1="0" y1="540" x2="1920" y2="540" />
-                </g>
-                <rect
-                  x="180"
-                  y="180"
-                  width="560"
-                  height="720"
-                  rx="24"
-                  fill="none"
-                  stroke="#1f1f1f"
-                  strokeWidth="1"
-                />
-              </svg>
-            </div>
-            <div className="layer z-near" ref={s4NearRef}>
-              <svg viewBox="0 0 1920 1080" preserveAspectRatio="xMidYMid slice">
-                <rect x="0" y="0" width="76" height="1080" fill="#0d0d0d" />
-                <line x1="76" y1="0" x2="76" y2="1080" stroke="#262626" strokeWidth="1.5" />
-              </svg>
+            <div className="scene-content">
+              <div className="layer z-scene s4-room">
+                <svg viewBox="0 0 1920 1080" preserveAspectRatio="xMidYMid slice">
+                  <rect width="1920" height="1080" fill="#050505" />
+                  <g stroke="#191919" strokeWidth="1">
+                    <line x1="320" y1="0" x2="320" y2="1080" />
+                    <line x1="960" y1="0" x2="960" y2="1080" />
+                    <line x1="1600" y1="0" x2="1600" y2="1080" />
+                    <line x1="0" y1="540" x2="1920" y2="540" />
+                  </g>
+                  <rect
+                    x="180"
+                    y="180"
+                    width="560"
+                    height="720"
+                    rx="24"
+                    fill="none"
+                    stroke="#1f1f1f"
+                    strokeWidth="1"
+                  />
+                </svg>
+              </div>
+              <div className="edge-bar edge-bar-s4-l z-near" />
             </div>
           </section>
 
@@ -910,34 +805,32 @@ export function OriginalHome() {
               sceneRefs.current[4] = el;
             }}
           >
-            <div className="layer z-scene s5-terrace" ref={s5BgRef}>
-              <svg viewBox="0 0 1920 1080" preserveAspectRatio="xMidYMid slice">
-                <rect width="1920" height="1080" fill="#f7f7f7" />
-                <line x1="0" y1="740" x2="1920" y2="740" stroke="#dcdcdc" strokeWidth="1" />
-                <rect x="0" y="740" width="1920" height="340" fill="#efefef" />
-                <circle cx="960" cy="480" r="360" fill="none" stroke="#e4e4e4" strokeWidth="1" />
-              </svg>
-            </div>
-            <div className="layer z-mid" ref={s5MidRef}>
-              <svg viewBox="0 0 1920 1080" preserveAspectRatio="xMidYMid slice">
-                <rect x="360" y="820" width="1200" height="18" rx="9" fill="#dcdcdc" />
-              </svg>
+            <div className="scene-content">
+              <div className="layer z-scene s5-terrace">
+                <svg viewBox="0 0 1920 1080" preserveAspectRatio="xMidYMid slice">
+                  <rect width="1920" height="1080" fill="#f7f7f7" />
+                  <line x1="0" y1="740" x2="1920" y2="740" stroke="#dcdcdc" strokeWidth="1" />
+                  <rect x="0" y="740" width="1920" height="340" fill="#efefef" />
+                  <circle cx="960" cy="480" r="360" fill="none" stroke="#e4e4e4" strokeWidth="1" />
+                </svg>
+              </div>
+              <div className="s5-plinth-bar z-mid" />
             </div>
           </section>
 
           {/* 4 Architectural Wipes (z-index: 12) */}
-          <div className="z-wipe" ref={w1Ref} aria-hidden="true">
-            <div className="wipe-pier" ref={w1ElRef} />
+          <div className="z-wipe" id="wipe-1" ref={w1Ref} aria-hidden="true">
+            <div className="wipe-pier" />
           </div>
-          <div className="z-wipe" ref={w2Ref} aria-hidden="true">
-            <div className="wipe-door wipe-door-left" ref={w2LRef} />
-            <div className="wipe-door wipe-door-right" ref={w2RRef} />
+          <div className="z-wipe" id="wipe-2" ref={w2Ref} aria-hidden="true">
+            <div className="wipe-door wipe-door-left" />
+            <div className="wipe-door wipe-door-right" />
           </div>
-          <div className="z-wipe" ref={w3Ref} aria-hidden="true">
-            <div className="wipe-slab" ref={w3ElRef} />
+          <div className="z-wipe" id="wipe-3" ref={w3Ref} aria-hidden="true">
+            <div className="wipe-slab" />
           </div>
-          <div className="z-wipe" ref={w4Ref} aria-hidden="true">
-            <div className="wipe-mullion" ref={w4ElRef} />
+          <div className="z-wipe" id="wipe-4" ref={w4Ref} aria-hidden="true">
+            <div className="wipe-mullion" />
           </div>
         </div>
       </div>
