@@ -51,7 +51,7 @@ export function OriginalHome() {
   const s1InteractiveRef = useRef<HTMLDivElement | null>(null);
 
   const sceneRefs = useRef<Array<HTMLElement | null>>([null, null, null, null, null]);
-  const copyRefs = useRef<Array<HTMLElement | null>>([null, null, null, null, null]);
+  const copyRefs = useRef<Array<HTMLElement | null>>([null, null, null, null]);
   const railBtnRefs = useRef<Array<HTMLButtonElement | null>>([]);
 
   const s1BgRef = useRef<HTMLDivElement | null>(null);
@@ -142,7 +142,8 @@ export function OriginalHome() {
     const prevScrollBehavior = document.documentElement.style.scrollBehavior;
     document.documentElement.style.scrollBehavior = "auto";
 
-    const reducedMotion = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+    const reducedMotionMq = window.matchMedia("(prefers-reduced-motion: reduce)");
+    let reducedMotion = reducedMotionMq.matches;
     const isCoarsePointer = window.matchMedia("(pointer: coarse)").matches;
 
     let targetP = 0;
@@ -152,119 +153,174 @@ export function OriginalHome() {
     let pointerX = 0;
     let pointerY = 0;
     let rafId: number | null = null;
+    let lastTickMs = 0;
     let disposed = false;
+
+    // Cache track max scroll to avoid offsetHeight reads on every scroll/frame.
+    let trackMaxScroll = Math.max(1, window.innerHeight * 4.4);
+    const updateTrackMetrics = () => {
+      const trackH = scrollTrackRef.current?.offsetHeight || window.innerHeight * 5.4;
+      trackMaxScroll = Math.max(1, trackH - window.innerHeight);
+    };
+    updateTrackMetrics();
 
     const getScrollY = () =>
       window.scrollY || document.documentElement.scrollTop || document.body.scrollTop || 0;
 
-    const getTrackMaxScroll = () => {
-      const trackH = scrollTrackRef.current?.offsetHeight || window.innerHeight * 6.2;
-      return Math.max(1, trackH - window.innerHeight);
-    };
+    const computeTargetP = () => clamp(getScrollY() / trackMaxScroll, 0, 1);
 
-    const computeTargetP = () => clamp(getScrollY() / getTrackMaxScroll(), 0, 1);
+    // Cached DOM state so unchanged properties/classes are never rewritten mid-frame.
+    const prevSceneActive = [true, false, false, false, false];
+    const prevSceneClip = ["none", "none", "none", "none", "none"];
+    const prevWipeActive = [false, false, false, false];
+    const prevCopyOpacity = [-1, -1, -1, -1];
+    const prevCopyInteractive: Array<boolean | null> = [null, null, null, null];
+    let prevHdrAlpha = -1;
+    let prevHdrVisible = false;
+    let prevInDarkScene: boolean | null = null;
+    let prevActiveIdx = -1;
+    let prevS1Inert: boolean | null = null;
 
     const setSceneState = (
-      sceneEl: HTMLElement | null,
+      index: number,
       active: boolean,
       clipPath: string | null,
     ) => {
+      const sceneEl = sceneRefs.current[index];
       if (!sceneEl) return;
-      sceneEl.classList.toggle("is-active", active);
-      sceneEl.style.clipPath = active && clipPath ? clipPath : "none";
-      const children = sceneEl.querySelectorAll<HTMLElement>(".layer");
-      for (let i = 0; i < children.length; i++) {
-        children[i].style.willChange = active ? "transform" : "auto";
-        if (!active) children[i].style.filter = "none";
+      if (prevSceneActive[index] !== active) {
+        prevSceneActive[index] = active;
+        sceneEl.classList.toggle("is-active", active);
+      }
+      const nextClip = active && clipPath ? clipPath : "none";
+      if (prevSceneClip[index] !== nextClip) {
+        prevSceneClip[index] = nextClip;
+        sceneEl.style.clipPath = nextClip;
       }
     };
 
-    const applyCopyBeat = (el: HTMLElement | null, opacity: number) => {
+    const setWipeActive = (
+      index: number,
+      el: HTMLElement | null,
+      active: boolean,
+    ) => {
+      if (!el || prevWipeActive[index] === active) return;
+      prevWipeActive[index] = active;
+      el.classList.toggle("is-active", active);
+    };
+
+    const applyCopyBeat = (index: number, opacity: number) => {
+      const el = copyRefs.current[index];
       if (!el) return;
-      const yOffset = (1 - opacity) * 18;
-      el.style.opacity = opacity.toFixed(4);
-      if (el.classList.contains("copy-center")) {
-        el.style.transform = `translate(-50%, calc(-50% + ${yOffset.toFixed(2)}px))`;
-      } else {
-        el.style.transform = `translateY(calc(-50% + ${yOffset.toFixed(2)}px))`;
+      const quantized = opacity <= 0.004 ? 0 : opacity >= 0.996 ? 1 : opacity;
+      if (Math.abs(prevCopyOpacity[index] - quantized) < 0.001) return;
+      prevCopyOpacity[index] = quantized;
+
+      const isVisible = quantized > 0;
+      const isAnimating = quantized > 0 && quantized < 1;
+      el.style.visibility = isVisible ? "visible" : "hidden";
+      el.classList.toggle("is-animating", isAnimating);
+      el.style.opacity = quantized.toFixed(3);
+      if (isVisible) {
+        const yOffset = (1 - quantized) * 18;
+        if (el.classList.contains("copy-center")) {
+          el.style.transform = `translate3d(-50%, calc(-50% + ${yOffset.toFixed(2)}px), 0)`;
+        } else {
+          el.style.transform = `translate3d(0, calc(-50% + ${yOffset.toFixed(2)}px), 0)`;
+        }
       }
-      el.classList.toggle("is-interactive", opacity > 0.45);
+
+      const interactive = quantized > 0.45;
+      if (prevCopyInteractive[index] !== interactive) {
+        prevCopyInteractive[index] = interactive;
+        el.classList.toggle("is-interactive", interactive);
+        if (interactive) {
+          el.removeAttribute("inert");
+          el.removeAttribute("aria-hidden");
+        } else {
+          el.setAttribute("inert", "");
+          el.setAttribute("aria-hidden", "true");
+        }
+      }
     };
 
+    // Time/space: O(1) math and O(1) cached DOM writes per rAF tick (zero reflows).
     const render = (p: number, px: number, py: number) => {
       const pScale = reducedMotion || isCoarsePointer ? 0 : 1;
-      const dx = px * 28 * pScale;
-      const dy = py * 20 * pScale;
+      const dx = px * 26 * pScale;
+      const dy = py * 18 * pScale;
 
-      const hdrAlpha = smoothstep(0.035, 0.068, p);
-      if (headerRef.current) {
+      const hdrAlpha = smoothstep(0.04, 0.085, p);
+      if (headerRef.current && Math.abs(prevHdrAlpha - hdrAlpha) >= 0.002) {
+        prevHdrAlpha = hdrAlpha;
         headerRef.current.style.opacity = hdrAlpha.toFixed(3);
-        headerRef.current.classList.toggle("is-visible", hdrAlpha > 0.05);
+      }
+      const hdrVisible = hdrAlpha > 0.05;
+      if (headerRef.current && prevHdrVisible !== hdrVisible) {
+        prevHdrVisible = hdrVisible;
+        headerRef.current.classList.toggle("is-visible", hdrVisible);
       }
 
-      const inDarkScene = (p >= 0.21 && p < 0.41) || (p >= 0.645 && p < 0.875);
-      if (headerRef.current) {
-        headerRef.current.classList.toggle("is-dark-scene", inDarkScene);
-        headerRef.current.classList.toggle("is-light-scene", !inDarkScene);
-      }
-      if (railRef.current) {
-        railRef.current.classList.toggle("is-dark-scene", inDarkScene);
-        railRef.current.classList.toggle("is-light-scene", !inDarkScene);
-      }
-
-      if (footerRef.current && railRef.current) {
-        const footerRect = footerRef.current.getBoundingClientRect();
-        railRef.current.classList.toggle(
-          "is-footer-covered",
-          footerRect.top < window.innerHeight * 0.65,
-        );
+      const inDarkScene = (p >= 0.145 && p < 0.39) || (p >= 0.635 && p < 0.855);
+      if (prevInDarkScene !== inDarkScene) {
+        prevInDarkScene = inDarkScene;
+        if (headerRef.current) {
+          headerRef.current.classList.toggle("is-dark-scene", inDarkScene);
+          headerRef.current.classList.toggle("is-light-scene", !inDarkScene);
+        }
+        if (railRef.current) {
+          railRef.current.classList.toggle("is-dark-scene", inDarkScene);
+          railRef.current.classList.toggle("is-light-scene", !inDarkScene);
+        }
       }
 
       let activeIdx = 0;
-      if (p >= 0.85) activeIdx = 4;
-      else if (p >= 0.63) activeIdx = 3;
-      else if (p >= 0.41) activeIdx = 2;
-      else if (p >= 0.19) activeIdx = 1;
-      railBtnRefs.current.forEach((btn, idx) => {
-        btn?.classList.toggle("is-active", idx === activeIdx);
-      });
+      if (p >= 0.83) activeIdx = 4;
+      else if (p >= 0.62) activeIdx = 3;
+      else if (p >= 0.39) activeIdx = 2;
+      else if (p >= 0.145) activeIdx = 1;
+      if (prevActiveIdx !== activeIdx) {
+        railBtnRefs.current.forEach((btn, idx) => {
+          btn?.classList.toggle("is-active", idx === activeIdx);
+        });
+        prevActiveIdx = activeIdx;
+      }
 
-      /* Scene 1 (0.00 - 0.22) */
-      const s1Active = p < 0.225;
-      setSceneState(sceneRefs.current[0], s1Active, null);
-      if (s1InteractiveRef.current) {
-        s1InteractiveRef.current.classList.toggle("is-inert", p >= 0.055);
+      /* Scene 1: Hero wordmark + single command bar (0.00 - 0.165) */
+      const s1Active = p < 0.165;
+      setSceneState(0, s1Active, null);
+      const s1Inert = p >= 0.085;
+      if (s1InteractiveRef.current && prevS1Inert !== s1Inert) {
+        prevS1Inert = s1Inert;
+        s1InteractiveRef.current.classList.toggle("is-inert", s1Inert);
       }
       if (s1Active) {
-        const t1 = clamp(p / 0.22, 0, 1);
-        const titleFade = 1 - smoothstep(0.025, 0.068, p);
-        const titleDrift = reducedMotion ? 0 : mix(0, -14, smoothstep(0.0, 0.09, p));
+        const t1 = clamp(p / 0.16, 0, 1);
+        const titleFade = 1 - smoothstep(0.035, 0.095, p);
+        const titleDrift = reducedMotion ? 0 : mix(0, -12, smoothstep(0.0, 0.095, p));
         if (coverTitleRef.current) {
           coverTitleRef.current.style.opacity = titleFade.toFixed(3);
-          coverTitleRef.current.style.transform = `translate(calc(-50% + ${(dx * 0.55).toFixed(2)}px), calc(-50% + ${titleDrift.toFixed(2)}% + ${(dy * 0.35).toFixed(2)}px))`;
+          coverTitleRef.current.style.transform = `translate3d(calc(-50% + ${(dx * 0.5).toFixed(2)}px), calc(-50% + ${titleDrift.toFixed(2)}% + ${(dy * 0.32).toFixed(2)}px), 0)`;
         }
         if (s1BgRef.current) {
-          s1BgRef.current.style.transform = `translate3d(${(dx * 0.32).toFixed(2)}px, ${(dy * 0.22).toFixed(2)}px, 0)`;
+          s1BgRef.current.style.transform = `translate3d(${(dx * 0.3).toFixed(2)}px, ${(dy * 0.2).toFixed(2)}px, 0)`;
         }
         if (s1MidRef.current) {
-          s1MidRef.current.style.transform = `translate3d(${(dx * 0.9).toFixed(2)}px, ${(dy * 0.42 - t1 * 18).toFixed(2)}px, 0)`;
+          s1MidRef.current.style.transform = `translate3d(${(dx * 0.78).toFixed(2)}px, ${(dy * 0.38 - t1 * 16).toFixed(2)}px, 0)`;
         }
         const nearX = reducedMotion ? 0 : mix(0, -9.5, t1);
-        const nearBlur = reducedMotion ? 0 : mix(0, 2.8, t1);
         if (s1NearRef.current) {
-          s1NearRef.current.style.transform = `translate3d(calc(${nearX.toFixed(2)}% + ${(dx * -1.5).toFixed(2)}px), ${(dy * -0.7).toFixed(2)}px, 0)`;
-          s1NearRef.current.style.filter =
-            nearBlur > 0.05 ? `blur(${nearBlur.toFixed(2)}px)` : "none";
+          s1NearRef.current.style.transform = `translate3d(calc(${nearX.toFixed(2)}% + ${(dx * -1.35).toFixed(2)}px), ${(dy * -0.6).toFixed(2)}px, 0)`;
         }
       }
 
-      /* Wipe 1 (0.16 - 0.22) */
-      const w1Active = p >= 0.16 && p <= 0.225;
-      w1Ref.current?.classList.toggle("is-active", w1Active);
+      /* Wipe 1 (0.09 - 0.16) */
+      const w1Active = p >= 0.09 && p <= 0.165;
+      setWipeActive(0, w1Ref.current, w1Active);
       let seamLeft = 100;
-      if (p > 0.22) seamLeft = 0;
+      if (p > 0.16) seamLeft = 0;
       else if (w1Active) {
-        const wt1 = smoothstep(0.16, 0.22, p);
+        const wt1 = smoothstep(0.09, 0.16, p);
         const pierX = mix(68, -68, wt1);
         if (w1ElRef.current) {
           w1ElRef.current.style.transform = `translate3d(${pierX.toFixed(2)}vw, 0, 0)`;
@@ -272,11 +328,32 @@ export function OriginalHome() {
         seamLeft = clamp(mix(100, 0, wt1), 0, 100);
       }
 
-      /* Wipe 2 (0.38 - 0.44) */
-      const w2Active = p >= 0.38 && p <= 0.445;
-      w2Ref.current?.classList.toggle("is-active", w2Active);
-      const wt2 = clamp((p - 0.38) / 0.06, 0, 1);
+      /* Scene 2: Pipeline (0.09 - 0.39) */
+      const s2Active = p >= 0.09 && p < 0.39;
+      setSceneState(
+        1,
+        s2Active,
+        p < 0.16 ? `inset(0 0 0 ${seamLeft.toFixed(2)}%)` : null,
+      );
+      if (s2Active) {
+        const t2 = clamp((p - 0.09) / 0.3, 0, 1);
+        const partX = reducedMotion ? 0 : mix(0, 10.5, t2);
+        if (s2BgRef.current) {
+          s2BgRef.current.style.transform = `translate3d(${(dx * 0.3).toFixed(2)}px, ${(dy * 0.2).toFixed(2)}px, 0)`;
+        }
+        if (s2NearLRef.current) {
+          s2NearLRef.current.style.transform = `translate3d(calc(${(-partX).toFixed(2)}% + ${(dx * -1.25).toFixed(2)}px), ${(dy * -0.55).toFixed(2)}px, 0)`;
+        }
+        if (s2NearRRef.current) {
+          s2NearRRef.current.style.transform = `translate3d(calc(${partX.toFixed(2)}% + ${(dx * 1.25).toFixed(2)}px), ${(dy * -0.55).toFixed(2)}px, 0)`;
+        }
+      }
+
+      /* Wipe 2 (0.34 - 0.41) */
+      const w2Active = p >= 0.34 && p <= 0.415;
+      setWipeActive(1, w2Ref.current, w2Active);
       if (w2Active) {
+        const wt2 = clamp((p - 0.34) / 0.07, 0, 1);
         let doorOffset = 0;
         if (wt2 < 0.42) {
           doorOffset = mix(102, 0, smoothstep(0, 0.42, wt2));
@@ -291,50 +368,25 @@ export function OriginalHome() {
         }
       }
 
-      /* Scene 2 (0.16 - 0.41) */
-      const s2Active = p >= 0.16 && p < 0.41;
-      setSceneState(
-        sceneRefs.current[1],
-        s2Active,
-        p < 0.22 ? `inset(0 0 0 ${seamLeft.toFixed(2)}%)` : null,
-      );
-      if (s2Active) {
-        const t2 = clamp((p - 0.16) / 0.25, 0, 1);
-        const partX = reducedMotion ? 0 : mix(0, 10.5, t2);
-        if (s2BgRef.current) {
-          s2BgRef.current.style.transform = `translate3d(${(dx * 0.32).toFixed(2)}px, ${(dy * 0.22).toFixed(2)}px, 0)`;
-        }
-        if (s2NearLRef.current) {
-          s2NearLRef.current.style.transform = `translate3d(calc(${(-partX).toFixed(2)}% + ${(dx * -1.4).toFixed(2)}px), ${(dy * -0.6).toFixed(2)}px, 0)`;
-        }
-        if (s2NearRRef.current) {
-          s2NearRRef.current.style.transform = `translate3d(calc(${partX.toFixed(2)}% + ${(dx * 1.4).toFixed(2)}px), ${(dy * -0.6).toFixed(2)}px, 0)`;
-        }
-      }
-
-      /* Scene 3 (0.41 - 0.665) */
-      const s3Active = p >= 0.41 && p <= 0.665;
-      setSceneState(sceneRefs.current[2], s3Active, null);
+      /* Scene 3: Prompt Modes (0.37 - 0.645) */
+      const s3Active = p >= 0.37 && p <= 0.645;
+      setSceneState(2, s3Active, null);
       if (s3Active) {
-        const t3 = clamp((p - 0.44) / 0.22, 0, 1);
-        const unblur = reducedMotion ? 0 : mix(2.2, 0, clamp(t3 / 0.35, 0, 1));
         if (s3BgRef.current) {
-          s3BgRef.current.style.transform = `translate3d(${(dx * 0.3).toFixed(2)}px, ${(dy * 0.2).toFixed(2)}px, 0)`;
+          s3BgRef.current.style.transform = `translate3d(${(dx * 0.28).toFixed(2)}px, ${(dy * 0.18).toFixed(2)}px, 0)`;
         }
         if (s3NearRef.current) {
-          s3NearRef.current.style.transform = `translate3d(${(dx * -1.4).toFixed(2)}px, ${(dy * -0.6).toFixed(2)}px, 0)`;
-          s3NearRef.current.style.filter =
-            unblur > 0.05 ? `blur(${unblur.toFixed(2)}px)` : "none";
+          s3NearRef.current.style.transform = `translate3d(${(dx * -1.25).toFixed(2)}px, ${(dy * -0.55).toFixed(2)}px, 0)`;
         }
       }
 
-      /* Wipe 3 (0.60 - 0.66) */
-      const w3Active = p >= 0.6 && p <= 0.665;
-      w3Ref.current?.classList.toggle("is-active", w3Active);
+      /* Wipe 3 (0.58 - 0.65) */
+      const w3Active = p >= 0.58 && p <= 0.655;
+      setWipeActive(2, w3Ref.current, w3Active);
       let seamTop = 100;
-      if (p > 0.66) seamTop = 0;
+      if (p > 0.65) seamTop = 0;
       else if (w3Active) {
-        const wt3 = smoothstep(0.6, 0.66, p);
+        const wt3 = smoothstep(0.58, 0.65, p);
         const slabY = mix(62, -71, wt3);
         if (w3ElRef.current) {
           w3ElRef.current.style.transform = `translate3d(0, ${slabY.toFixed(2)}vh, 0)`;
@@ -342,29 +394,29 @@ export function OriginalHome() {
         seamTop = clamp(mix(100, 0, wt3), 0, 100);
       }
 
-      /* Scene 4 (0.60 - 0.885) */
-      const s4Active = p >= 0.6 && p <= 0.885;
+      /* Scene 4: Privacy Vault (0.58 - 0.865) */
+      const s4Active = p >= 0.58 && p <= 0.865;
       setSceneState(
-        sceneRefs.current[3],
+        3,
         s4Active,
-        p < 0.66 ? `inset(${seamTop.toFixed(2)}% 0 0 0)` : null,
+        p < 0.65 ? `inset(${seamTop.toFixed(2)}% 0 0 0)` : null,
       );
       if (s4Active) {
         if (s4BgRef.current) {
-          s4BgRef.current.style.transform = `translate3d(${(dx * 0.32).toFixed(2)}px, ${(dy * 0.22).toFixed(2)}px, 0)`;
+          s4BgRef.current.style.transform = `translate3d(${(dx * 0.3).toFixed(2)}px, ${(dy * 0.2).toFixed(2)}px, 0)`;
         }
         if (s4NearRef.current) {
-          s4NearRef.current.style.transform = `translate3d(${(dx * -1.5).toFixed(2)}px, ${(dy * -0.65).toFixed(2)}px, 0)`;
+          s4NearRef.current.style.transform = `translate3d(${(dx * -1.35).toFixed(2)}px, ${(dy * -0.6).toFixed(2)}px, 0)`;
         }
       }
 
-      /* Wipe 4 (0.82 - 0.88) */
-      const w4Active = p >= 0.82 && p <= 0.885;
-      w4Ref.current?.classList.toggle("is-active", w4Active);
+      /* Wipe 4 (0.80 - 0.87) */
+      const w4Active = p >= 0.8 && p <= 0.875;
+      setWipeActive(3, w4Ref.current, w4Active);
       let seamRight = 100;
-      if (p > 0.88) seamRight = 0;
+      if (p > 0.87) seamRight = 0;
       else if (w4Active) {
-        const wt4 = smoothstep(0.82, 0.88, p);
+        const wt4 = smoothstep(0.8, 0.87, p);
         const mullionX = mix(-68, 68, wt4);
         if (w4ElRef.current) {
           w4ElRef.current.style.transform = `translate3d(${mullionX.toFixed(2)}vw, 0, 0)`;
@@ -372,57 +424,68 @@ export function OriginalHome() {
         seamRight = clamp(mix(100, 0, wt4), 0, 100);
       }
 
-      /* Scene 5 (0.82 - 1.00) */
-      const s5Active = p >= 0.82;
+      /* Scene 5: Terrace Finale (0.80 - 1.00) */
+      const s5Active = p >= 0.8;
       setSceneState(
-        sceneRefs.current[4],
+        4,
         s5Active,
-        p < 0.88 ? `inset(0 ${seamRight.toFixed(2)}% 0 0)` : null,
+        p < 0.87 ? `inset(0 ${seamRight.toFixed(2)}% 0 0)` : null,
       );
       if (s5Active) {
         if (s5BgRef.current) {
-          s5BgRef.current.style.transform = `translate3d(${(dx * 0.3).toFixed(2)}px, ${(dy * 0.2).toFixed(2)}px, 0)`;
+          s5BgRef.current.style.transform = `translate3d(${(dx * 0.28).toFixed(2)}px, ${(dy * 0.18).toFixed(2)}px, 0)`;
         }
         if (s5MidRef.current) {
-          s5MidRef.current.style.transform = `translate3d(${(dx * 0.85).toFixed(2)}px, ${(dy * 0.4).toFixed(2)}px, 0)`;
+          s5MidRef.current.style.transform = `translate3d(${(dx * 0.78).toFixed(2)}px, ${(dy * 0.36).toFixed(2)}px, 0)`;
         }
       }
 
-      applyCopyBeat(copyRefs.current[0], bandFade(p, 0.055, 0.075, 0.145, 0.162));
-      applyCopyBeat(copyRefs.current[1], bandFade(p, 0.215, 0.24, 0.365, 0.382));
-      applyCopyBeat(copyRefs.current[2], bandFade(p, 0.435, 0.46, 0.585, 0.602));
-      applyCopyBeat(copyRefs.current[3], bandFade(p, 0.655, 0.68, 0.805, 0.822));
-      applyCopyBeat(copyRefs.current[4], bandFade(p, 0.875, 0.905, null, null));
+      applyCopyBeat(0, bandFade(p, 0.155, 0.185, 0.31, 0.34));
+      applyCopyBeat(1, bandFade(p, 0.405, 0.435, 0.56, 0.585));
+      applyCopyBeat(2, bandFade(p, 0.645, 0.675, 0.78, 0.805));
+      applyCopyBeat(3, bandFade(p, 0.865, 0.895, null, null));
     };
 
-    const tick = () => {
+    // Delta-time exponential damping keeps motion identical across 60Hz/120Hz/144Hz.
+    const tick = (now: number) => {
       rafId = null;
       if (disposed) return;
 
-      const lerpScroll = reducedMotion ? 1 : 0.16;
-      const lerpPtr = reducedMotion ? 1 : 0.12;
+      const dt = lastTickMs === 0 ? 1 / 60 : Math.min(0.05, Math.max(0.001, (now - lastTickMs) / 1000));
+      lastTickMs = now;
+
       const dp = targetP - currentP;
       const dpx = pointerTargetX - pointerX;
       const dpy = pointerTargetY - pointerY;
 
-      currentP += dp * lerpScroll;
-      pointerX += dpx * lerpPtr;
-      pointerY += dpy * lerpPtr;
+      if (reducedMotion) {
+        currentP = targetP;
+        pointerX = pointerTargetX;
+        pointerY = pointerTargetY;
+      } else {
+        const scrollAlpha = 1 - Math.exp(-12 * dt);
+        const ptrAlpha = 1 - Math.exp(-8.5 * dt);
+        currentP += dp * scrollAlpha;
+        pointerX += dpx * ptrAlpha;
+        pointerY += dpy * ptrAlpha;
+      }
 
-      try {
-        render(currentP, pointerX, pointerY);
-      } finally {
-        if (
-          !disposed &&
-          (Math.abs(dp) > 0.0002 || Math.abs(dpx) > 0.001 || Math.abs(dpy) > 0.001)
-        ) {
-          rafId = requestAnimationFrame(tick);
-        } else if (!disposed) {
-          currentP = targetP;
-          pointerX = pointerTargetX;
-          pointerY = pointerTargetY;
-          render(currentP, pointerX, pointerY);
-        }
+      const settled =
+        Math.abs(targetP - currentP) <= 0.00018 &&
+        Math.abs(pointerTargetX - pointerX) <= 0.001 &&
+        Math.abs(pointerTargetY - pointerY) <= 0.001;
+
+      if (settled) {
+        currentP = targetP;
+        pointerX = pointerTargetX;
+        pointerY = pointerTargetY;
+        lastTickMs = 0;
+      }
+
+      render(currentP, pointerX, pointerY);
+
+      if (!disposed && !settled) {
+        rafId = requestAnimationFrame(tick);
       }
     };
 
@@ -432,11 +495,18 @@ export function OriginalHome() {
       }
     };
 
+    // Single-stage easing: jump scroll position directly and let exponential damping animate.
     jumpToRef.current = (pVal: number) => {
-      const y = Math.round(pVal * getTrackMaxScroll());
-      targetP = clamp(pVal, 0, 1);
-      window.scrollTo({ top: y, behavior: reducedMotion ? "auto" : "smooth" });
-      schedule();
+      const clamped = clamp(pVal, 0, 1);
+      const y = Math.round(clamped * trackMaxScroll);
+      targetP = clamped;
+      window.scrollTo({ top: y, behavior: "auto" });
+      if (reducedMotion) {
+        currentP = clamped;
+        render(currentP, 0, 0);
+      } else {
+        schedule();
+      }
     };
 
     const onScroll = () => {
@@ -445,6 +515,7 @@ export function OriginalHome() {
     };
 
     const onResize = () => {
+      updateTrackMetrics();
       targetP = computeTargetP();
       schedule();
     };
@@ -455,10 +526,36 @@ export function OriginalHome() {
       schedule();
     };
 
+    const onMotionPrefChange = (ev: MediaQueryListEvent) => {
+      reducedMotion = ev.matches;
+      if (reducedMotion) {
+        pointerTargetX = 0;
+        pointerTargetY = 0;
+        pointerX = 0;
+        pointerY = 0;
+        window.removeEventListener("pointermove", onPointerMove);
+        footerWordmarkRef.current?.classList.add("in-view");
+      } else if (!isCoarsePointer) {
+        window.addEventListener("pointermove", onPointerMove, { passive: true });
+      }
+      render(targetP, pointerX, pointerY);
+    };
+
+    reducedMotionMq.addEventListener("change", onMotionPrefChange);
     window.addEventListener("scroll", onScroll, { passive: true });
     window.addEventListener("resize", onResize, { passive: true });
     if (!isCoarsePointer && !reducedMotion) {
       window.addEventListener("pointermove", onPointerMove, { passive: true });
+    }
+
+    let resizeObserver: ResizeObserver | null = null;
+    if (scrollTrackRef.current && "ResizeObserver" in window) {
+      resizeObserver = new ResizeObserver(() => {
+        updateTrackMetrics();
+        targetP = computeTargetP();
+        schedule();
+      });
+      resizeObserver.observe(scrollTrackRef.current);
     }
 
     targetP = computeTargetP();
@@ -475,6 +572,20 @@ export function OriginalHome() {
         document.fonts.ready,
         new Promise<void>((r) => setTimeout(r, 700)),
       ]).then(releaseLoader);
+    }
+
+    // Observe footer intersection to hide rail without per-frame getBoundingClientRect().
+    let footerRailObserver: IntersectionObserver | null = null;
+    if (footerRef.current && railRef.current && "IntersectionObserver" in window) {
+      footerRailObserver = new IntersectionObserver(
+        (entries) => {
+          for (const entry of entries) {
+            railRef.current?.classList.toggle("is-footer-covered", entry.isIntersecting);
+          }
+        },
+        { rootMargin: "0px 0px -35% 0px", threshold: 0 },
+      );
+      footerRailObserver.observe(footerRef.current);
     }
 
     let io: IntersectionObserver | null = null;
@@ -501,6 +612,9 @@ export function OriginalHome() {
       clearTimeout(loaderTimer);
       if (rafId !== null) cancelAnimationFrame(rafId);
       io?.disconnect();
+      footerRailObserver?.disconnect();
+      resizeObserver?.disconnect();
+      reducedMotionMq.removeEventListener("change", onMotionPrefChange);
       window.removeEventListener("scroll", onScroll);
       window.removeEventListener("resize", onResize);
       window.removeEventListener("pointermove", onPointerMove);
@@ -534,14 +648,9 @@ export function OriginalHome() {
           <span>BREVOX</span>
         </a>
         <nav className="hdr-nav" aria-label="Primary navigation">
-          <a
-            className="hdr-link hdr-docs"
-            href={LINKS.docs}
-            target="_blank"
-            rel="noopener noreferrer"
-          >
+          <Link className="hdr-link hdr-docs" href={LINKS.docs}>
             Docs
-          </a>
+          </Link>
           <a
             className="hdr-link"
             href={LINKS.repo}
@@ -566,11 +675,11 @@ export function OriginalHome() {
       {/* Minimalist Scene Scrubber Rail (z-index: 45) */}
       <nav id="scene-rail" ref={railRef} className="is-light-scene" aria-label="Scene navigation">
         {[
-          { p: 0.09, label: "01 Overview", aria: "Jump to Overview" },
-          { p: 0.29, label: "02 Pipeline", aria: "Jump to Pipeline" },
-          { p: 0.52, label: "03 Modes", aria: "Jump to Prompt Modes" },
-          { p: 0.74, label: "04 Privacy", aria: "Jump to Privacy" },
-          { p: 0.95, label: "05 Install", aria: "Jump to Download" },
+          { p: 0, label: "01 Overview", aria: "Jump to Overview" },
+          { p: 0.24, label: "02 Pipeline", aria: "Jump to Pipeline" },
+          { p: 0.49, label: "03 Modes", aria: "Jump to Prompt Modes" },
+          { p: 0.72, label: "04 Privacy", aria: "Jump to Privacy" },
+          { p: 0.94, label: "05 Install", aria: "Jump to Download" },
         ].map((item, idx) => (
           <button
             key={item.label}
@@ -635,16 +744,6 @@ export function OriginalHome() {
                       aria-label="One-line install command"
                       title={`Click or press Ctrl+Shift+Space to copy (${target.commandLabel})`}
                     >
-                      <span className="pill-b-glyph" aria-hidden="true">
-                        B
-                      </span>
-                      <span className="pill-wave" aria-hidden="true">
-                        <span />
-                        <span />
-                        <span />
-                        <span />
-                        <span />
-                      </span>
                       <button
                         type="button"
                         className="s1-bar-cmd-btn"
@@ -655,11 +754,18 @@ export function OriginalHome() {
                           {copied ? "Copied to clipboard!" : target.oneLineCommand}
                         </code>
                       </button>
+                      <span className="pill-wave" aria-hidden="true">
+                        <span />
+                        <span />
+                        <span />
+                        <span />
+                        <span />
+                      </span>
                       <button
                         type="button"
                         className="s1-bar-copy-icon"
                         onClick={handleCopyCommand}
-                        aria-label={copied ? "Copied" : "Copy install command"}
+                        aria-label={copied ? "Copied install command" : "Copy install command"}
                         aria-live="polite"
                         data-copied={copied ? "true" : undefined}
                       >
@@ -834,72 +940,12 @@ export function OriginalHome() {
 
       {/* Copy Beats Stage (z-index: 25) */}
       <main className="copy-stage" id="top">
-        {/* Beat 1: Overview (Light) */}
-        <article
-          className="copy-beat copy-left beat-light"
-          id="copy-1"
-          ref={(el) => {
-            copyRefs.current[0] = el;
-          }}
-        >
-          <span className="beat-kicker">{VERSION_LABEL} · MIT · Tauri v2</span>
-          <h2>Speak once. Get a perfect prompt.</h2>
-          <p>
-            Voice-to-prompt dictation powered by Gemini. Press{" "}
-            <button
-              type="button"
-              className="inline-kbd-btn"
-              title={`Click to copy ${target.commandLabel} one-line install command`}
-              onClick={handleCopyCommand}
-            >
-              {copied ? "Copied!" : "Ctrl+Shift+Space"}
-            </button>{" "}
-            or click the top-center <strong>B</strong> pill to capture speech, format it
-            cleanly, and paste straight into any app.
-          </p>
-          <div className="beat-metrics">
-            <span className="metric-pill">&lt; 15 MB binary</span>
-            <span className="metric-pill">&lt; 80 MB idle RAM</span>
-            <span className="metric-pill">Linux · macOS · Windows</span>
-          </div>
-          <div className="btn-row">
-            <a
-              href={target.downloadUrl}
-              rel="noopener noreferrer"
-              target={target.artifactFile ? undefined : "_blank"}
-              className="btn-pill btn-solid-dark"
-              title={target.shortLabel}
-            >
-              {target.downloadLabel}
-            </a>
-            <a
-              className="btn-pill btn-ghost-light"
-              href={LINKS.repo}
-              target="_blank"
-              rel="noopener noreferrer"
-            >
-              View Source ↗
-            </a>
-          </div>
-          <div className="alt-formats-row">
-            <span>{target.shortLabel}</span>
-            <span aria-hidden="true">·</span>
-            <button
-              type="button"
-              className="alt-formats-link"
-              onClick={() => openInstall(target.installTab)}
-            >
-              Other formats &amp; SHA-256
-            </button>
-          </div>
-        </article>
-
         {/* Beat 2: Two-Stage Gemini Pipeline (Dark) */}
         <article
           className="copy-beat copy-split beat-dark"
           id="copy-2"
           ref={(el) => {
-            copyRefs.current[1] = el;
+            copyRefs.current[0] = el;
           }}
         >
           <div>
@@ -922,7 +968,7 @@ export function OriginalHome() {
                 Download {VERSION_LABEL}
               </a>
               <Link className="btn-pill btn-ghost-dark" href={LINKS.gettingStarted}>
-                Getting Started ↗
+                Getting Started
               </Link>
             </div>
           </div>
@@ -957,7 +1003,7 @@ export function OriginalHome() {
           className="copy-beat copy-split beat-light"
           id="copy-3"
           ref={(el) => {
-            copyRefs.current[2] = el;
+            copyRefs.current[1] = el;
           }}
         >
           <div>
@@ -1005,7 +1051,7 @@ export function OriginalHome() {
           className="copy-beat copy-split is-reversed beat-dark"
           id="copy-4"
           ref={(el) => {
-            copyRefs.current[3] = el;
+            copyRefs.current[2] = el;
           }}
         >
           <div className="privacy-vault" aria-label="Brevox privacy guarantees">
@@ -1059,7 +1105,7 @@ export function OriginalHome() {
             </p>
             <div className="btn-row">
               <Link className="btn-pill btn-ghost-dark" href={LINKS.privacy}>
-                Read Privacy Architecture ↗
+                Read Privacy Architecture
               </Link>
             </div>
           </div>
@@ -1070,7 +1116,7 @@ export function OriginalHome() {
           className="copy-beat copy-center beat-light"
           id="copy-5"
           ref={(el) => {
-            copyRefs.current[4] = el;
+            copyRefs.current[3] = el;
           }}
         >
           <span className="beat-kicker">Linux X11/Wayland · macOS 12+ · Windows 10+</span>
@@ -1111,20 +1157,17 @@ export function OriginalHome() {
             </button>
           </div>
           <div className="finale-links">
+            <Link href={LINKS.docs}>Docs</Link>
             <Link href={LINKS.gettingStarted}>Getting Started</Link>
-            <a href={LINKS.usage} target="_blank" rel="noopener noreferrer">
-              Usage
-            </a>
-            <a href={LINKS.troubleshooting} target="_blank" rel="noopener noreferrer">
-              Troubleshooting
-            </a>
+            <Link href={LINKS.usage}>Usage</Link>
+            <Link href={LINKS.troubleshooting}>Troubleshooting</Link>
             <Link href={LINKS.privacy}>Privacy</Link>
             <a href={LINKS.llms}>llms.txt</a>
           </div>
         </article>
       </main>
 
-      {/* Virtual Scroll Spacer (620vh) */}
+      {/* Virtual Scroll Spacer (540vh) */}
       <div id="scroll-track" ref={scrollTrackRef} aria-hidden="true" />
 
       {/* AGYOS Signature Footer */}
@@ -1135,13 +1178,9 @@ export function OriginalHome() {
               © 2026 Brevox — Speak once. Get a perfect prompt.
             </div>
             <nav className="footer-links" aria-label="Footer links">
-              <a href={LINKS.docs} target="_blank" rel="noopener noreferrer">
-                Docs
-              </a>
+              <Link href={LINKS.docs}>Docs</Link>
               <Link href={LINKS.privacy}>Privacy</Link>
-              <a href={LINKS.troubleshooting} target="_blank" rel="noopener noreferrer">
-                Troubleshooting
-              </a>
+              <Link href={LINKS.troubleshooting}>Troubleshooting</Link>
               <a href={LINKS.agyos} target="_blank" rel="noopener noreferrer">
                 AGYOS
               </a>
