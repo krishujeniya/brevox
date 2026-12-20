@@ -1366,8 +1366,8 @@
       display: flex;
       align-items: center;
       gap: 14px;
-      width: fit-content;
-      max-width: min(840px, 92vw);
+      width: min(840px, 92vw);
+      max-width: 100%;
       min-width: 0;
       padding: 9px 22px 9px 10px;
       border-radius: 999px;
@@ -1388,7 +1388,7 @@
     }
 
     .original-stage-root .s1-bar-cmd-btn {
-      flex: 0 1 auto;
+      flex: 1 1 0%;
       min-width: 0;
       display: flex;
       align-items: center;
