@@ -16,7 +16,7 @@ Linux (X11 and Wayland), macOS 12+ (Apple Silicon and Intel), and Windows 10+ (x
 
 ## Does my audio ever touch disk?
 
-No. Audio is captured as 16 kHz PCM into a RAM ring buffer capped at ~18.3 MiB and freed the moment you stop recording. It is never written to disk and never logged. See [Privacy & Security](/docs/privacy) for the full data-flow breakdown.
+No. Audio is captured as 16 kHz PCM into a RAM ring buffer capped at ~18.3 MiB and freed the moment you stop recording. It is never written to disk and never logged. See [About Brevox](/about#privacy) for the privacy guarantees.
 
 ## Where is my Gemini API key stored?
 

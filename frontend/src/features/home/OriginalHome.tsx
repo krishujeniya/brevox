@@ -8,7 +8,6 @@ import "@/app/original-stage.css";
 import { copyTextToClipboard } from "@/lib/clipboard";
 import { usePlatformTarget } from "@/lib/platform-download";
 import { LINKS, VERSION_LABEL } from "@/lib/site-data";
-import { useInstallDialog } from "@/features/install/InstallProvider";
 import { PipelineDiagram } from "./PipelineDiagram";
 import { UC_SLIDE_COUNT, UseCaseCarousel } from "./UseCaseCarousel";
 
@@ -38,7 +37,6 @@ const bandFade = (
 };
 
 export function OriginalHome() {
-  const { openInstall } = useInstallDialog();
   const target = usePlatformTarget();
 
   const rootRef = useRef<HTMLDivElement | null>(null);
@@ -178,6 +176,7 @@ export function OriginalHome() {
     let prevS1Inert: boolean | null = null;
     let prevUcSlide = -1;
     let prevUcDotIdx = -1;
+    let prevUcFade = -1;
 
     const setSceneActive = (index: number, active: boolean) => {
       const sceneEl = sceneRefs.current[index];
@@ -314,6 +313,14 @@ export function OriginalHome() {
         if (ucDotIdx !== prevUcDotIdx) {
           prevUcDotIdx = ucDotIdx;
           ucRootRef.current.dataset.ucSlide = String(ucDotIdx);
+        }
+        // Edge fade: first shot eases in, last shot eases out across the
+        // scrub window so the carousel never hard-cuts at the boundaries.
+        const ucFade =
+          smoothstep(0, 0.08, ucLocal) * (1 - smoothstep(0.92, 1, ucLocal));
+        if (Math.abs(ucFade - prevUcFade) > 0.001) {
+          prevUcFade = ucFade;
+          ucRootRef.current.style.setProperty("--uc-fade", ucFade.toFixed(3));
         }
       }
     };
@@ -701,7 +708,7 @@ export function OriginalHome() {
           { p: 0.24, label: "02 Pipeline", aria: "Jump to Pipeline" },
           { p: 0.49, label: "03 Use Cases", aria: "Jump to Use Cases" },
           { p: 0.72, label: "04 Privacy", aria: "Jump to Privacy" },
-          { p: 0.94, label: "05 Install", aria: "Jump to Download" },
+          { p: 0.94, label: "05 Download", aria: "Jump to Download" },
         ].map((item, idx) => (
           <button
             key={item.label}
@@ -963,8 +970,11 @@ export function OriginalHome() {
               and Wayland portals locally.
             </p>
             <div className="btn-row">
-              <Link className="btn-pill btn-ghost-dark" href={LINKS.privacy}>
-                Read Privacy Architecture
+              <Link
+                className="btn-pill btn-ghost-dark"
+                href={`${LINKS.about}#privacy`}
+              >
+                How your data is handled
               </Link>
             </div>
           </div>
@@ -1004,23 +1014,12 @@ export function OriginalHome() {
               All Releases ↗
             </a>
           </div>
-          <div className="alt-formats-row">
-            <span>{target.shortLabel}</span>
-            <span aria-hidden="true">·</span>
-            <button
-              type="button"
-              className="alt-formats-link"
-              onClick={() => openInstall(target.installTab)}
-            >
-              Other formats &amp; CLI
-            </button>
-          </div>
           <div className="finale-links">
             <Link href={LINKS.docs}>Docs</Link>
             <Link href={LINKS.gettingStarted}>Getting Started</Link>
             <Link href={LINKS.usage}>Usage</Link>
             <Link href={LINKS.troubleshooting}>Troubleshooting</Link>
-            <Link href={LINKS.privacy}>Privacy</Link>
+            <Link href={LINKS.about}>About</Link>
             <Link href={LINKS.faq}>FAQ</Link>
             <Link href={LINKS.terms}>Terms</Link>
             <Link href={LINKS.changelog}>Changelog</Link>
@@ -1051,7 +1050,7 @@ export function OriginalHome() {
               <Link href={LINKS.gettingStarted}>Getting Started</Link>
               <Link href={LINKS.usage}>Usage</Link>
               <Link href={LINKS.changelog}>Changelog</Link>
-              <Link href={LINKS.privacy}>Privacy</Link>
+              <Link href={LINKS.about}>About</Link>
               <Link href={LINKS.faq}>FAQ</Link>
               <Link href={LINKS.terms}>Terms</Link>
               <Link href={LINKS.troubleshooting}>Troubleshooting</Link>

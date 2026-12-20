@@ -42,7 +42,7 @@
 - [Getting Started](https://brevox.pages.dev/docs/getting-started)
 - [Usage Guide](https://brevox.pages.dev/docs/usage)
 - [Troubleshooting](https://brevox.pages.dev/docs/troubleshooting)
-- [Privacy & Security](https://brevox.pages.dev/docs/privacy)
+- [About Brevox](https://brevox.pages.dev/about)
 - [Changelog](https://brevox.pages.dev/changelog)
 - [README](https://github.com/krishujeniya/brevox/blob/main/README.md)
 - [Security Policy](https://github.com/krishujeniya/brevox/blob/main/.github/SECURITY.md)

@@ -74,12 +74,12 @@ export const FAQ_DOC: DocContent = {
         },
         {
           "kind": "link",
-          "label": "Privacy & Security",
-          "href": "/docs/privacy"
+          "label": "About Brevox",
+          "href": "/about#privacy"
         },
         {
           "kind": "text",
-          "value": " for the full data-flow breakdown."
+          "value": " for the privacy guarantees."
         }
       ]
     },

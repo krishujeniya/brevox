@@ -3,7 +3,6 @@ import { DM_Sans, JetBrains_Mono, Manrope } from "next/font/google";
 import "./globals.css";
 import { BREVOX_VERSION } from "@/lib/generated-meta";
 import { LINKS, SITE_URL } from "@/lib/site-data";
-import { InstallProvider } from "@/features/install/InstallProvider";
 
 const manrope = Manrope({
   subsets: ["latin"],
@@ -131,7 +130,7 @@ export default function RootLayout({
             __html: JSON.stringify(jsonLd).replace(/</g, "\\u003c"),
           }}
         />
-        <InstallProvider>{children}</InstallProvider>
+        {children}
       </body>
     </html>
   );

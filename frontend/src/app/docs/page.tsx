@@ -8,7 +8,7 @@ import { DOC_NAV_ITEMS, INSTALL_TABS, SITE_URL, VERSION_LABEL } from "@/lib/site
 export const metadata: Metadata = {
   title: "Documentation — Brevox",
   description:
-    "Complete Brevox documentation: Getting Started, Usage Guide, Troubleshooting, CLI reference, and Privacy & Security architecture.",
+    "Complete Brevox documentation: Getting Started, Usage Guide, Troubleshooting, CLI reference, and FAQ.",
   alternates: {
     canonical: "/docs",
   },
@@ -18,7 +18,7 @@ export const metadata: Metadata = {
     siteName: "Brevox",
     title: "Documentation — Brevox",
     description:
-      "Install, configure, troubleshoot, and verify Brevox privacy guarantees directly on brevox.pages.dev.",
+      "Install, configure, and troubleshoot Brevox — from first run to Wayland paste engines.",
     images: [{ url: "/og-image.png", width: 1280, height: 640, alt: "Brevox" }],
   },
 };
@@ -48,8 +48,7 @@ export default function DocsIndexPage() {
           </h1>
           <p className="mt-4 max-w-[60ch] text-[16px] leading-[1.7] text-[#404040]">
             Install Brevox with SHA-256 verification, store your Gemini API key in the
-            OS keychain, configure prompt modes, diagnose paste tools, and review our
-            RAM-only privacy guarantees.
+            OS keychain, configure prompt modes, and diagnose paste tools.
           </p>
         </header>
 

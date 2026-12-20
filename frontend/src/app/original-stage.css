@@ -1070,7 +1070,6 @@
 
 .copy-beat.is-visible { visibility: visible; }
 .copy-beat.is-interactive .btn-pill,
-.copy-beat.is-interactive .alt-formats-link,
 .copy-beat.is-interactive .finale-links a,
 .copy-beat.is-interactive .flow-diagram,
 .copy-beat.is-interactive .uc,
@@ -1217,27 +1216,6 @@
 .btn-ghost-dark { background: #0f0f0f; color: var(--ink-light); border: 1px solid var(--line-dark-hover); }
 .btn-ghost-dark:hover { border-color: var(--ink-pure-white); }
 
-.alt-formats-row {
-  margin-top: 12px;
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 6px 8px;
-  font-size: 12.5px;
-}
-
-.beat-light .alt-formats-row { color: var(--ink-muted-light); }
-
-.beat-light .alt-formats-link {
-  color: var(--ink-dark);
-  font-weight: 500;
-  text-decoration: underline;
-  text-underline-offset: 3px;
-  white-space: nowrap;
-}
-
-.beat-light .alt-formats-link:hover { opacity: 0.72; }
-
 .finale-links {
   margin-top: 20px;
   display: flex;
@@ -1280,7 +1258,6 @@
   }
   .copy-center .btn-row,
   .copy-center .beat-metrics,
-  .copy-center .alt-formats-row,
   .copy-center .finale-links {
     justify-content: center;
   }

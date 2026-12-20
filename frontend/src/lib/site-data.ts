@@ -1,4 +1,4 @@
-import { BREVOX_TAG, BREVOX_VERSION } from "./generated-meta";
+import { BREVOX_TAG } from "./generated-meta";
 
 export const SITE_URL = "https://brevox.pages.dev";
 export const REPO_URL = "https://github.com/krishujeniya/brevox";
@@ -12,16 +12,14 @@ export const LINKS = {
   gettingStarted: "/docs/getting-started",
   usage: "/docs/usage",
   troubleshooting: "/docs/troubleshooting",
-  privacy: "/docs/privacy",
+  about: "/about",
   changelog: "/changelog",
   faq: "/faq",
   terms: "/terms",
-  skill: `${REPO_URL}/blob/main/brevox/skills/brevox/SKILL.md`,
   llms: "/llms.txt",
   agyos: "https://agyos.pages.dev/",
   sponsor: "https://github.com/sponsors/krishujeniya",
   author: "https://krishujeniya.pages.dev/",
-  aiStudio: "https://aistudio.google.com/apikey",
 } as const;
 
 export type DocNavItem = {
@@ -67,13 +65,6 @@ export const DOC_NAV_ITEMS: readonly DocNavItem[] = [
     shortTitle: "FAQ",
     description: "Cost, platforms, RAM-only audio, API key storage, Wayland paste, and uninstalling.",
     href: "/faq",
-  },
-  {
-    slug: "privacy",
-    title: "Privacy & Security",
-    shortTitle: "Privacy",
-    description: "RAM-only audio, OS keychain credentials, local secret scrubbing, and single-host network allowlist.",
-    href: "/docs/privacy",
   },
   {
     slug: "terms",
@@ -156,14 +147,10 @@ Trigger Ctrl+Shift+Space inside Alacritty on Wayland.`,
   },
 ];
 
-export type InstallTabId = "unix" | "windows" | "agent" | "diagnose";
-
 export type InstallTab = {
-  id: InstallTabId;
+  id: "unix" | "windows";
   label: string;
   command: string;
-  note: string;
-  links: readonly { label: string; href: string }[];
 };
 
 export const INSTALL_TABS: readonly InstallTab[] = [
@@ -172,34 +159,12 @@ export const INSTALL_TABS: readonly InstallTab[] = [
     label: "Linux & macOS",
     command:
       "curl -fsSL https://raw.githubusercontent.com/krishujeniya/brevox/main/brevox/scripts/install.sh | sh",
-    note: "Verifies SHA-256 against SHA256SUMS.txt. Supports .deb, .rpm, .AppImage (amd64/arm64), and macOS 12+ .dmg (Apple Silicon & Intel). Pass sh -s -- --dry-run to preview or --method appimage for no-sudo Linux installs. Wayland users need wtype or ydotool.",
-    links: [
-      { label: `${BREVOX_TAG} Release Downloads`, href: LINKS.latestRelease },
-      { label: "Getting Started Guide", href: LINKS.gettingStarted },
-      { label: "Get a Gemini API key", href: LINKS.aiStudio },
-    ],
   },
   {
     id: "windows",
     label: "Windows",
     command:
       "irm https://raw.githubusercontent.com/krishujeniya/brevox/main/brevox/scripts/install.ps1 | iex",
-    note: `Installs Brevox on Windows 10+ (x64) with SHA-256 verification against SHA256SUMS.txt. Direct installers also ship as Brevox_${BREVOX_VERSION}_x64-setup.exe and Brevox_${BREVOX_VERSION}_x64_en-US.msi. Set $env:BREVOX_SILENT = "1" for silent install.`,
-    links: [{ label: "Windows Release Artifacts", href: LINKS.latestRelease }],
-  },
-  {
-    id: "agent",
-    label: "Coding Agent",
-    command: "npx skills add krishujeniya/brevox",
-    note: "Add the Brevox skill to your coding agent, or point it directly to brevox/skills/brevox/SKILL.md to install the verified release and run environment diagnostics automatically.",
-    links: [{ label: "Inspect SKILL.md", href: LINKS.skill }],
-  },
-  {
-    id: "diagnose",
-    label: "Diagnostics",
-    command: "brevox --diagnose",
-    note: "Prints a JSON environment report covering microphone access, paste engines, and Wayland/X11 portals with single-line fix hints. First launch opens a 20-second guided wizard to store your Gemini API key in the OS keychain.",
-    links: [{ label: "Troubleshooting Docs", href: LINKS.troubleshooting }],
   },
 ];
 

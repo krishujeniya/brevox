@@ -296,13 +296,6 @@ export const ${exportName}: DocContent = ${JSON.stringify(parsed, null, 2)};
   return parsed.blocks.length;
 }
 
-const privacyBlocks = syncMarkdownDoc({
-  relSource: "docs/privacy.md",
-  outFile: "generated-privacy.ts",
-  exportName: "PRIVACY_DOC",
-  fallbackTitle: "Privacy & Security",
-});
-
 const gettingStartedBlocks = syncMarkdownDoc({
   relSource: "docs/getting-started.md",
   outFile: "generated-getting-started.ts",
@@ -369,5 +362,5 @@ for (const assetName of [
 }
 
 console.log(
-  `Synced Brevox metadata: v${version} (privacy: ${privacyBlocks}, getting-started: ${gettingStartedBlocks}, usage: ${usageBlocks}, troubleshooting: ${troubleshootingBlocks}, changelog: ${changelogBlocks}, faq: ${faqBlocks}, terms: ${termsBlocks} blocks)`,
+  `Synced Brevox metadata: v${version} (getting-started: ${gettingStartedBlocks}, usage: ${usageBlocks}, troubleshooting: ${troubleshootingBlocks}, changelog: ${changelogBlocks}, faq: ${faqBlocks}, terms: ${termsBlocks} blocks)`,
 );

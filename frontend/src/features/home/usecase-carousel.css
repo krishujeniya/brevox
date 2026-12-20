@@ -21,6 +21,10 @@
 .uc-viewport {
   width: 100%;
   overflow: hidden;
+  /* --uc-fade (0..1) is written by the stage rAF loop: shots ease in at the
+     start of the scrub window and out at the end. */
+  opacity: var(--uc-fade, 1);
+  transform: translateY(calc((1 - var(--uc-fade, 1)) * 14px));
 }
 
 .uc-track {

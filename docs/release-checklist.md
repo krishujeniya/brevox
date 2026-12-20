@@ -10,7 +10,7 @@ tagging a release.
 - [ ] Paste the printed **public** key into `brevox/src-tauri/tauri.conf.json` → `plugins.updater.pubkey`
 - [ ] Re-enable `createUpdaterArtifacts: true` and `tauri_plugin_updater` in `brevox/src-tauri/src/lib.rs` with endpoint `https://github.com/krishujeniya/brevox/releases/latest/download/latest.json`
 - [ ] Verify `latest.json` is published by the release workflow and an update is offered end-to-end
-- [ ] Disclose optional GitHub Releases update checks in `docs/privacy.md`
+- [ ] Disclose optional GitHub Releases update checks in the About page privacy section (`frontend/src/app/about/page.tsx`)
 
 ## Budgets (measure on real hardware)
 

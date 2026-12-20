@@ -85,10 +85,10 @@ export function SiteFooter() {
               Changelog
             </Link>
             <Link
-              href={LINKS.privacy}
+              href={LINKS.about}
               className="transition-colors hover:text-white"
             >
-              Privacy
+              About
             </Link>
             <Link
               href={LINKS.troubleshooting}

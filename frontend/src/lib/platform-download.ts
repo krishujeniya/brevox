@@ -6,7 +6,6 @@ import {
   INSTALL_TABS,
   LINKS,
   artifactDownloadUrl,
-  type InstallTabId,
 } from "./site-data";
 
 export type PlatformOs = "linux" | "macos" | "windows" | "other";
@@ -20,7 +19,6 @@ export type PlatformTarget = {
   commandLabel: string;
   artifactFile: string | null;
   downloadUrl: string;
-  installTab: InstallTabId;
   oneLineCommand: string;
 };
 
@@ -39,7 +37,6 @@ export const DEFAULT_PLATFORM_TARGET: PlatformTarget = {
   commandLabel: "Linux & macOS",
   artifactFile: null,
   downloadUrl: LINKS.latestRelease,
-  installTab: "unix",
   oneLineCommand: UNIX_CMD,
 };
 
@@ -57,7 +54,6 @@ function buildTarget(
       commandLabel: "Windows (PowerShell)",
       artifactFile: file,
       downloadUrl: artifactDownloadUrl(file),
-      installTab: "windows",
       oneLineCommand: WIN_CMD,
     };
   }
@@ -74,7 +70,6 @@ function buildTarget(
       commandLabel: "macOS & Linux",
       artifactFile: null,
       downloadUrl: LINKS.latestRelease,
-      installTab: "unix",
       oneLineCommand: UNIX_CMD,
     };
   }
@@ -88,7 +83,6 @@ function buildTarget(
       commandLabel: "Linux & macOS",
       artifactFile: null,
       downloadUrl: LINKS.latestRelease,
-      installTab: "unix",
       oneLineCommand: UNIX_CMD,
     };
   }
@@ -106,7 +100,6 @@ function buildTarget(
       commandLabel: "macOS & Linux",
       artifactFile: file,
       downloadUrl: artifactDownloadUrl(file),
-      installTab: "unix",
       oneLineCommand: UNIX_CMD,
     };
   }
@@ -124,7 +117,6 @@ function buildTarget(
       commandLabel: "Linux & macOS",
       artifactFile: file,
       downloadUrl: artifactDownloadUrl(file),
-      installTab: "unix",
       oneLineCommand: UNIX_CMD,
     };
   }
