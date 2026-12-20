@@ -199,30 +199,33 @@ const NODES: readonly FlowNode[] = [
   },
 ];
 
+/* Wires overshoot ~10 units past each node edge so perspective parallax
+   (wires at translateZ(-64px vs nodes at +z) never shows a gap — the
+   hidden segment disappears under the card and reads as a perfect joint. */
 const WIRES: readonly Wire[] = [
-  { id: "w-hotkey-mic", kind: "main", d: "M198,130 C212,124 220,136 233,130" },
-  { id: "w-mic-live", kind: "main", d: "M401,130 C415,124 423,136 436,130" },
-  { id: "w-live-scrub", kind: "main", d: "M604,130 C618,124 626,136 639,130" },
-  { id: "w-scrub-arch", kind: "main", d: "M807,130 C821,124 829,136 842,130" },
-  { id: "w-arch-modes", kind: "main", d: "M926,190 C934,270 918,350 926,430" },
-  { id: "w-modes-paste", kind: "main", d: "M842,490 C828,498 814,482 807,490" },
-  { id: "w-live-batch", kind: "alt", d: "M520,190 C520,270 522,350 520,430" },
-  { id: "w-batch-scrub", kind: "alt", d: "M560,430 C640,352 700,262 723,190" },
-  { id: "w-gemini-live", kind: "svc", d: "M310,430 C370,345 450,258 512,190" },
-  { id: "w-gemini-arch", kind: "svc", d: "M390,430 C540,345 730,262 880,190" },
-  { id: "w-key-gemini", kind: "key", d: "M200,490 C216,482 230,498 245,490" },
+  { id: "w-hotkey-mic", kind: "main", d: "M188,130 C204,124 216,136 243,130" },
+  { id: "w-mic-live", kind: "main", d: "M391,130 C407,124 419,136 446,130" },
+  { id: "w-live-scrub", kind: "main", d: "M594,130 C610,124 622,136 649,130" },
+  { id: "w-scrub-arch", kind: "main", d: "M797,130 C813,124 825,136 852,130" },
+  { id: "w-arch-modes", kind: "main", d: "M926,182 C934,262 918,342 926,438" },
+  { id: "w-modes-paste", kind: "main", d: "M852,490 C838,498 826,482 797,490" },
+  { id: "w-live-batch", kind: "alt", d: "M520,182 C520,262 522,342 520,438" },
+  { id: "w-batch-scrub", kind: "alt", d: "M560,438 C640,360 700,270 723,182" },
+  { id: "w-gemini-live", kind: "svc", d: "M310,438 C370,352 450,266 512,182" },
+  { id: "w-gemini-arch", kind: "svc", d: "M390,438 C540,352 730,270 880,182" },
+  { id: "w-key-gemini", kind: "key", d: "M208,490 C220,482 232,498 253,490" },
 ];
 
 /* Single continuous spine path — wire segments plus the under-node hops —
    so one comet can travel the whole pipeline and land on the paste engine. */
 const SPINE_PATH =
-  "M198,130 C212,124 220,136 233,130 L401,130 C415,124 423,136 436,130 " +
-  "L604,130 C618,124 626,136 639,130 L807,130 C821,124 829,136 842,130 " +
-  "C880,165 905,178 926,190 C934,270 918,350 926,430 L926,490 " +
-  "C890,500 858,484 842,490 C828,498 814,482 807,490";
+  "M188,130 C204,124 216,136 243,130 L391,130 C407,124 419,136 446,130 " +
+  "L594,130 C610,124 622,136 649,130 L797,130 C813,124 825,136 852,130 " +
+  "C890,168 908,180 926,182 C934,262 918,342 926,438 L926,498 " +
+  "C880,502 838,486 797,490";
 
 const FALLBACK_PATH =
-  "M520,190 C520,270 522,350 520,430 L560,430 C640,352 700,262 723,190";
+  "M520,182 C520,262 522,342 520,438 L560,438 C640,360 700,270 723,182";
 
 /* Socket joints — every point where a wire meets a node edge. */
 const PORTS: readonly { x: number; y: number; c: string }[] = [
@@ -334,10 +337,6 @@ export function PipelineDiagram() {
             )}
           </svg>
           <div className="fd-floor" aria-hidden="true" />
-          <div className="fd-emblem" aria-hidden="true">
-            {/* eslint-disable-next-line @next/next/no-img-element */}
-            <img src="/images/brevox-icon.svg" alt="" width={24} height={24} />
-          </div>
           {NODES.map((n, i) => (
             <button
               key={n.id}
