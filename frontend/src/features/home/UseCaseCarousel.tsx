@@ -25,20 +25,8 @@ export function UseCaseCarousel({ rootRef, onDot, onStep }: Props) {
       <div className="uc-viewport">
         <div className="uc-track">
           {SLIDES.map((mode) => (
-            <figure className="uc-slide" key={mode.id}>
+            <div className="uc-slide" key={mode.id}>
               <div className="uc-shot">
-                <div className="uc-shot-bar">
-                  <span className="uc-dots3" aria-hidden="true">
-                    <i />
-                    <i />
-                    <i />
-                  </span>
-                  <span className="uc-shot-tab">brevox — {mode.title}</span>
-                  <span className="uc-live">
-                    <i aria-hidden="true" />
-                    LIVE
-                  </span>
-                </div>
                 {/* eslint-disable-next-line @next/next/no-img-element */}
                 <img
                   className="uc-shot-img"
@@ -49,12 +37,7 @@ export function UseCaseCarousel({ rootRef, onDot, onStep }: Props) {
                   decoding="async"
                 />
               </div>
-              <figcaption className="uc-caption">
-                <span className="uc-num">{mode.num}</span>
-                <span className="uc-title">{mode.title}</span>
-                <span className="uc-desc">{mode.description}</span>
-              </figcaption>
-            </figure>
+            </div>
           ))}
         </div>
       </div>
