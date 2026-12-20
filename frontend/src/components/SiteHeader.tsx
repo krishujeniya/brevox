@@ -19,37 +19,73 @@ export function SiteHeader() {
     const sections = Array.from(
       document.querySelectorAll<HTMLElement>("section[data-theme], footer[data-theme]"),
     );
-    if (sections.length === 0) return;
+    if (sections.length === 0 || !("IntersectionObserver" in window)) return;
 
-    let rafId: number | null = null;
-    const probeTheme = () => {
-      rafId = null;
-      const probeY = 44;
-      let activeTheme: "light" | "dark" = "light";
+    const active = new Map<Element, "light" | "dark">();
+    let lastIsDark: boolean | null = null;
+    let lastHeight = window.innerHeight;
+    let observer: IntersectionObserver | null = null;
+
+    const commitTheme = () => {
+      let nextTheme: "light" | "dark" = "light";
       for (const section of sections) {
-        const rect = section.getBoundingClientRect();
-        if (rect.top <= probeY && rect.bottom > probeY) {
-          activeTheme = section.dataset.theme === "dark" ? "dark" : "light";
+        const theme = active.get(section);
+        if (theme) {
+          nextTheme = theme;
           break;
         }
       }
-      setIsDark(activeTheme === "dark");
-    };
-
-    const scheduleProbe = () => {
-      if (rafId === null) {
-        rafId = requestAnimationFrame(probeTheme);
+      const nextIsDark = nextTheme === "dark";
+      if (lastIsDark !== nextIsDark) {
+        lastIsDark = nextIsDark;
+        setIsDark(nextIsDark);
       }
     };
 
-    probeTheme();
-    window.addEventListener("scroll", scheduleProbe, { passive: true });
-    window.addEventListener("resize", scheduleProbe, { passive: true });
+    // Zero scroll listeners and zero per-frame getBoundingClientRect() via a 1px probe band at y=44px.
+    const observeProbeLine = () => {
+      observer?.disconnect();
+      active.clear();
+      const vh = window.innerHeight;
+      if (vh < 46) {
+        if (lastIsDark !== false) {
+          lastIsDark = false;
+          setIsDark(false);
+        }
+        return;
+      }
+      const bottomInset = vh - 45;
+      observer = new IntersectionObserver(
+        (entries) => {
+          for (const entry of entries) {
+            const el = entry.target as HTMLElement;
+            if (entry.isIntersecting) {
+              active.set(el, el.dataset.theme === "dark" ? "dark" : "light");
+            } else {
+              active.delete(el);
+            }
+          }
+          commitTheme();
+        },
+        { rootMargin: `-44px 0px -${bottomInset}px 0px`, threshold: 0 },
+      );
+      for (const section of sections) {
+        observer.observe(section);
+      }
+    };
+
+    const onResize = () => {
+      if (window.innerHeight === lastHeight) return;
+      lastHeight = window.innerHeight;
+      observeProbeLine();
+    };
+
+    observeProbeLine();
+    window.addEventListener("resize", onResize, { passive: true });
 
     return () => {
-      if (rafId !== null) cancelAnimationFrame(rafId);
-      window.removeEventListener("scroll", scheduleProbe);
-      window.removeEventListener("resize", scheduleProbe);
+      observer?.disconnect();
+      window.removeEventListener("resize", onResize);
     };
   }, []);
 
