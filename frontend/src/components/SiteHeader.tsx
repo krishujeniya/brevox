@@ -1,6 +1,7 @@
 "use client";
 
 import Link from "next/link";
+import Image from "next/image";
 import { usePathname } from "next/navigation";
 import { useEffect, useState } from "react";
 import { DirectDownloadLink } from "@/components/DirectDownloadLink";
@@ -97,14 +98,13 @@ export function SiteHeader() {
         href="/"
         className="inline-flex shrink-0 items-center gap-2 font-display text-[13px] font-semibold uppercase tracking-[0.05em] min-[480px]:text-[14px] md:gap-2.5 md:text-[15px] md:tracking-[0.08em]"
       >
-        <span
-          className={`inline-flex h-[22px] w-[22px] shrink-0 items-center justify-center rounded-full font-display text-[11px] font-bold tracking-normal transition-colors duration-[200ms] md:h-6 md:w-6 md:text-xs ${
-            isDark ? "bg-white text-[#050505]" : "bg-[#050505] text-white"
-          }`}
-          aria-hidden="true"
-        >
-          B
-        </span>
+        <Image
+          src="/images/brevox-icon.svg"
+          alt=""
+          width={22}
+          height={22}
+          className="h-[22px] w-[22px] shrink-0 rounded-md md:h-6 md:w-6"
+        />
         <span>BREVOX</span>
       </Link>
 

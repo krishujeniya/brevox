@@ -1,6 +1,7 @@
 "use client";
 
 import Link from "next/link";
+import Image from "next/image";
 import { useEffect, useRef, useState } from "react";
 import { Check, Copy } from "lucide-react";
 import "@/app/original-stage.css";
@@ -637,7 +638,13 @@ export function OriginalHome() {
       {/* Adaptive Sticky Header (z-index: 40) */}
       <header id="corner-header" ref={headerRef} className="is-light-scene">
         <Link href="/" className="hdr-brand" onClick={scrollToTop}>
-          <span className="hdr-pill-badge">B</span>
+          <Image
+            className="hdr-pill-badge-img"
+            src="/images/brevox-icon.svg"
+            alt=""
+            width={22}
+            height={22}
+          />
           <span>BREVOX</span>
         </Link>
         <nav className="hdr-nav" aria-label="Primary navigation">

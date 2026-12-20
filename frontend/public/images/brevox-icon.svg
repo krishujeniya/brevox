@@ -1,0 +1,9 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" width="512" height="512" role="img" aria-label="Brevox icon">
+  <rect width="512" height="512" rx="116" fill="#111214"/>
+  <g transform="translate(7 0)" fill="none" stroke="#F7F7F7" stroke-width="44" stroke-linejoin="round">
+    <path d="M176 128 V384" stroke-linecap="round"/>
+    <path d="M176 128 H250 A56 56 0 0 1 250 240 H176" stroke-linecap="butt"/>
+    <path d="M176 240 H250 A72 72 0 0 1 250 384 H176" stroke-linecap="butt"/>
+    <path d="M198 240 H250" stroke="#6B9BFF" stroke-linecap="butt"/>
+  </g>
+</svg>

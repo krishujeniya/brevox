@@ -1,10 +1,6 @@
 <div align="center">
 
-<picture>
-  <source media="(prefers-color-scheme: dark)" srcset="assets/brevox-logo-dark.png">
-  <source media="(prefers-color-scheme: light)" srcset="assets/brevox-logo-light.png">
-  <img alt="Brevox" src="assets/brevox-logo-light.png" width="300">
-</picture>
+<img alt="Brevox" src="assets/brevox-icon.png" width="128">
 
 **Speak once. Get a perfect prompt.**
 

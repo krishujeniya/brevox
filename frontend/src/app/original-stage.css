@@ -207,6 +207,13 @@
   color: var(--ink-dark);
 }
 
+.hdr-pill-badge-img {
+  width: 22px;
+  height: 22px;
+  flex-shrink: 0;
+  border-radius: 6px;
+}
+
 .hdr-nav {
   display: flex;
   min-width: 0;
@@ -261,6 +268,7 @@
   #corner-header { padding: 16px clamp(24px, 4vw, 48px); }
   .hdr-brand { font-size: 15px; gap: 10px; letter-spacing: 0.08em; }
   .hdr-pill-badge { width: 24px; height: 24px; font-size: 12px; }
+  .hdr-pill-badge-img { width: 24px; height: 24px; }
   .hdr-nav { gap: 20px; }
   .hdr-link { font-size: 13.5px; }
   .hdr-cta { padding: 8px 18px; font-size: 13px; }
