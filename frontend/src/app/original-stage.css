@@ -18,12 +18,6 @@
   initial-value: 0px;
 }
 
-@property --beat-o {
-  syntax: "<number>";
-  inherits: false;
-  initial-value: 0;
-}
-
 .original-stage-root {
   --bg-light: #f7f7f7;
   --bg-light-elev: #ffffff;
@@ -650,8 +644,8 @@
 
 .s2-room {
   background:
-    linear-gradient(to right, rgba(255, 255, 255, 0.05) 1px, transparent 1px),
-    linear-gradient(to bottom, rgba(255, 255, 255, 0.04) 1px, transparent 1px),
+    linear-gradient(to right, rgba(255, 255, 255, 0.08) 1px, transparent 1px),
+    linear-gradient(to bottom, rgba(255, 255, 255, 0.07) 1px, transparent 1px),
     radial-gradient(ellipse 64% 55% at 50% 36%, #141414 0%, #090909 52%, #050505 100%);
   background-size: 25% 100%, 100% 33.333%, 100% 100%;
 }
@@ -661,10 +655,10 @@
   top: 50%;
   left: 50%;
   width: min(72vw, 76dvh);
-  aspect-ratio: 1;
+  height: min(72vw, 76dvh);
   transform: translate(-50%, -50%);
-  border-radius: 50%;
-  border: 1px solid #1a1a1a;
+  border-radius: 9999px;
+  border: 1px solid #1f1f1f;
   pointer-events: none;
 }
 
@@ -746,8 +740,8 @@
 
 .s4-room {
   background:
-    linear-gradient(to right, rgba(255, 255, 255, 0.05) 1px, transparent 1px),
-    linear-gradient(to bottom, rgba(255, 255, 255, 0.04) 1px, transparent 1px),
+    linear-gradient(to right, rgba(255, 255, 255, 0.08) 1px, transparent 1px),
+    linear-gradient(to bottom, rgba(255, 255, 255, 0.07) 1px, transparent 1px),
     radial-gradient(ellipse 58% 60% at 30% 50%, #151515 0%, #080808 58%, #050505 100%);
   background-size: 33.333% 100%, 100% 50%, 100% 100%;
 }
@@ -809,9 +803,9 @@
   top: 44.4%;
   left: 50%;
   width: min(68vw, 66dvh);
-  aspect-ratio: 1;
+  height: min(68vw, 66dvh);
   transform: translate(-50%, -50%);
-  border-radius: 50%;
+  border-radius: 9999px;
   border: 1px solid #e4e4e4;
   pointer-events: none;
 }
