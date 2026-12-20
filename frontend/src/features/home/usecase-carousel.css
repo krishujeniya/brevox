@@ -1,0 +1,424 @@
+/* =====================================================================
+   USE-CASE CAROUSEL — scroll-scrubbed live screenshots (beat 3, light)
+   Slide position is driven by --uc-slide (unitless 0..N-1) written by the
+   stage rAF loop; the track translates -100% per slide with no transition
+   so scrubbing stays 1:1 with scroll.
+   ===================================================================== */
+
+.uc {
+  position: relative;
+  width: min(1060px, 100%);
+  height: 100%;
+  margin: 0 auto;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: clamp(10px, 1.8vh, 18px);
+  padding: 10px 0;
+}
+
+.uc-kicker {
+  font-family: var(--font-mono);
+  font-size: 10.5px;
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+  color: var(--ink-muted-light);
+  margin: 0;
+}
+
+.uc-viewport {
+  width: 100%;
+  overflow: hidden;
+  border-radius: 18px;
+}
+
+.uc-track {
+  display: flex;
+  transform: translateX(calc(var(--uc-slide, 0) * -100%));
+  will-change: transform;
+}
+
+.uc-slide {
+  flex: 0 0 100%;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 12px;
+  padding: 0 2px;
+}
+
+/* ---- fake desktop screenshot ---- */
+.uc-shot {
+  width: min(860px, 100%);
+  border-radius: 14px;
+  overflow: hidden;
+  border: 1px solid rgba(10, 14, 26, 0.55);
+  background: linear-gradient(165deg, #101a33 0%, #0a0f1e 55%, #0d1428 100%);
+  box-shadow:
+    0 24px 60px -20px rgba(8, 12, 24, 0.55),
+    0 0 0 1px rgba(255, 255, 255, 0.06) inset;
+}
+
+.uc-shot-bar {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 9px 14px;
+  background: rgba(255, 255, 255, 0.045);
+  border-bottom: 1px solid rgba(255, 255, 255, 0.07);
+}
+
+.uc-dots3 {
+  display: inline-flex;
+  gap: 6px;
+  flex-shrink: 0;
+}
+
+.uc-dots3 i {
+  width: 9px;
+  height: 9px;
+  border-radius: 50%;
+}
+
+.uc-dots3 i:nth-child(1) { background: #ff5f57; }
+.uc-dots3 i:nth-child(2) { background: #febc2e; }
+.uc-dots3 i:nth-child(3) { background: #28c840; }
+
+.uc-shot-tab {
+  flex: 1;
+  text-align: center;
+  font-family: var(--font-mono);
+  font-size: 10.5px;
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+  color: #8b96ab;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.uc-live {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  flex-shrink: 0;
+  font-family: var(--font-mono);
+  font-size: 9.5px;
+  font-weight: 700;
+  letter-spacing: 0.16em;
+  color: #ff6b6b;
+}
+
+.uc-live i {
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: #ff4d4d;
+  box-shadow: 0 0 8px rgba(255, 77, 77, 0.9);
+  animation: uc-blink 1.3s ease-in-out infinite;
+}
+
+@keyframes uc-blink {
+  0%,
+  100% {
+    opacity: 1;
+  }
+  50% {
+    opacity: 0.3;
+  }
+}
+
+.uc-shot-body {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  padding: 16px;
+  min-height: clamp(220px, 32dvh, 320px);
+  background-image:
+    radial-gradient(90% 70% at 50% 0%, rgba(96, 140, 255, 0.14), transparent 70%),
+    linear-gradient(rgba(148, 178, 255, 0.05) 1px, transparent 1px),
+    linear-gradient(90deg, rgba(148, 178, 255, 0.05) 1px, transparent 1px);
+  background-size:
+    100% 100%,
+    34px 34px,
+    34px 34px;
+}
+
+/* ---- live voice strip: what you said ---- */
+.uc-voice {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 9px 12px;
+  border-radius: 10px;
+  border: 1px solid rgba(125, 211, 252, 0.22);
+  background: rgba(14, 42, 71, 0.55);
+  color: #bae6fd;
+}
+
+.uc-voice svg {
+  flex-shrink: 0;
+  color: #38bdf8;
+}
+
+.uc-voice-text {
+  flex: 1;
+  min-width: 0;
+  font-family: var(--font-mono);
+  font-size: 11.5px;
+  color: #e0f2fe;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.uc-wave {
+  display: inline-flex;
+  align-items: flex-end;
+  gap: 2.5px;
+  height: 15px;
+  flex-shrink: 0;
+}
+
+.uc-wave i {
+  width: 3px;
+  height: 100%;
+  border-radius: 2px;
+  background: linear-gradient(to top, #38bdf8, #7dd3fc);
+  transform-origin: bottom;
+  animation: uc-eq 0.9s ease-in-out infinite;
+}
+
+.uc-wave i:nth-child(1) { animation-delay: 0s; }
+.uc-wave i:nth-child(2) { animation-delay: 0.14s; }
+.uc-wave i:nth-child(3) { animation-delay: 0.28s; }
+.uc-wave i:nth-child(4) { animation-delay: 0.1s; }
+.uc-wave i:nth-child(5) { animation-delay: 0.22s; }
+
+@keyframes uc-eq {
+  0%,
+  100% {
+    transform: scaleY(0.25);
+  }
+  50% {
+    transform: scaleY(1);
+  }
+}
+
+/* ---- formatted prompt document: what gets pasted ---- */
+.uc-doc {
+  width: min(600px, 100%);
+  margin: 0 auto;
+  padding: 14px 16px 12px;
+  border-radius: 12px;
+  border: 1px solid rgba(255, 255, 255, 0.11);
+  background: rgba(9, 13, 24, 0.72);
+  backdrop-filter: blur(6px);
+  -webkit-backdrop-filter: blur(6px);
+  box-shadow: 0 14px 34px -14px rgba(0, 0, 0, 0.6);
+}
+
+.uc-line {
+  font-family: var(--font-mono);
+  font-size: 11.5px;
+  line-height: 1.65;
+  color: #c9d4e8;
+  margin: 0 0 7px;
+  overflow-wrap: anywhere;
+}
+
+.uc-line:last-child {
+  margin-bottom: 0;
+}
+
+.uc-line--h {
+  color: #ffffff;
+  font-weight: 700;
+  font-size: 12.5px;
+  margin-top: 9px;
+}
+
+.uc-line--li {
+  position: relative;
+  padding-left: 15px;
+  color: #b9c6dd;
+}
+
+.uc-line--li::before {
+  content: "";
+  position: absolute;
+  left: 3px;
+  top: 0.78em;
+  width: 5px;
+  height: 5px;
+  border-radius: 1.5px;
+  background: #38bdf8;
+}
+
+.uc-line--meta {
+  color: #fbbf24;
+}
+
+.uc-line--p {
+  color: #c9d4e8;
+}
+
+/* ---- caption + controls ---- */
+.uc-caption {
+  display: flex;
+  align-items: baseline;
+  gap: 10px;
+  min-width: 0;
+}
+
+.uc-num {
+  font-family: var(--font-mono);
+  font-size: 11px;
+  color: #4f46e5;
+  flex-shrink: 0;
+}
+
+.uc-title {
+  font-family: var(--font-display);
+  font-weight: 600;
+  font-size: 15px;
+  color: var(--ink-dark);
+  flex-shrink: 0;
+}
+
+.uc-desc {
+  font-size: 12px;
+  color: var(--ink-muted-light);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.uc-controls {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+}
+
+.uc-arrow {
+  width: 34px;
+  height: 34px;
+  flex-shrink: 0;
+  display: grid;
+  place-items: center;
+  border-radius: 50%;
+  border: 1px solid var(--line-light);
+  background: rgba(255, 255, 255, 0.9);
+  color: var(--ink-dark);
+  cursor: pointer;
+  transition:
+    border-color 0.2s ease,
+    background-color 0.2s ease,
+    transform 0.2s ease;
+}
+
+.uc-arrow:hover {
+  border-color: rgba(15, 23, 42, 0.35);
+  background: #ffffff;
+  transform: translateY(-1px);
+}
+
+.uc-arrow:focus-visible {
+  outline: 2px solid #4f46e5;
+  outline-offset: 2px;
+}
+
+.uc-dots {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.uc-dot {
+  width: 8px;
+  height: 8px;
+  padding: 0;
+  border: none;
+  border-radius: 50%;
+  background: rgba(15, 23, 42, 0.18);
+  cursor: pointer;
+  transition:
+    background-color 0.2s ease,
+    transform 0.2s ease;
+}
+
+.uc-dot:hover {
+  background: rgba(15, 23, 42, 0.45);
+  transform: scale(1.25);
+}
+
+.uc-dot:focus-visible {
+  outline: 2px solid #4f46e5;
+  outline-offset: 2px;
+}
+
+.uc-progress {
+  width: 110px;
+  height: 2px;
+  border-radius: 2px;
+  background: rgba(15, 23, 42, 0.12);
+  overflow: hidden;
+}
+
+.uc-progress i {
+  display: block;
+  height: 100%;
+  background: var(--ink-dark);
+  border-radius: 2px;
+  transform: scaleX(var(--uc-frac, 0));
+  transform-origin: left center;
+}
+
+/* =====================================================================
+   SMALL SCREENS
+   ===================================================================== */
+@media (max-width: 767px) {
+  .uc-shot-body {
+    padding: 12px;
+    min-height: 200px;
+    gap: 10px;
+  }
+
+  .uc-voice-text {
+    font-size: 10.5px;
+  }
+
+  .uc-line {
+    font-size: 10.5px;
+    line-height: 1.55;
+  }
+
+  .uc-line--h {
+    font-size: 11.5px;
+  }
+
+  .uc-desc {
+    display: none;
+  }
+
+  .uc-progress {
+    width: 64px;
+  }
+}
+
+/* =====================================================================
+   REDUCED MOTION
+   ===================================================================== */
+@media (prefers-reduced-motion: reduce) {
+  .uc-live i,
+  .uc-wave i {
+    animation: none;
+  }
+
+  .uc-wave i {
+    transform: scaleY(0.6);
+  }
+}

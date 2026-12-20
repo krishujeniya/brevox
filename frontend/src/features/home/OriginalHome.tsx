@@ -7,16 +7,17 @@ import { Check, Copy } from "lucide-react";
 import "@/app/original-stage.css";
 import { copyTextToClipboard } from "@/lib/clipboard";
 import { usePlatformTarget } from "@/lib/platform-download";
-import {
-  LINKS,
-  PROMPT_MODES,
-  VERSION_LABEL,
-} from "@/lib/site-data";
+import { LINKS, VERSION_LABEL } from "@/lib/site-data";
 import { useInstallDialog } from "@/features/install/InstallProvider";
 import { PipelineDiagram } from "./PipelineDiagram";
+import { UC_SLIDE_COUNT, UseCaseCarousel } from "./UseCaseCarousel";
 
 const clamp = (v: number, lo: number, hi: number) =>
   v < lo ? lo : v > hi ? hi : v;
+
+/* Beat-3 carousel scroll window (matches #copy-3 beat band). */
+const UC_P0 = 0.45;
+const UC_P1 = 0.575;
 const smoothstep = (e0: number, e1: number, x: number) => {
   const t = clamp((x - e0) / (e1 - e0), 0, 1);
   return t * t * (3 - 2 * t);
@@ -48,6 +49,8 @@ export function OriginalHome() {
   const footerRef = useRef<HTMLElement | null>(null);
   const footerWordmarkRef = useRef<HTMLDivElement | null>(null);
   const s1InteractiveRef = useRef<HTMLDivElement | null>(null);
+  const ucRootRef = useRef<HTMLDivElement | null>(null);
+  const latestPRef = useRef(0);
 
   const sceneRefs = useRef<Array<HTMLElement | null>>([null, null, null, null, null]);
   const copyRefs = useRef<Array<HTMLElement | null>>([null, null, null, null]);
@@ -60,7 +63,6 @@ export function OriginalHome() {
 
   const jumpToRef = useRef<(pVal: number) => void>(() => {});
 
-  const [selectedMode, setSelectedMode] = useState<string>(PROMPT_MODES[0].id);
   const [copied, setCopied] = useState(false);
   const copyTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const commandRef = useRef<string>(target.oneLineCommand);
@@ -174,6 +176,7 @@ export function OriginalHome() {
     let prevInDarkScene: boolean | null = null;
     let prevActiveIdx = -1;
     let prevS1Inert: boolean | null = null;
+    let prevUcSlide = -1;
 
     const setSceneActive = (index: number, active: boolean) => {
       const sceneEl = sceneRefs.current[index];
@@ -292,6 +295,21 @@ export function OriginalHome() {
       applyCopyBeatState(1, bandFade(p, 0.415, 0.45, 0.545, 0.578));
       applyCopyBeatState(2, bandFade(p, 0.655, 0.69, 0.765, 0.798));
       applyCopyBeatState(3, bandFade(p, 0.875, 0.91, null, null));
+
+      // Beat-3 carousel: scrub slides 1:1 with scroll across its visible band.
+      latestPRef.current = p;
+      if (ucRootRef.current) {
+        const ucLocal = clamp((p - UC_P0) / (UC_P1 - UC_P0), 0, 1);
+        const ucSlide = ucLocal * (UC_SLIDE_COUNT - 1);
+        if (Math.abs(ucSlide - prevUcSlide) > 0.0008) {
+          prevUcSlide = ucSlide;
+          ucRootRef.current.style.setProperty("--uc-slide", ucSlide.toFixed(3));
+          ucRootRef.current.style.setProperty(
+            "--uc-frac",
+            (ucSlide / (UC_SLIDE_COUNT - 1)).toFixed(3),
+          );
+        }
+      }
     };
 
     // 1:1 scroll tracking + refresh-rate-adaptive pointer damping (60Hz / 120Hz / 144Hz).
@@ -583,8 +601,19 @@ export function OriginalHome() {
     };
   }, []);
 
-  const currentMode =
-    PROMPT_MODES.find((m) => m.id === selectedMode) ?? PROMPT_MODES[0];
+  const ucSlideTarget = (i: number) =>
+    UC_P0 + ((i + 0.5) / UC_SLIDE_COUNT) * (UC_P1 - UC_P0);
+
+  const handleUcDot = (i: number) => {
+    jumpToRef.current(ucSlideTarget(i));
+  };
+
+  const handleUcStep = (dir: 1 | -1) => {
+    const local = clamp((latestPRef.current - UC_P0) / (UC_P1 - UC_P0), 0, 1);
+    const cur = local * (UC_SLIDE_COUNT - 1);
+    const next = clamp(Math.round(cur) + dir, 0, UC_SLIDE_COUNT - 1);
+    jumpToRef.current(ucSlideTarget(next));
+  };
 
   const scrollToTop = (ev: React.MouseEvent) => {
     ev.preventDefault();
@@ -664,7 +693,7 @@ export function OriginalHome() {
         {[
           { p: 0, label: "01 Overview", aria: "Jump to Overview" },
           { p: 0.24, label: "02 Pipeline", aria: "Jump to Pipeline" },
-          { p: 0.49, label: "03 Modes", aria: "Jump to Prompt Modes" },
+          { p: 0.49, label: "03 Use Cases", aria: "Jump to Use Cases" },
           { p: 0.72, label: "04 Privacy", aria: "Jump to Privacy" },
           { p: 0.94, label: "05 Install", aria: "Jump to Download" },
         ].map((item, idx) => (
@@ -855,52 +884,19 @@ export function OriginalHome() {
           <PipelineDiagram />
         </article>
 
-        {/* Beat 3: 5 Prompt Modes (Light) */}
+        {/* Beat 3: Real-time Use-Case Screenshot Carousel (Light) */}
         <article
-          className="copy-beat copy-split beat-light"
+          className="copy-beat beat-light"
           id="copy-3"
           ref={(el) => {
             copyRefs.current[1] = el;
           }}
         >
-          <div>
-            <span className="beat-kicker">/ 03 · 5 Prompt Modes</span>
-            <h2>Formatted for how you actually work.</h2>
-            <p>
-              Switch modes instantly from the system tray or settings—from dense CLI Agent
-              blocks and structured Bug Reports to verbatim Clean Dictation or your own
-              Custom instructions.
-            </p>
-            <div className="beat-metrics">
-              <span className="metric-pill">Esc to cancel</span>
-              <span className="metric-pill">Last 20 local history</span>
-            </div>
-          </div>
-
-          <div className="modes-panel" role="region" aria-label="Brevox prompt modes">
-            <div className="modes-list" role="tablist" aria-label="Prompt modes">
-              {PROMPT_MODES.map((mode) => {
-                const active = mode.id === selectedMode;
-                return (
-                  <button
-                    key={mode.id}
-                    type="button"
-                    className={`mode-row${active ? " is-selected" : ""}`}
-                    role="tab"
-                    aria-selected={active}
-                    onClick={() => setSelectedMode(mode.id)}
-                  >
-                    <span className="mode-row-left">
-                      <span className="mode-num">{mode.num}</span>
-                      <span className="mode-title">{mode.title}</span>
-                    </span>
-                    <span className="mode-desc">{mode.description}</span>
-                  </button>
-                );
-              })}
-            </div>
-            <div className="mode-preview">{currentMode.output}</div>
-          </div>
+          <UseCaseCarousel
+            rootRef={ucRootRef}
+            onDot={handleUcDot}
+            onStep={handleUcStep}
+          />
         </article>
 
         {/* Beat 4: Privacy & Keychain Boundary (Dark, Copy Right) */}
