@@ -24,7 +24,7 @@ export const metadata: Metadata = {
 };
 
 const QUICK_CLI = [
-  { flag: "brevox --diagnose", desc: "JSON environment report (mic, paste tools, Wayland portals)" },
+  { flag: "brevox --diagnose", desc: "Print environment diagnostics as JSON (mic, paste tools, Wayland portals)" },
   { flag: "brevox --toggle", desc: "Start or stop active dictation" },
   { flag: "brevox --mode <slug>", desc: "Switch prompt mode (architect, cli-agent, bug-report, clean-dictation)" },
   { flag: "brevox --status", desc: "Print running daemon state as JSON" },
@@ -34,108 +34,110 @@ const QUICK_CLI = [
 export default function DocsIndexPage() {
   const unixCommand = INSTALL_TABS.find((t) => t.id === "unix")?.command ?? "";
   const winCommand = INSTALL_TABS.find((t) => t.id === "windows")?.command ?? "";
-  const guideCards = DOC_NAV_ITEMS.filter((item) => item.slug !== "overview");
+  const guides = DOC_NAV_ITEMS.filter((item) => item.slug !== "overview");
 
   return (
     <DocsShell activeHref="/docs">
-      <div className="space-y-6">
-        <section className="rounded-3xl border border-[var(--line-light)] bg-white p-6 shadow-[0_22px_54px_rgba(5,5,5,0.05)] sm:p-10">
-          <span className="mb-4 inline-flex items-center rounded-full border border-[var(--line-light)] bg-[var(--bg-light)] px-3.5 py-1.5 font-mono text-[11px] uppercase tracking-[0.12em] text-[var(--ink-muted-light)]">
-            {VERSION_LABEL} · Reference
-          </span>
-          <h1 className="font-display text-[clamp(2rem,4vw,3rem)] leading-[1.06] font-semibold tracking-[-0.035em] text-[#050505]">
+      <div className="pb-12">
+        <header>
+          <p className="font-mono text-[11px] uppercase tracking-[0.12em] text-[#525252]">
+            {VERSION_LABEL} · MIT
+          </p>
+          <h1 className="mt-3 font-display text-[clamp(2.2rem,4.4vw,3.3rem)] leading-[1.06] font-semibold tracking-[-0.045em] text-[#050505]">
             Documentation
           </h1>
-          <p className="mt-4 max-w-2xl text-[15px] leading-[1.7] text-[var(--ink-muted-light)]">
-            Everything you need to install Brevox, configure Gemini BYOK in your OS
-            keychain, master all five prompt modes, diagnose Wayland/X11 paste tools,
-            and inspect our RAM-only privacy architecture.
+          <p className="mt-4 max-w-[60ch] text-[16px] leading-[1.7] text-[#404040]">
+            Install Brevox with SHA-256 verification, store your Gemini API key in the
+            OS keychain, configure prompt modes, diagnose paste tools, and review our
+            RAM-only privacy guarantees.
           </p>
+        </header>
 
-          <div className="mt-8 grid grid-cols-1 gap-4 sm:grid-cols-2">
-            {guideCards.map((item, idx) => (
-              <Link
-                key={item.href}
-                href={item.href}
-                className="group flex flex-col justify-between rounded-2xl border border-[var(--line-light)] bg-[var(--bg-light)] p-5 transition-colors hover:border-[#050505] hover:bg-white"
-              >
-                <div>
-                  <span className="font-mono text-[11px] uppercase tracking-[0.1em] text-[var(--ink-muted-light)]">
-                    / 0{idx + 1}
-                  </span>
-                  <h2 className="mt-2 font-display text-lg font-semibold tracking-[-0.025em] text-[#050505]">
-                    {item.title}
-                  </h2>
-                  <p className="mt-1.5 text-[13.5px] leading-relaxed text-[var(--ink-muted-light)]">
-                    {item.description}
-                  </p>
-                </div>
-                <span className="mt-4 inline-flex items-center gap-1.5 text-[13px] font-medium text-[#050505]">
-                  <span>Read guide</span>
-                  <ArrowRight
-                    className="h-3.5 w-3.5 transition-transform duration-150 group-hover:translate-x-0.5"
-                    aria-hidden="true"
-                  />
-                </span>
-              </Link>
-            ))}
-          </div>
+        {/* Hairline guide list (AGYOS editorial row pattern) */}
+        <section aria-label="Guides" className="mt-12 border-t border-[#e5e5e5]">
+          {guides.map((item, idx) => (
+            <Link
+              key={item.href}
+              href={item.href}
+              className="group grid grid-cols-[36px_minmax(0,1fr)_20px] items-baseline gap-4 border-b border-[#e5e5e5] py-6 transition-colors hover:bg-[#f7f7f7] sm:grid-cols-[44px_200px_minmax(0,1fr)_20px] sm:items-center sm:px-2"
+            >
+              <span className="font-mono text-[11px] text-[#525252]">
+                0{idx + 1}
+              </span>
+              <span className="font-display text-[1.15rem] font-semibold tracking-[-0.025em] text-[#050505]">
+                {item.title}
+              </span>
+              <span className="col-start-2 text-[13.5px] leading-relaxed text-[#525252] sm:col-start-auto">
+                {item.description}
+              </span>
+              <ArrowRight
+                className="col-start-3 row-start-1 h-4 w-4 justify-self-end text-[#525252] transition-transform duration-150 group-hover:translate-x-0.5 group-hover:text-[#050505] sm:col-start-auto sm:row-start-auto"
+                aria-hidden="true"
+              />
+            </Link>
+          ))}
         </section>
 
-        <section className="rounded-3xl border border-[var(--line-light)] bg-white p-6 shadow-[0_22px_54px_rgba(5,5,5,0.05)] sm:p-10">
-          <h2 className="font-display text-xl font-semibold tracking-[-0.025em] text-[#050505]">
+        {/* Quick Install */}
+        <section className="mt-14">
+          <h2 className="border-b border-[#e5e5e5] pb-3 font-display text-[1.45rem] font-semibold tracking-[-0.03em] text-[#050505]">
             Quick Install
           </h2>
-          <p className="mt-2 text-[14px] text-[var(--ink-muted-light)]">
-            Both installers verify release binaries against <code>SHA256SUMS.txt</code> automatically.
+          <p className="mt-4 text-[14.5px] leading-[1.65] text-[#404040]">
+            Both installers verify downloaded binaries against{" "}
+            <code className="rounded border border-[#e5e5e5] bg-[#f4f4f5] px-1.5 py-0.5 font-mono text-[0.84em] text-[#050505]">
+              SHA256SUMS.txt
+            </code>{" "}
+            automatically.
           </p>
 
-          <div className="mt-5 space-y-3">
-            <div className="overflow-hidden rounded-2xl border border-[#262626] bg-[#050505] text-[#f5f5f5]">
-              <div className="flex items-center justify-between gap-3 border-b border-white/10 px-4 py-2.5">
-                <span className="font-mono text-[10.5px] uppercase tracking-[0.1em] text-[var(--ink-muted-dark)]">
+          <div className="mt-5 space-y-4">
+            <div className="overflow-hidden rounded-xl border border-[#262626] bg-[#0c0c0c] text-[#f5f5f5]">
+              <div className="flex items-center justify-between gap-3 border-b border-white/10 bg-[#141414] px-4 py-2">
+                <span className="font-mono text-[10.5px] uppercase tracking-[0.1em] text-[#a3a3a3]">
                   Linux &amp; macOS (sh)
                 </span>
                 <CopyButton text={unixCommand} />
               </div>
-              <pre className="overflow-x-auto px-4 py-3 font-mono text-[12.5px] leading-relaxed">
+              <pre className="overflow-x-auto px-4 py-3.5 font-mono text-[12.5px] leading-[1.6]">
                 <code>{unixCommand}</code>
               </pre>
             </div>
 
-            <div className="overflow-hidden rounded-2xl border border-[#262626] bg-[#050505] text-[#f5f5f5]">
-              <div className="flex items-center justify-between gap-3 border-b border-white/10 px-4 py-2.5">
-                <span className="font-mono text-[10.5px] uppercase tracking-[0.1em] text-[var(--ink-muted-dark)]">
+            <div className="overflow-hidden rounded-xl border border-[#262626] bg-[#0c0c0c] text-[#f5f5f5]">
+              <div className="flex items-center justify-between gap-3 border-b border-white/10 bg-[#141414] px-4 py-2">
+                <span className="font-mono text-[10.5px] uppercase tracking-[0.1em] text-[#a3a3a3]">
                   Windows (PowerShell)
                 </span>
                 <CopyButton text={winCommand} />
               </div>
-              <pre className="overflow-x-auto px-4 py-3 font-mono text-[12.5px] leading-relaxed">
+              <pre className="overflow-x-auto px-4 py-3.5 font-mono text-[12.5px] leading-[1.6]">
                 <code>{winCommand}</code>
               </pre>
             </div>
           </div>
         </section>
 
-        <section className="rounded-3xl border border-[var(--line-light)] bg-white p-6 shadow-[0_22px_54px_rgba(5,5,5,0.05)] sm:p-10">
-          <h2 className="font-display text-xl font-semibold tracking-[-0.025em] text-[#050505]">
+        {/* CLI Reference */}
+        <section className="mt-14">
+          <h2 className="border-b border-[#e5e5e5] pb-3 font-display text-[1.45rem] font-semibold tracking-[-0.03em] text-[#050505]">
             CLI Reference
           </h2>
-          <div className="mt-4 overflow-x-auto rounded-2xl border border-[var(--line-light)]">
-            <table className="w-full min-w-[520px] border-collapse text-left text-[13.5px]">
+          <div className="mt-4 overflow-x-auto">
+            <table className="w-full min-w-[500px] border-collapse text-left text-[13.5px]">
               <thead>
-                <tr className="border-b border-[var(--line-light)] bg-[var(--bg-light)] font-mono text-[11px] uppercase tracking-[0.08em] text-[var(--ink-muted-light)]">
-                  <th className="px-4 py-3 font-medium">Command</th>
-                  <th className="px-4 py-3 font-medium">Description</th>
+                <tr className="border-b border-[#050505] font-mono text-[11px] uppercase tracking-[0.08em] text-[#525252]">
+                  <th className="py-2.5 pr-4 font-medium">Command</th>
+                  <th className="py-2.5 font-medium">Description</th>
                 </tr>
               </thead>
-              <tbody className="divide-y divide-[var(--line-light)]">
+              <tbody className="divide-y divide-[#e5e5e5]">
                 {QUICK_CLI.map((row) => (
-                  <tr key={row.flag} className="bg-white">
-                    <td className="px-4 py-3 font-mono text-[12.5px] font-medium text-[#050505]">
+                  <tr key={row.flag}>
+                    <td className="py-3 pr-4 font-mono text-[12.5px] font-medium whitespace-nowrap text-[#050505]">
                       {row.flag}
                     </td>
-                    <td className="px-4 py-3 text-[var(--ink-muted-light)]">{row.desc}</td>
+                    <td className="py-3 text-[#404040]">{row.desc}</td>
                   </tr>
                 ))}
               </tbody>

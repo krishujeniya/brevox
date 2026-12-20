@@ -1,29 +1,43 @@
 import Link from "next/link";
 import { ArrowLeft } from "lucide-react";
+import { SiteFooter } from "@/components/SiteFooter";
+import { SiteHeader } from "@/components/SiteHeader";
 
 export default function NotFound() {
   return (
-    <main
-      id="main-content"
-      className="studio-grid-light flex min-h-dvh flex-col items-center justify-center bg-[var(--bg-light)] px-6 py-24 text-center"
-    >
-      <span className="mb-5 inline-flex items-center rounded-full border border-[var(--line-light)] bg-white px-3.5 py-1.5 font-mono text-[11px] uppercase tracking-[0.12em] text-[var(--ink-muted-light)]">
-        404 · Not Found
-      </span>
-      <h1 className="font-display text-4xl font-semibold tracking-[-0.04em] text-[var(--ink-dark)] sm:text-6xl">
-        Signal lost.
-      </h1>
-      <p className="mt-4 max-w-md text-[15px] leading-relaxed text-[var(--ink-muted-light)]">
-        The page you requested does not exist on brevox.pages.dev. Return to the
-        overview to install Brevox or inspect the architecture.
-      </p>
-      <Link
-        href="/"
-        className="mt-8 inline-flex items-center gap-2 rounded-full bg-[#050505] px-6 py-3 text-sm font-medium text-white transition-opacity hover:opacity-88"
+    <div className="min-h-dvh bg-white text-[#050505]">
+      <SiteHeader />
+      <main
+        id="main-content"
+        className="mx-auto flex min-h-[72dvh] max-w-[760px] flex-col justify-center px-6 pt-28 pb-20 sm:px-8"
       >
-        <ArrowLeft className="h-4 w-4" aria-hidden="true" />
-        Back to Brevox
-      </Link>
-    </main>
+        <p className="font-mono text-[11px] uppercase tracking-[0.12em] text-[#525252]">
+          404 · Not Found
+        </p>
+        <h1 className="mt-3 font-display text-[clamp(2.5rem,6vw,4.5rem)] leading-[1.02] font-semibold tracking-[-0.045em] text-[#050505]">
+          Page not found.
+        </h1>
+        <p className="mt-4 max-w-[48ch] text-[15.5px] leading-[1.7] text-[#525252]">
+          This route does not exist on brevox.pages.dev. Return to the homepage or
+          open the documentation.
+        </p>
+        <div className="mt-8 flex flex-wrap items-center gap-3">
+          <Link
+            href="/"
+            className="inline-flex items-center gap-2 rounded-full bg-[#050505] px-5 py-2.5 text-[13.5px] font-medium text-white transition-opacity hover:opacity-88"
+          >
+            <ArrowLeft className="h-4 w-4" aria-hidden="true" />
+            <span>Back to Brevox</span>
+          </Link>
+          <Link
+            href="/docs"
+            className="inline-flex items-center rounded-full border border-[#dcdcdc] px-5 py-2.5 text-[13.5px] font-medium text-[#050505] transition-colors hover:border-[#050505]"
+          >
+            Documentation
+          </Link>
+        </div>
+      </main>
+      <SiteFooter />
+    </div>
   );
 }

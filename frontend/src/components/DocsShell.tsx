@@ -1,99 +1,114 @@
 import Link from "next/link";
-import { ArrowLeft } from "lucide-react";
 import { SiteFooter } from "@/components/SiteFooter";
 import { SiteHeader } from "@/components/SiteHeader";
 import { DOC_NAV_ITEMS } from "@/lib/site-data";
 
 type DocsShellProps = {
   activeHref: string;
+  breadcrumbLabel?: string;
   children: React.ReactNode;
 };
 
-export function DocsShell({ activeHref, children }: DocsShellProps) {
+export function DocsShell({
+  activeHref,
+  breadcrumbLabel,
+  children,
+}: DocsShellProps) {
+  const activeItem = DOC_NAV_ITEMS.find((item) => item.href === activeHref);
+  const currentLabel = breadcrumbLabel ?? activeItem?.shortTitle ?? "Overview";
+  const isOverview = activeHref === "/docs";
+
   return (
-    <>
+    <div className="min-h-dvh bg-white text-[#050505]">
       <SiteHeader />
-      <main
-        id="main-content"
-        className="studio-grid-light min-h-dvh bg-[var(--bg-light)] pt-24 pb-20 text-[var(--ink-dark)] sm:pt-28 sm:pb-24"
-      >
-        <div className="mx-auto max-w-[1260px] px-5 sm:px-8">
-          <div className="mb-6 flex flex-wrap items-center justify-between gap-4">
-            <Link
-              href="/"
-              className="inline-flex items-center gap-1.5 whitespace-nowrap rounded-full border border-[var(--line-light)] bg-white px-4 py-1.5 text-xs font-medium text-[#050505] transition-colors hover:border-[#050505]"
-            >
-              <ArrowLeft className="h-3.5 w-3.5" aria-hidden="true" />
-              <span>Back to home</span>
-            </Link>
 
-            <span className="font-mono text-[11px] uppercase tracking-[0.12em] text-[var(--ink-muted-light)]">
-              Brevox Documentation
-            </span>
-          </div>
-
-          {/* Mobile / Tablet horizontal docs nav */}
-          <nav
-            aria-label="Documentation navigation"
-            className="mb-6 flex gap-2 overflow-x-auto pb-1 lg:hidden"
-          >
-            {DOC_NAV_ITEMS.map((item) => {
-              const active = item.href === activeHref;
-              return (
-                <Link
-                  key={item.href}
-                  href={item.href}
-                  aria-current={active ? "page" : undefined}
-                  className={`shrink-0 whitespace-nowrap rounded-full border px-3.5 py-1.5 text-[13px] font-medium transition-colors ${
-                    active
-                      ? "border-[#050505] bg-[#050505] text-white"
-                      : "border-[var(--line-light)] bg-white text-[var(--ink-muted-light)] hover:border-[#050505] hover:text-[#050505]"
-                  }`}
-                >
-                  {item.shortTitle}
-                </Link>
-              );
-            })}
-          </nav>
-
-          <div className="grid grid-cols-1 gap-8 lg:grid-cols-[240px_minmax(0,1fr)] lg:items-start">
-            {/* Desktop sticky sidebar */}
-            <aside className="hidden lg:sticky lg:top-24 lg:block">
-              <nav
-                aria-label="Documentation sidebar"
-                className="rounded-2xl border border-[var(--line-light)] bg-white p-3 shadow-[0_14px_34px_rgba(5,5,5,0.04)]"
+      <div className="mx-auto grid max-w-[1380px] grid-cols-1 gap-0 px-5 pt-16 sm:px-8 lg:grid-cols-[228px_minmax(0,1fr)] lg:gap-12 lg:px-12">
+        {/* Mobile / Tablet hairline tab navigation */}
+        <nav
+          aria-label="Documentation navigation"
+          className="flex gap-5 overflow-x-auto border-b border-[#e5e5e5] pt-4 lg:hidden"
+        >
+          {DOC_NAV_ITEMS.map((item) => {
+            const active = item.href === activeHref;
+            return (
+              <Link
+                key={item.href}
+                href={item.href}
+                aria-current={active ? "page" : undefined}
+                className={`shrink-0 whitespace-nowrap border-b-2 pb-3 text-[13.5px] font-medium transition-colors ${
+                  active
+                    ? "border-[#050505] text-[#050505]"
+                    : "border-transparent text-[#525252] hover:text-[#050505]"
+                }`}
               >
-                <p className="px-3 pt-1 pb-2 font-mono text-[10.5px] uppercase tracking-[0.12em] text-[var(--ink-muted-light)]">
-                  Guides
-                </p>
-                <ul className="space-y-1">
-                  {DOC_NAV_ITEMS.map((item) => {
-                    const active = item.href === activeHref;
-                    return (
-                      <li key={item.href}>
-                        <Link
-                          href={item.href}
-                          aria-current={active ? "page" : undefined}
-                          className={`block rounded-xl px-3 py-2 text-[13.5px] font-medium transition-colors ${
-                            active
-                              ? "bg-[#050505] text-white"
-                              : "text-[var(--ink-muted-light)] hover:bg-[var(--bg-light)] hover:text-[#050505]"
-                          }`}
-                        >
-                          {item.title}
-                        </Link>
-                      </li>
-                    );
-                  })}
-                </ul>
-              </nav>
-            </aside>
+                {item.shortTitle}
+              </Link>
+            );
+          })}
+        </nav>
 
-            <div className="min-w-0">{children}</div>
+        {/* Desktop sticky hairline sidebar */}
+        <aside className="hidden lg:sticky lg:top-16 lg:block lg:h-[calc(100dvh-64px)] lg:overflow-y-auto lg:border-r lg:border-[#e5e5e5] lg:py-12 lg:pr-6">
+          <nav aria-label="Documentation sidebar">
+            <p className="mb-4 px-3 font-mono text-[10.5px] font-medium uppercase tracking-[0.12em] text-[#525252]">
+              Documentation
+            </p>
+            <ul className="space-y-0.5">
+              {DOC_NAV_ITEMS.map((item) => {
+                const active = item.href === activeHref;
+                return (
+                  <li key={item.href}>
+                    <Link
+                      href={item.href}
+                      aria-current={active ? "page" : undefined}
+                      className={`block rounded-lg px-3 py-2 text-[13.5px] transition-colors ${
+                        active
+                          ? "bg-[#f4f4f5] font-semibold text-[#050505]"
+                          : "font-normal text-[#525252] hover:bg-[#f7f7f7] hover:text-[#050505]"
+                      }`}
+                    >
+                      {item.title}
+                    </Link>
+                  </li>
+                );
+              })}
+            </ul>
+          </nav>
+        </aside>
+
+        {/* Reading column */}
+        <main
+          id="main-content"
+          className="min-w-0 py-10 sm:py-12 lg:py-12"
+        >
+          <div className="max-w-[760px]">
+            <nav
+              aria-label="Breadcrumb"
+              className="mb-8 flex flex-wrap items-center gap-2 font-mono text-[11px] text-[#525252]"
+            >
+              <Link href="/" className="transition-colors hover:text-[#050505]">
+                Brevox
+              </Link>
+              <span aria-hidden="true">/</span>
+              {isOverview ? (
+                <span className="text-[#050505]">Docs</span>
+              ) : (
+                <>
+                  <Link href="/docs" className="transition-colors hover:text-[#050505]">
+                    Docs
+                  </Link>
+                  <span aria-hidden="true">/</span>
+                  <span className="text-[#050505]">{currentLabel}</span>
+                </>
+              )}
+            </nav>
+
+            {children}
           </div>
-        </div>
-      </main>
+        </main>
+      </div>
+
       <SiteFooter />
-    </>
+    </div>
   );
 }
