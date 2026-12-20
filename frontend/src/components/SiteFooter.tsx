@@ -72,7 +72,22 @@ export function SiteFooter() {
             <Link href={LINKS.docs} className="transition-colors hover:text-white">
               Docs
             </Link>
-            <Link href={LINKS.privacy} className="transition-colors hover:text-white">
+            <Link
+              href={LINKS.gettingStarted}
+              className="transition-colors hover:text-white"
+            >
+              Getting Started
+            </Link>
+            <Link href={LINKS.usage} className="transition-colors hover:text-white">
+              Usage
+            </Link>
+            <Link href={LINKS.changelog} className="transition-colors hover:text-white">
+              Changelog
+            </Link>
+            <Link
+              href={LINKS.privacy}
+              className="transition-colors hover:text-white"
+            >
               Privacy
             </Link>
             <Link
@@ -81,6 +96,14 @@ export function SiteFooter() {
             >
               Troubleshooting
             </Link>
+            <a
+              href={LINKS.issues}
+              target="_blank"
+              rel="noopener noreferrer"
+              className="transition-colors hover:text-white"
+            >
+              Report an issue
+            </a>
             <a href={LINKS.llms} className="transition-colors hover:text-white">
               llms.txt
             </a>

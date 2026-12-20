@@ -43,6 +43,7 @@
 - [Usage Guide](https://brevox.pages.dev/docs/usage)
 - [Troubleshooting](https://brevox.pages.dev/docs/troubleshooting)
 - [Privacy & Security](https://brevox.pages.dev/docs/privacy)
+- [Changelog](https://brevox.pages.dev/changelog)
 - [README](https://github.com/krishujeniya/brevox/blob/main/README.md)
 - [Security Policy](https://github.com/krishujeniya/brevox/blob/main/.github/SECURITY.md)
 - [Agent Setup Skill](https://raw.githubusercontent.com/krishujeniya/brevox/main/brevox/skills/brevox/SKILL.md)

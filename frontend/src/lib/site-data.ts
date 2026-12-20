@@ -5,6 +5,7 @@ export const REPO_URL = "https://github.com/krishujeniya/brevox";
 
 export const LINKS = {
   repo: REPO_URL,
+  issues: `${REPO_URL}/issues`,
   docs: "/docs",
   releases: `${REPO_URL}/releases`,
   latestRelease: `${REPO_URL}/releases/tag/${BREVOX_TAG}`,
@@ -12,6 +13,7 @@ export const LINKS = {
   usage: "/docs/usage",
   troubleshooting: "/docs/troubleshooting",
   privacy: "/docs/privacy",
+  changelog: "/changelog",
   skill: `${REPO_URL}/blob/main/brevox/skills/brevox/SKILL.md`,
   llms: "/llms.txt",
   agyos: "https://agyos.pages.dev/",
@@ -63,6 +65,13 @@ export const DOC_NAV_ITEMS: readonly DocNavItem[] = [
     shortTitle: "Privacy",
     description: "RAM-only audio, OS keychain credentials, local secret scrubbing, and single-host network allowlist.",
     href: "/docs/privacy",
+  },
+  {
+    slug: "changelog",
+    title: "Changelog",
+    shortTitle: "Changelog",
+    description: "Release notes for every Brevox version.",
+    href: "/changelog",
   },
 ];
 
@@ -193,6 +202,7 @@ export const INSTALL_TABS: readonly InstallTab[] = [
     links: [
       { label: `${BREVOX_TAG} Release Downloads`, href: LINKS.latestRelease },
       { label: "Getting Started Guide", href: LINKS.gettingStarted },
+      { label: "Get a Gemini API key", href: LINKS.aiStudio },
     ],
   },
   {

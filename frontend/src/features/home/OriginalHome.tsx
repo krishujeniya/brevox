@@ -712,6 +712,10 @@ export function OriginalHome() {
 
             <div className="layer z-mid">
               <div className="s1-console-wrap">
+                <p className="s1-tagline">
+                  Voice-to-prompt dictation — speak once, get a perfect prompt.
+                  RAM-only audio, your Gemini key, zero telemetry.
+                </p>
                 <div className="s1-desk-object">
                   <div ref={s1InteractiveRef} className="s1-interactive">
                     <div
@@ -1068,6 +1072,7 @@ export function OriginalHome() {
             <Link href={LINKS.usage}>Usage</Link>
             <Link href={LINKS.troubleshooting}>Troubleshooting</Link>
             <Link href={LINKS.privacy}>Privacy</Link>
+            <Link href={LINKS.changelog}>Changelog</Link>
             <a href={LINKS.llms}>llms.txt</a>
           </div>
         </article>
@@ -1085,6 +1090,9 @@ export function OriginalHome() {
             </div>
             <nav className="footer-links" aria-label="Footer links">
               <Link href={LINKS.docs}>Docs</Link>
+              <Link href={LINKS.gettingStarted}>Getting Started</Link>
+              <Link href={LINKS.usage}>Usage</Link>
+              <Link href={LINKS.changelog}>Changelog</Link>
               <Link href={LINKS.privacy}>Privacy</Link>
               <Link href={LINKS.troubleshooting}>Troubleshooting</Link>
               <a href={LINKS.agyos} target="_blank" rel="noopener noreferrer">
