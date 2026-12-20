@@ -9,11 +9,11 @@ import { copyTextToClipboard } from "@/lib/clipboard";
 import { usePlatformTarget } from "@/lib/platform-download";
 import {
   LINKS,
-  PIPELINE_STAGES,
   PROMPT_MODES,
   VERSION_LABEL,
 } from "@/lib/site-data";
 import { useInstallDialog } from "@/features/install/InstallProvider";
+import { PipelineDiagram } from "./PipelineDiagram";
 
 const clamp = (v: number, lo: number, hi: number) =>
   v < lo ? lo : v > hi ? hi : v;
@@ -60,8 +60,6 @@ export function OriginalHome() {
 
   const jumpToRef = useRef<(pVal: number) => void>(() => {});
 
-  const [pipeStep, setPipeStep] = useState(PIPELINE_STAGES.length - 1);
-  const pipeTimersRef = useRef<Array<ReturnType<typeof setTimeout>>>([]);
   const [selectedMode, setSelectedMode] = useState<string>(PROMPT_MODES[0].id);
   const [copied, setCopied] = useState(false);
   const copyTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
@@ -99,7 +97,6 @@ export function OriginalHome() {
     window.addEventListener("keydown", onKeyDown);
     return () => {
       window.removeEventListener("keydown", onKeyDown);
-      for (const id of pipeTimersRef.current) clearTimeout(id);
       if (copyTimerRef.current !== null) clearTimeout(copyTimerRef.current);
     };
   }, []);
@@ -110,15 +107,6 @@ export function OriginalHome() {
     setCopied(true);
     if (copyTimerRef.current !== null) clearTimeout(copyTimerRef.current);
     copyTimerRef.current = setTimeout(() => setCopied(false), 1800);
-  }
-
-  function runPipelineDemo() {
-    for (const id of pipeTimersRef.current) clearTimeout(id);
-    pipeTimersRef.current = [];
-    PIPELINE_STAGES.forEach((_, idx) => {
-      const tid = setTimeout(() => setPipeStep(idx), idx * 850);
-      pipeTimersRef.current.push(tid);
-    });
   }
 
   useEffect(() => {
@@ -595,7 +583,6 @@ export function OriginalHome() {
     };
   }, []);
 
-  const currentPipeStage = PIPELINE_STAGES[pipeStep] ?? PIPELINE_STAGES[3];
   const currentMode =
     PROMPT_MODES.find((m) => m.id === selectedMode) ?? PROMPT_MODES[0];
 
@@ -890,29 +877,7 @@ export function OriginalHome() {
             </div>
           </div>
 
-          <div className="pipeline-card" aria-label="Interactive Brevox pipeline preview">
-            <div className="pipeline-top">
-              <span className="pipeline-title">Live Dictation Pipeline</span>
-              <button type="button" className="pipeline-replay" onClick={runPipelineDemo}>
-                Replay Pipeline ↻
-              </button>
-            </div>
-            <div className="pipeline-nodes">
-              {PIPELINE_STAGES.map((stage, idx) => (
-                <div
-                  key={stage.step}
-                  className={`pipe-node${idx <= pipeStep ? " is-lit" : ""}`}
-                >
-                  <span className="pipe-step">{stage.step}</span>
-                  <span className="pipe-name">{stage.name}</span>
-                </div>
-              ))}
-            </div>
-            <div className="pipeline-console">
-              <span className="console-label">{currentPipeStage.label}</span>
-              <div style={{ whiteSpace: "pre-wrap" }}>{currentPipeStage.output}</div>
-            </div>
-          </div>
+          <PipelineDiagram />
         </article>
 
         {/* Beat 3: 5 Prompt Modes (Light) */}

@@ -93,48 +93,6 @@ export const DOC_NAV_ITEMS: readonly DocNavItem[] = [
 
 export const VERSION_LABEL = BREVOX_TAG;
 
-export type PipelineStage = {
-  step: string;
-  name: string;
-  label: string;
-  output: string;
-};
-
-export const PIPELINE_STAGES: readonly PipelineStage[] = [
-  {
-    step: "01",
-    name: "Mic (RAM)",
-    label: "Stage 1 · Capturing 16 kHz PCM audio in RAM (Ctrl+Shift+Space)",
-    output:
-      '"uh hey refactor the auth middleware so jwt expiry checks cleanly and make sure expired refresh tokens return 401 with 30 seconds clock skew"',
-  },
-  {
-    step: "02",
-    name: "Gemini Live WS",
-    label: "Stage 2 · Real-time SMART transcript (batch fallback ready)",
-    output:
-      "Transcript verified (0.4s): Refactor auth middleware to verify JWT expiry cleanly. Expired refresh token returns 401. Clock skew tolerance 30s.",
-  },
-  {
-    step: "03",
-    name: "Flash Lite",
-    label: "Stage 3 · Gemini Flash Lite → Architect Mode + secret scrubber",
-    output:
-      "Structuring Markdown sections (Objective, Requirements, Edge Cases)... 0 credential-shaped strings detected.",
-  },
-  {
-    step: "04",
-    name: "Paste Engine",
-    label: "Stage 4 · Pasted into active editor (clipboard restored)",
-    output: `## Objective
-Refactor auth middleware to verify JWT expiry cleanly.
-
-## Edge Cases
-- Expired refresh token returns 401
-- Clock skew tolerance: 30s`,
-  },
-];
-
 export type PromptMode = {
   id: string;
   num: string;
