@@ -1,46 +1,51 @@
 "use client";
 
 import Link from "next/link";
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useRef } from "react";
 import { ArrowUp } from "lucide-react";
 import { LINKS } from "@/lib/site-data";
 
 export function SiteFooter() {
   const wordmarkRef = useRef<HTMLDivElement | null>(null);
-  const [inView, setInView] = useState(true);
 
   useEffect(() => {
     const el = wordmarkRef.current;
-    if (
-      !el ||
-      typeof window === "undefined" ||
-      !("IntersectionObserver" in window) ||
-      window.matchMedia("(prefers-reduced-motion: reduce)").matches
-    ) {
+    if (!el || typeof window === "undefined") return;
+
+    const mq = window.matchMedia("(prefers-reduced-motion: reduce)");
+    if (mq.matches || !("IntersectionObserver" in window)) {
+      el.classList.add("in-view");
       return;
     }
 
-    const rect = el.getBoundingClientRect();
-    if (rect.top < window.innerHeight) return;
+    document.documentElement.classList.add("has-motion");
 
-    const raf = requestAnimationFrame(() => setInView(false));
+    // Continuous midpoint toggle matching AGYOS without per-frame reflows.
     const observer = new IntersectionObserver(
       (entries) => {
         for (const entry of entries) {
-          if (entry.isIntersecting) {
-            setInView(true);
-            observer.disconnect();
-            break;
-          }
+          el.classList.toggle("in-view", entry.isIntersecting);
         }
       },
-      { threshold: 0.2 },
+      { threshold: 0.45 },
     );
 
     observer.observe(el);
+
+    const onMotionChange = (ev: MediaQueryListEvent) => {
+      if (ev.matches) {
+        document.documentElement.classList.remove("has-motion");
+        el.classList.add("in-view");
+      } else {
+        document.documentElement.classList.add("has-motion");
+      }
+    };
+    mq.addEventListener("change", onMotionChange);
+
     return () => {
-      cancelAnimationFrame(raf);
       observer.disconnect();
+      mq.removeEventListener("change", onMotionChange);
+      document.documentElement.classList.remove("has-motion");
     };
   }, []);
 
@@ -64,16 +69,10 @@ export function SiteFooter() {
             aria-label="Footer navigation"
             className="flex flex-wrap items-center gap-x-6 gap-y-2 text-[13px] font-medium text-[var(--ink-muted-dark)]"
           >
-            <Link
-              href={LINKS.docs}
-              className="transition-colors hover:text-white"
-            >
+            <Link href={LINKS.docs} className="transition-colors hover:text-white">
               Docs
             </Link>
-            <Link
-              href={LINKS.privacy}
-              className="transition-colors hover:text-white"
-            >
+            <Link href={LINKS.privacy} className="transition-colors hover:text-white">
               Privacy
             </Link>
             <Link
@@ -82,10 +81,7 @@ export function SiteFooter() {
             >
               Troubleshooting
             </Link>
-            <a
-              href={LINKS.llms}
-              className="transition-colors hover:text-white"
-            >
+            <a href={LINKS.llms} className="transition-colors hover:text-white">
               llms.txt
             </a>
             <a
@@ -115,21 +111,23 @@ export function SiteFooter() {
           </nav>
         </div>
 
-        <div className="flex justify-center overflow-hidden py-6 select-none" aria-hidden="true">
+        <div
+          className="flex justify-center overflow-hidden py-6 select-none"
+          aria-hidden="true"
+        >
           <div
             ref={wordmarkRef}
-            data-in-view={inView ? "true" : "false"}
-            className="footer-wordmark flex items-baseline justify-center font-display text-[clamp(3.8rem,13.5vw,192px)] leading-[0.9] font-semibold tracking-[-0.045em] text-white"
+            className="footer-wordmark in-view flex items-baseline justify-center whitespace-nowrap font-display text-[clamp(3.25rem,15vw,13rem)] leading-[0.9] font-semibold tracking-[-0.045em] text-white"
           >
-            <span className="footer-part">
-              <span>B</span>
-              <span>R</span>
-              <span>E</span>
+            <span className="footer-part footer-left">
+              <span className="footer-letter">B</span>
+              <span className="footer-letter">R</span>
+              <span className="footer-letter">E</span>
             </span>
-            <span className="footer-part footer-part-right">
-              <span className="inline-block footer-float-1">V</span>
-              <span className="inline-block footer-float-2">O</span>
-              <span className="inline-block footer-float-3">X</span>
+            <span className="footer-part footer-right">
+              <span className="footer-letter footer-float-1">V</span>
+              <span className="footer-letter footer-float-2">O</span>
+              <span className="footer-letter footer-float-3">X</span>
             </span>
           </div>
         </div>
