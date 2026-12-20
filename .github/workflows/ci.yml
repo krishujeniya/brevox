@@ -157,6 +157,15 @@ jobs:
           fi
           grep -Eq "Content-Security-Policy: .*script-src 'self' 'sha256-" frontend/out/_headers
           grep -q "! Content-Security-Policy" frontend/out/_headers
+          grep -q "connect-src 'self'" frontend/out/_headers
+          if grep -Eq "connect-src[^;]*'none'" frontend/out/_headers; then
+            echo "FAIL: connect-src 'none' blocks Next.js same-origin Link prefetching" >&2
+            exit 1
+          fi
+          if grep -Eq "connect-src[^;]*(\*|https:)" frontend/out/_headers; then
+            echo "FAIL: connect-src must be strictly same-origin ('self')" >&2
+            exit 1
+          fi
           if grep -Eq "script-src[^;]*'unsafe-inline'" frontend/out/_headers; then
             echo "FAIL: script-src must not allow 'unsafe-inline'" >&2
             exit 1
