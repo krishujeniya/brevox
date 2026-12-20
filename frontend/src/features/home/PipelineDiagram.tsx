@@ -206,10 +206,10 @@ const WIRES: readonly Wire[] = [
   { id: "w-scrub-arch", kind: "main", d: "M807,130 C821,124 829,136 842,130" },
   { id: "w-arch-modes", kind: "main", d: "M926,190 C934,270 918,350 926,430" },
   { id: "w-modes-paste", kind: "main", d: "M842,490 C828,498 814,482 807,490" },
-  { id: "w-live-batch", kind: "alt", d: "M520,190 C520,270 522,350 522,430" },
-  { id: "w-batch-scrub", kind: "alt", d: "M590,430 C640,355 690,270 718,196" },
-  { id: "w-gemini-live", kind: "svc", d: "M310,430 C350,340 420,255 480,194" },
-  { id: "w-gemini-arch", kind: "svc", d: "M390,430 C540,345 730,265 880,196" },
+  { id: "w-live-batch", kind: "alt", d: "M520,190 C520,270 522,350 520,430" },
+  { id: "w-batch-scrub", kind: "alt", d: "M560,430 C640,352 700,262 723,190" },
+  { id: "w-gemini-live", kind: "svc", d: "M310,430 C370,345 450,258 512,190" },
+  { id: "w-gemini-arch", kind: "svc", d: "M390,430 C540,345 730,262 880,190" },
   { id: "w-key-gemini", kind: "key", d: "M200,490 C216,482 230,498 245,490" },
 ];
 
@@ -222,8 +222,30 @@ const SPINE_PATH =
   "C890,500 858,484 842,490 C828,498 814,482 807,490";
 
 const FALLBACK_PATH =
-  "M520,190 C520,270 522,350 522,430 C560,405 645,305 700,225 " +
-  "C709,210 714,202 718,196";
+  "M520,190 C520,270 522,350 520,430 L560,430 C640,352 700,262 723,190";
+
+/* Socket joints — every point where a wire meets a node edge. */
+const PORTS: readonly { x: number; y: number; c: string }[] = [
+  // main spine @ y=130
+  ...[198, 233, 401, 436, 604, 639, 807, 842].map((x) => ({ x, y: 130, c: "#9db4ff" })),
+  { x: 926, y: 190, c: "#9db4ff" },
+  { x: 926, y: 430, c: "#9db4ff" },
+  { x: 842, y: 490, c: "#9db4ff" },
+  { x: 807, y: 490, c: "#9db4ff" },
+  // fallback path
+  { x: 520, y: 190, c: "#fbbf24" },
+  { x: 520, y: 430, c: "#fbbf24" },
+  { x: 560, y: 430, c: "#fbbf24" },
+  { x: 723, y: 190, c: "#fbbf24" },
+  // service egress
+  { x: 310, y: 430, c: "#67e8f9" },
+  { x: 512, y: 190, c: "#67e8f9" },
+  { x: 390, y: 430, c: "#67e8f9" },
+  { x: 880, y: 190, c: "#67e8f9" },
+  // keychain link
+  { x: 200, y: 490, c: "#e879f9" },
+  { x: 245, y: 490, c: "#e879f9" },
+];
 
 const WIRE_COLOR: Record<Wire["kind"], string> = {
   main: "#9db4ff",
@@ -273,6 +295,17 @@ export function PipelineDiagram() {
                   d={w.d}
                 />
               </g>
+            ))}
+            {PORTS.map((p, i) => (
+              <circle
+                key={`port-${i}`}
+                className="fd-port"
+                cx={p.x}
+                cy={p.y}
+                r="2.7"
+                fill={p.c}
+                style={{ color: p.c } as React.CSSProperties}
+              />
             ))}
             {!reducedMotion && (
               <g aria-hidden="true">
@@ -328,9 +361,8 @@ export function PipelineDiagram() {
               aria-label={`${n.name} — ${n.sub}`}
               onClick={() => setOpenId(openId === n.id ? null : n.id)}
             >
-              <span className="fd-node-head">
-                <span className="fd-idx">{n.idx}</span>
-                <n.icon className="fd-ico" size={14} strokeWidth={1.9} aria-hidden />
+              <span className="fd-ico-tile">
+                <n.icon className="fd-ico" size={30} strokeWidth={1.6} aria-hidden />
               </span>
               <span className="fd-name">{n.name}</span>
               <span className="fd-sub">{n.sub}</span>
