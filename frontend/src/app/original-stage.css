@@ -646,6 +646,7 @@
     .copy-split {
       left: clamp(24px, 5vw, 76px);
       right: clamp(24px, 5vw, 76px);
+      padding-right: clamp(0px, 7vw, 108px);
       top: 50%;
       transform: translateY(-50%);
       max-width: 1260px;
@@ -835,6 +836,8 @@
     }
 
     .pipeline-replay {
+      flex-shrink: 0;
+      white-space: nowrap;
       font-family: var(--font-mono);
       font-size: 11px;
       padding: 5px 12px;
@@ -1119,31 +1122,40 @@
       align-items: baseline;
       justify-content: center;
       font-family: var(--font-display);
-      font-size: clamp(4.2rem, 13.5vw, 192px);
+      font-size: clamp(3.25rem, 15vw, 13rem);
       font-weight: 600;
       letter-spacing: -0.045em;
       line-height: 0.9;
       color: var(--ink-pure-white);
+      white-space: nowrap;
     }
 
     .footer-part {
       display: inline-flex;
-      opacity: 0;
-      transform: translateY(28px);
+      align-items: baseline;
+      will-change: transform, opacity;
       transition: transform 0.7s var(--ease-out-expo), opacity 0.55s ease;
     }
 
-    .footer-wordmark.in-view .footer-part {
-      opacity: 1;
-      transform: translateY(0);
+    .has-motion .footer-left {
+      transform: translate3d(-28vw, 0, 0);
+      opacity: 0;
     }
 
-    .footer-wordmark.in-view .footer-right {
-      transition-delay: 0.08s;
+    .has-motion .footer-right {
+      transform: translate3d(28vw, 0, 0);
+      opacity: 0;
+    }
+
+    .has-motion .footer-wordmark.in-view .footer-left,
+    .has-motion .footer-wordmark.in-view .footer-right {
+      transform: translate3d(0, 0, 0);
+      opacity: 1;
     }
 
     .footer-letter {
       display: inline-block;
+      color: var(--ink-pure-white);
     }
 
     .footer-float-1 { animation: footerFloat 4.8s ease-in-out 0s infinite; }
@@ -1212,6 +1224,7 @@
       .copy-split.is-reversed {
         grid-template-columns: 1fr;
         gap: 18px;
+        padding-right: 0;
       }
 
       .pipeline-nodes {
@@ -1296,7 +1309,15 @@
         animation: none !important;
       }
 
-      .footer-part {
+      .footer-left,
+      .footer-right,
+      .footer-part,
+      .btn-pill,
+      .mode-row,
+      .pipe-node,
+      .hdr-cta,
+      .brevox-single-bar,
+      .s1-bar-copy-icon {
         opacity: 1 !important;
         transform: none !important;
         transition: none !important;
@@ -1345,10 +1366,10 @@
       display: flex;
       align-items: center;
       gap: 14px;
-      width: min(840px, 92vw);
-      max-width: 100%;
+      width: fit-content;
+      max-width: min(840px, 92vw);
       min-width: 0;
-      padding: 9px 10px 9px 22px;
+      padding: 9px 22px 9px 10px;
       border-radius: 999px;
       background: var(--ink-dark);
       color: var(--ink-pure-white);
@@ -1367,7 +1388,7 @@
     }
 
     .original-stage-root .s1-bar-cmd-btn {
-      flex: 1 1 0%;
+      flex: 0 1 auto;
       min-width: 0;
       display: flex;
       align-items: center;
@@ -1501,7 +1522,7 @@
 
       .original-stage-root .brevox-single-bar {
         gap: 9px;
-        padding: 7px 8px 7px 14px;
+        padding: 7px 14px 7px 8px;
       }
 
       .original-stage-root .pill-wave {

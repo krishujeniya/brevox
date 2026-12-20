@@ -306,6 +306,7 @@ export function OriginalHome() {
           s1BgRef.current.style.transform = `translate3d(${(dx * 0.3).toFixed(2)}px, ${(dy * 0.2).toFixed(2)}px, 0)`;
         }
         if (s1MidRef.current) {
+          s1MidRef.current.style.opacity = titleFade.toFixed(3);
           s1MidRef.current.style.transform = `translate3d(${(dx * 0.78).toFixed(2)}px, ${(dy * 0.38 - t1 * 16).toFixed(2)}px, 0)`;
         }
         const nearX = reducedMotion ? 0 : mix(0, -9.5, t1);
@@ -534,9 +535,13 @@ export function OriginalHome() {
         pointerX = 0;
         pointerY = 0;
         window.removeEventListener("pointermove", onPointerMove);
+        document.documentElement.classList.remove("has-motion");
         footerWordmarkRef.current?.classList.add("in-view");
-      } else if (!isCoarsePointer) {
-        window.addEventListener("pointermove", onPointerMove, { passive: true });
+      } else {
+        document.documentElement.classList.add("has-motion");
+        if (!isCoarsePointer) {
+          window.addEventListener("pointermove", onPointerMove, { passive: true });
+        }
       }
       render(targetP, pointerX, pointerY);
     };
@@ -588,19 +593,17 @@ export function OriginalHome() {
       footerRailObserver.observe(footerRef.current);
     }
 
+    // Continuous midpoint toggle matching AGYOS footer split-converge animation.
     let io: IntersectionObserver | null = null;
     if (footerWordmarkRef.current && "IntersectionObserver" in window && !reducedMotion) {
+      document.documentElement.classList.add("has-motion");
       io = new IntersectionObserver(
         (entries) => {
           for (const entry of entries) {
-            if (entry.isIntersecting) {
-              footerWordmarkRef.current?.classList.add("in-view");
-              io?.disconnect();
-              break;
-            }
+            footerWordmarkRef.current?.classList.toggle("in-view", entry.isIntersecting);
           }
         },
-        { threshold: 0.2 },
+        { threshold: 0.45 },
       );
       io.observe(footerWordmarkRef.current);
     } else {
@@ -618,6 +621,7 @@ export function OriginalHome() {
       window.removeEventListener("scroll", onScroll);
       window.removeEventListener("resize", onResize);
       window.removeEventListener("pointermove", onPointerMove);
+      document.documentElement.classList.remove("has-motion");
       document.documentElement.style.scrollBehavior = prevScrollBehavior;
     };
   }, []);
@@ -643,10 +647,10 @@ export function OriginalHome() {
 
       {/* Adaptive Sticky Header (z-index: 40) */}
       <header id="corner-header" ref={headerRef} className="is-light-scene">
-        <a href="#top" className="hdr-brand" onClick={scrollToTop}>
+        <Link href="/" className="hdr-brand" onClick={scrollToTop}>
           <span className="hdr-pill-badge">B</span>
           <span>BREVOX</span>
-        </a>
+        </Link>
         <nav className="hdr-nav" aria-label="Primary navigation">
           <Link className="hdr-link hdr-docs" href={LINKS.docs}>
             Docs
@@ -746,23 +750,6 @@ export function OriginalHome() {
                     >
                       <button
                         type="button"
-                        className="s1-bar-cmd-btn"
-                        onClick={handleCopyCommand}
-                        aria-label={`Copy ${target.commandLabel} install command`}
-                      >
-                        <code className="s1-bar-cmd">
-                          {copied ? "Copied to clipboard!" : target.oneLineCommand}
-                        </code>
-                      </button>
-                      <span className="pill-wave" aria-hidden="true">
-                        <span />
-                        <span />
-                        <span />
-                        <span />
-                        <span />
-                      </span>
-                      <button
-                        type="button"
                         className="s1-bar-copy-icon"
                         onClick={handleCopyCommand}
                         aria-label={copied ? "Copied install command" : "Copy install command"}
@@ -774,6 +761,23 @@ export function OriginalHome() {
                         ) : (
                           <Copy className="h-4 w-4" aria-hidden="true" />
                         )}
+                      </button>
+                      <span className="pill-wave" aria-hidden="true">
+                        <span />
+                        <span />
+                        <span />
+                        <span />
+                        <span />
+                      </span>
+                      <button
+                        type="button"
+                        className="s1-bar-cmd-btn"
+                        onClick={handleCopyCommand}
+                        aria-label={`Copy ${target.commandLabel} install command`}
+                      >
+                        <code className="s1-bar-cmd">
+                          {copied ? "Copied to clipboard!" : target.oneLineCommand}
+                        </code>
                       </button>
                     </div>
                   </div>
