@@ -2,6 +2,359 @@
 import type { DocContent } from "./doc-types";
 
 export const TROUBLESHOOTING_DOC: DocContent = {
-  title: "Troubleshooting",
-  blocks: [],
+  "title": "Troubleshooting",
+  "blocks": [
+    {
+      "kind": "heading",
+      "text": "First stop: diagnostics"
+    },
+    {
+      "kind": "paragraph",
+      "inlines": [
+        {
+          "kind": "text",
+          "value": "Tray icon → "
+        },
+        {
+          "kind": "bold",
+          "value": "Run Diagnostics"
+        },
+        {
+          "kind": "text",
+          "value": ", or:"
+        }
+      ]
+    },
+    {
+      "kind": "codeblock",
+      "lang": "bash",
+      "code": "brevox --diagnose"
+    },
+    {
+      "kind": "paragraph",
+      "inlines": [
+        {
+          "kind": "text",
+          "value": "You get a JSON report covering session type, microphone, paste tools, uinput, portal, and Gemini reachability — plus human-readable "
+        },
+        {
+          "kind": "code",
+          "value": "notes"
+        },
+        {
+          "kind": "text",
+          "value": " with fixes. The wizard and Settings → "
+        },
+        {
+          "kind": "bold",
+          "value": "Wayland / session health"
+        },
+        {
+          "kind": "text",
+          "value": " render the same data as a table."
+        }
+      ]
+    },
+    {
+      "kind": "heading",
+      "text": "Wayland: nothing pastes"
+    },
+    {
+      "kind": "paragraph",
+      "inlines": [
+        {
+          "kind": "text",
+          "value": "Brevox needs one of these on Wayland:"
+        }
+      ]
+    },
+    {
+      "kind": "table",
+      "headers": [
+        "Tool",
+        "Install",
+        "Notes"
+      ],
+      "rows": [
+        [
+          [
+            {
+              "kind": "code",
+              "value": "wtype"
+            }
+          ],
+          [
+            {
+              "kind": "code",
+              "value": "sudo apt install wtype"
+            }
+          ],
+          [
+            {
+              "kind": "text",
+              "value": "virtual-keyboard protocol; works on wlroots (Sway, Hyprland)"
+            }
+          ]
+        ],
+        [
+          [
+            {
+              "kind": "code",
+              "value": "ydotool"
+            }
+          ],
+          [
+            {
+              "kind": "code",
+              "value": "sudo apt install ydotool"
+            },
+            {
+              "kind": "text",
+              "value": " + "
+            },
+            {
+              "kind": "code",
+              "value": "ydotoold"
+            },
+            {
+              "kind": "text",
+              "value": " service"
+            }
+          ],
+          [
+            {
+              "kind": "text",
+              "value": "uinput-based; works on GNOME/KDE"
+            }
+          ]
+        ]
+      ]
+    },
+    {
+      "kind": "paragraph",
+      "inlines": [
+        {
+          "kind": "text",
+          "value": "Check which one diagnostics detected. If neither is present, the app still transcribes — it just can't inject keys; copy the result manually or install a tool above."
+        }
+      ]
+    },
+    {
+      "kind": "heading",
+      "text": "Hotkey doesn't respond"
+    },
+    {
+      "kind": "list",
+      "ordered": false,
+      "items": [
+        [
+          {
+            "kind": "text",
+            "value": "Another app may own the combo — rebind in "
+          },
+          {
+            "kind": "bold",
+            "value": "Settings → Hotkey"
+          },
+          {
+            "kind": "text",
+            "value": "."
+          }
+        ],
+        [
+          {
+            "kind": "text",
+            "value": "On Wayland, global shortcuts depend on the compositor; if registration fails at startup a warning is logged ("
+          },
+          {
+            "kind": "code",
+            "value": "RUST_LOG=debug brevox"
+          },
+          {
+            "kind": "text",
+            "value": ")."
+          }
+        ]
+      ]
+    },
+    {
+      "kind": "heading",
+      "text": "\"model … not available\" warning"
+    },
+    {
+      "kind": "paragraph",
+      "inlines": [
+        {
+          "kind": "text",
+          "value": "Your API key's tier doesn't include a configured model ID. Open "
+        },
+        {
+          "kind": "bold",
+          "value": "Settings → Models"
+        },
+        {
+          "kind": "text",
+          "value": " and pick alternatives from the dropdown (populated from your key's "
+        },
+        {
+          "kind": "code",
+          "value": "GET /v1beta/models"
+        },
+        {
+          "kind": "text",
+          "value": " list), or clear the field to use defaults."
+        }
+      ]
+    },
+    {
+      "kind": "heading",
+      "text": "Recording produces garbage / empty transcript"
+    },
+    {
+      "kind": "list",
+      "ordered": false,
+      "items": [
+        [
+          {
+            "kind": "text",
+            "value": "Wrong mic? Check "
+          },
+          {
+            "kind": "bold",
+            "value": "Settings → Wayland / session health → Microphone"
+          },
+          {
+            "kind": "text",
+            "value": "."
+          }
+        ],
+        [
+          {
+            "kind": "text",
+            "value": "Very short utterances may yield empty SMART transcripts — try a longer phrase."
+          }
+        ],
+        [
+          {
+            "kind": "text",
+            "value": "Live WS failures fall back to batch automatically; if both fail, check the error text in the pill and your network."
+          }
+        ]
+      ]
+    },
+    {
+      "kind": "heading",
+      "text": "Pill missing or behind windows"
+    },
+    {
+      "kind": "list",
+      "ordered": false,
+      "items": [
+        [
+          {
+            "kind": "text",
+            "value": "The pill is always-on-top but positioned via work-area math — on some wlroots compositors with unusual layer rules it can end up behind a fullscreen app. Moving focus or restarting the app usually fixes it."
+          }
+        ],
+        [
+          {
+            "kind": "text",
+            "value": "If it's truly gone, tray icon → right-click → "
+          },
+          {
+            "kind": "bold",
+            "value": "Quit Brevox"
+          },
+          {
+            "kind": "text",
+            "value": ", then relaunch."
+          }
+        ]
+      ]
+    },
+    {
+      "kind": "heading",
+      "text": "CLI says \"daemon not running\""
+    },
+    {
+      "kind": "paragraph",
+      "inlines": [
+        {
+          "kind": "code",
+          "value": "--toggle"
+        },
+        {
+          "kind": "text",
+          "value": ", "
+        },
+        {
+          "kind": "code",
+          "value": "--status"
+        },
+        {
+          "kind": "text",
+          "value": ", "
+        },
+        {
+          "kind": "code",
+          "value": "--mode"
+        },
+        {
+          "kind": "text",
+          "value": " need the GUI daemon up. Launch the app first (or check it's not crashed — tray icon should be present)."
+        }
+      ]
+    },
+    {
+      "kind": "heading",
+      "text": "Running from source"
+    },
+    {
+      "kind": "paragraph",
+      "inlines": [
+        {
+          "kind": "text",
+          "value": "If you built from source on a machine without system WebKitGTK dev packages, launch with "
+        },
+        {
+          "kind": "code",
+          "value": "brevox/scripts/run-dev.sh"
+        },
+        {
+          "kind": "text",
+          "value": " — it points the binary at the user-space sysroot and picks a writable runtime dir for the tray."
+        }
+      ]
+    },
+    {
+      "kind": "heading",
+      "text": "Still stuck?"
+    },
+    {
+      "kind": "paragraph",
+      "inlines": [
+        {
+          "kind": "text",
+          "value": "File an issue with the output of "
+        },
+        {
+          "kind": "code",
+          "value": "brevox --diagnose"
+        },
+        {
+          "kind": "text",
+          "value": " (it contains no secrets) at "
+        },
+        {
+          "kind": "link",
+          "label": "github.com/krishujeniya/brevox/issues",
+          "href": "https://github.com/krishujeniya/brevox/issues"
+        },
+        {
+          "kind": "text",
+          "value": "."
+        }
+      ]
+    }
+  ]
 };

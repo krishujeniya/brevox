@@ -2,6 +2,509 @@
 import type { DocContent } from "./doc-types";
 
 export const USAGE_DOC: DocContent = {
-  title: "Usage Guide",
-  blocks: [],
+  "title": "Usage Guide",
+  "blocks": [
+    {
+      "kind": "heading",
+      "text": "The pill"
+    },
+    {
+      "kind": "paragraph",
+      "inlines": [
+        {
+          "kind": "text",
+          "value": "The compact 50×50 px circular "
+        },
+        {
+          "kind": "code",
+          "value": "B"
+        },
+        {
+          "kind": "text",
+          "value": " overlay at the top-center of your screen is your quick status indicator and toggle button:"
+        }
+      ]
+    },
+    {
+      "kind": "list",
+      "ordered": false,
+      "items": [
+        [
+          {
+            "kind": "bold",
+            "value": "Idle"
+          },
+          {
+            "kind": "text",
+            "value": " — neutral smoked-glass "
+          },
+          {
+            "kind": "code",
+            "value": "B"
+          },
+          {
+            "kind": "text",
+            "value": "; click to start dictation."
+          }
+        ],
+        [
+          {
+            "kind": "bold",
+            "value": "Recording"
+          },
+          {
+            "kind": "text",
+            "value": " — active recording color; hover tooltip and screen-reader live region expose the active mode and live partial transcript."
+          }
+        ],
+        [
+          {
+            "kind": "bold",
+            "value": "Processing"
+          },
+          {
+            "kind": "text",
+            "value": " — transcript is being structured; result pastes shortly."
+          }
+        ],
+        [
+          {
+            "kind": "bold",
+            "value": "Error"
+          },
+          {
+            "kind": "text",
+            "value": " — error tint; the message appears in the tooltip and tray tooltip. Right-click the tray icon → "
+          },
+          {
+            "kind": "bold",
+            "value": "Run Diagnostics"
+          },
+          {
+            "kind": "text",
+            "value": "."
+          }
+        ]
+      ]
+    },
+    {
+      "kind": "paragraph",
+      "inlines": [
+        {
+          "kind": "text",
+          "value": "The pill never steals keyboard focus — you can keep typing while it floats."
+        }
+      ]
+    },
+    {
+      "kind": "heading",
+      "text": "Hotkeys"
+    },
+    {
+      "kind": "table",
+      "headers": [
+        "Action",
+        "Default",
+        "Notes"
+      ],
+      "rows": [
+        [
+          [
+            {
+              "kind": "text",
+              "value": "Toggle dictation"
+            }
+          ],
+          [
+            {
+              "kind": "code",
+              "value": "Ctrl+Shift+Space"
+            }
+          ],
+          [
+            {
+              "kind": "text",
+              "value": "Press to start, press again to stop & paste"
+            }
+          ]
+        ],
+        [
+          [
+            {
+              "kind": "text",
+              "value": "Cancel recording"
+            }
+          ],
+          [
+            {
+              "kind": "code",
+              "value": "Esc"
+            }
+          ],
+          [
+            {
+              "kind": "text",
+              "value": "Active only while recording"
+            }
+          ]
+        ]
+      ]
+    },
+    {
+      "kind": "paragraph",
+      "inlines": [
+        {
+          "kind": "text",
+          "value": "Change the main hotkey in "
+        },
+        {
+          "kind": "bold",
+          "value": "Settings → Hotkey"
+        },
+        {
+          "kind": "text",
+          "value": " (Tauri accelerator syntax, e.g. "
+        },
+        {
+          "kind": "code",
+          "value": "ctrl+shift+d"
+        },
+        {
+          "kind": "text",
+          "value": ", "
+        },
+        {
+          "kind": "code",
+          "value": "alt+space"
+        },
+        {
+          "kind": "text",
+          "value": ")."
+        }
+      ]
+    },
+    {
+      "kind": "heading",
+      "text": "Prompt modes"
+    },
+    {
+      "kind": "paragraph",
+      "inlines": [
+        {
+          "kind": "text",
+          "value": "Modes control how Stage 2 restructures your transcript:"
+        }
+      ]
+    },
+    {
+      "kind": "list",
+      "ordered": false,
+      "items": [
+        [
+          {
+            "kind": "bold",
+            "value": "Architect"
+          },
+          {
+            "kind": "text",
+            "value": " — "
+          },
+          {
+            "kind": "code",
+            "value": "Objective / Requirements / Edge Cases / Constraints"
+          },
+          {
+            "kind": "text",
+            "value": " Markdown with backticked identifiers."
+          }
+        ],
+        [
+          {
+            "kind": "bold",
+            "value": "CLI Agent"
+          },
+          {
+            "kind": "text",
+            "value": " — dense imperative prompt, single copy-paste block."
+          }
+        ],
+        [
+          {
+            "kind": "bold",
+            "value": "Bug Report"
+          },
+          {
+            "kind": "text",
+            "value": " — Symptoms, Expected vs Actual, Suspected Files, Repro."
+          }
+        ],
+        [
+          {
+            "kind": "bold",
+            "value": "Clean Dictation"
+          },
+          {
+            "kind": "text",
+            "value": " — skips restructuring entirely; you get the verbatim SMART transcript (fastest path)."
+          }
+        ],
+        [
+          {
+            "kind": "bold",
+            "value": "Custom modes"
+          },
+          {
+            "kind": "text",
+            "value": " — define name + a prompt suffix describing the output format you want. Always uses Stage 2."
+          }
+        ]
+      ]
+    },
+    {
+      "kind": "paragraph",
+      "inlines": [
+        {
+          "kind": "text",
+          "value": "Switch via tray → "
+        },
+        {
+          "kind": "bold",
+          "value": "Mode"
+        },
+        {
+          "kind": "text",
+          "value": ", Settings, CLI ("
+        },
+        {
+          "kind": "code",
+          "value": "brevox --mode <slug>"
+        },
+        {
+          "kind": "text",
+          "value": "), or per-app overrides."
+        }
+      ]
+    },
+    {
+      "kind": "heading",
+      "text": "Settings reference"
+    },
+    {
+      "kind": "list",
+      "ordered": false,
+      "items": [
+        [
+          {
+            "kind": "bold",
+            "value": "API Key"
+          },
+          {
+            "kind": "text",
+            "value": " — save, test, or clear the Gemini key."
+          }
+        ],
+        [
+          {
+            "kind": "bold",
+            "value": "Mode"
+          },
+          {
+            "kind": "text",
+            "value": " — pick the active mode; manage custom modes below it."
+          }
+        ],
+        [
+          {
+            "kind": "bold",
+            "value": "Models"
+          },
+          {
+            "kind": "text",
+            "value": " — override the three Gemini model IDs (live transcription, batch fallback, prompt structuring). Pick from your key's live model list or type a custom ID; empty = tested defaults."
+          }
+        ],
+        [
+          {
+            "kind": "bold",
+            "value": "Hotkey"
+          },
+          {
+            "kind": "text",
+            "value": " — rebind the dictation shortcut."
+          }
+        ],
+        [
+          {
+            "kind": "bold",
+            "value": "Behavior"
+          },
+          {
+            "kind": "text",
+            "value": " — auto-paste on/off, clipboard restore after paste, local history (last 20)."
+          }
+        ],
+        [
+          {
+            "kind": "bold",
+            "value": "Custom vocabulary"
+          },
+          {
+            "kind": "text",
+            "value": " — one term per line; prioritized in transcription (names, flags, jargon, "
+          },
+          {
+            "kind": "code",
+            "value": "--commands"
+          },
+          {
+            "kind": "text",
+            "value": ")."
+          }
+        ],
+        [
+          {
+            "kind": "bold",
+            "value": "Wayland / session health"
+          },
+          {
+            "kind": "text",
+            "value": " — session type, mic, paste tools (wtype, ydotool, xdotool), uinput, portal status."
+          }
+        ],
+        [
+          {
+            "kind": "bold",
+            "value": "History"
+          },
+          {
+            "kind": "text",
+            "value": " — last 20 transcripts with timestamp + mode."
+          }
+        ]
+      ]
+    },
+    {
+      "kind": "heading",
+      "text": "Per-app overrides"
+    },
+    {
+      "kind": "paragraph",
+      "inlines": [
+        {
+          "kind": "text",
+          "value": "Some apps need different handling (e.g. a terminal that wants "
+        },
+        {
+          "kind": "code",
+          "value": "Ctrl+Shift+V"
+        },
+        {
+          "kind": "text",
+          "value": "). In "
+        },
+        {
+          "kind": "bold",
+          "value": "Settings → per-app overrides"
+        },
+        {
+          "kind": "text",
+          "value": " (config file "
+        },
+        {
+          "kind": "code",
+          "value": "per_app_overrides"
+        },
+        {
+          "kind": "text",
+          "value": "), map an app name or window-title substring to "
+        },
+        {
+          "kind": "code",
+          "value": "terminal"
+        },
+        {
+          "kind": "text",
+          "value": " or "
+        },
+        {
+          "kind": "code",
+          "value": "normal"
+        },
+        {
+          "kind": "text",
+          "value": " paste behavior."
+        }
+      ]
+    },
+    {
+      "kind": "heading",
+      "text": "CLI"
+    },
+    {
+      "kind": "paragraph",
+      "inlines": [
+        {
+          "kind": "text",
+          "value": "The "
+        },
+        {
+          "kind": "code",
+          "value": "brevox"
+        },
+        {
+          "kind": "text",
+          "value": " binary doubles as a CLI when the daemon is running:"
+        }
+      ]
+    },
+    {
+      "kind": "codeblock",
+      "lang": "bash",
+      "code": "brevox --status        # JSON snapshot of daemon state\nbrevox --toggle        # start/stop dictation\nbrevox --mode bug-report\nbrevox --diagnose      # environment report (works without daemon)\nbrevox --version\nbrevox --help"
+    },
+    {
+      "kind": "heading",
+      "text": "Audio & privacy behavior"
+    },
+    {
+      "kind": "list",
+      "ordered": false,
+      "items": [
+        [
+          {
+            "kind": "text",
+            "value": "Audio is captured at 16 kHz mono and streamed to Gemini "
+          },
+          {
+            "kind": "bold",
+            "value": "only while you dictate"
+          },
+          {
+            "kind": "text",
+            "value": ". It lives in a RAM ring buffer (~18 MB cap) and is freed on stop."
+          }
+        ],
+        [
+          {
+            "kind": "text",
+            "value": "If the live WebSocket fails, the buffered audio is sent once to the batch transcription endpoint — still RAM-only."
+          }
+        ],
+        [
+          {
+            "kind": "text",
+            "value": "Credential-shaped strings (API keys, tokens, "
+          },
+          {
+            "kind": "code",
+            "value": "KEY=value"
+          },
+          {
+            "kind": "text",
+            "value": " secrets, PEM blocks) are masked locally before Stage 2 and again before paste/history."
+          }
+        ]
+      ]
+    }
+  ]
 };

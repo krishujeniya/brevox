@@ -2,6 +2,508 @@
 import type { DocContent } from "./doc-types";
 
 export const GETTING_STARTED_DOC: DocContent = {
-  title: "Getting Started with Brevox",
-  blocks: [],
+  "title": "Getting Started with Brevox",
+  "blocks": [
+    {
+      "kind": "paragraph",
+      "inlines": [
+        {
+          "kind": "text",
+          "value": "From zero to your first dictated prompt in about five minutes."
+        }
+      ]
+    },
+    {
+      "kind": "heading",
+      "text": "1. Install"
+    },
+    {
+      "kind": "paragraph",
+      "inlines": [
+        {
+          "kind": "text",
+          "value": "Run the one-line installer (downloads from GitHub Releases and verifies SHA-256 checksums automatically):"
+        }
+      ]
+    },
+    {
+      "kind": "codeblock",
+      "lang": "sh",
+      "code": "# Linux & macOS\ncurl -fsSL https://raw.githubusercontent.com/krishujeniya/brevox/main/brevox/scripts/install.sh | sh"
+    },
+    {
+      "kind": "codeblock",
+      "lang": "powershell",
+      "code": "# Windows (PowerShell)\nirm https://raw.githubusercontent.com/krishujeniya/brevox/main/brevox/scripts/install.ps1 | iex"
+    },
+    {
+      "kind": "paragraph",
+      "inlines": [
+        {
+          "kind": "text",
+          "value": "Or download an installer manually from "
+        },
+        {
+          "kind": "link",
+          "label": "Releases",
+          "href": "https://github.com/krishujeniya/brevox/releases/latest"
+        },
+        {
+          "kind": "text",
+          "value": ":"
+        }
+      ]
+    },
+    {
+      "kind": "table",
+      "headers": [
+        "Platform",
+        "Artifact"
+      ],
+      "rows": [
+        [
+          [
+            {
+              "kind": "text",
+              "value": "Ubuntu/Debian"
+            }
+          ],
+          [
+            {
+              "kind": "code",
+              "value": "Brevox_*_amd64.deb"
+            },
+            {
+              "kind": "text",
+              "value": " (x86_64) / "
+            },
+            {
+              "kind": "code",
+              "value": "Brevox_*_arm64.deb"
+            },
+            {
+              "kind": "text",
+              "value": " (ARM64)"
+            }
+          ]
+        ],
+        [
+          [
+            {
+              "kind": "text",
+              "value": "Fedora/RHEL"
+            }
+          ],
+          [
+            {
+              "kind": "code",
+              "value": "Brevox-*.x86_64.rpm"
+            },
+            {
+              "kind": "text",
+              "value": " / "
+            },
+            {
+              "kind": "code",
+              "value": "Brevox-*.aarch64.rpm"
+            }
+          ]
+        ],
+        [
+          [
+            {
+              "kind": "text",
+              "value": "Any Linux"
+            }
+          ],
+          [
+            {
+              "kind": "code",
+              "value": "Brevox_*_amd64.AppImage"
+            },
+            {
+              "kind": "text",
+              "value": " (x86_64, GLIBC 2.35+) / "
+            },
+            {
+              "kind": "code",
+              "value": "Brevox_*_aarch64.AppImage"
+            },
+            {
+              "kind": "text",
+              "value": " (ARM64, GLIBC 2.39+)"
+            }
+          ]
+        ],
+        [
+          [
+            {
+              "kind": "text",
+              "value": "macOS"
+            }
+          ],
+          [
+            {
+              "kind": "code",
+              "value": "Brevox_*_aarch64.dmg"
+            },
+            {
+              "kind": "text",
+              "value": " (Apple Silicon) / "
+            },
+            {
+              "kind": "code",
+              "value": "Brevox_*_x64.dmg"
+            },
+            {
+              "kind": "text",
+              "value": " (Intel)"
+            }
+          ]
+        ],
+        [
+          [
+            {
+              "kind": "text",
+              "value": "Windows"
+            }
+          ],
+          [
+            {
+              "kind": "code",
+              "value": "Brevox_*_x64-setup.exe"
+            },
+            {
+              "kind": "text",
+              "value": " (NSIS) or "
+            },
+            {
+              "kind": "code",
+              "value": ".msi"
+            }
+          ]
+        ]
+      ]
+    },
+    {
+      "kind": "paragraph",
+      "inlines": [
+        {
+          "kind": "text",
+          "value": "On Linux you can also install a downloaded artifact with "
+        },
+        {
+          "kind": "code",
+          "value": "brevox/scripts/install-linux.sh <artifact>"
+        },
+        {
+          "kind": "text",
+          "value": " from a source checkout."
+        }
+      ]
+    },
+    {
+      "kind": "heading",
+      "text": "2. Add your Gemini API key"
+    },
+    {
+      "kind": "paragraph",
+      "inlines": [
+        {
+          "kind": "text",
+          "value": "The first launch opens the "
+        },
+        {
+          "kind": "bold",
+          "value": "welcome wizard"
+        },
+        {
+          "kind": "text",
+          "value": ":"
+        }
+      ]
+    },
+    {
+      "kind": "list",
+      "ordered": true,
+      "items": [
+        [
+          {
+            "kind": "bold",
+            "value": "Welcome"
+          },
+          {
+            "kind": "text",
+            "value": " — what Brevox does."
+          }
+        ],
+        [
+          {
+            "kind": "bold",
+            "value": "API key"
+          },
+          {
+            "kind": "text",
+            "value": " — paste a key from "
+          },
+          {
+            "kind": "link",
+            "label": "Google AI Studio",
+            "href": "https://aistudio.google.com/apikey"
+          },
+          {
+            "kind": "text",
+            "value": ". It's validated live and stored in your OS keychain."
+          }
+        ],
+        [
+          {
+            "kind": "bold",
+            "value": "Environment check"
+          },
+          {
+            "kind": "text",
+            "value": " — verifies your session type, microphone, paste tools, and portal support. Warnings come with fixes."
+          }
+        ],
+        [
+          {
+            "kind": "bold",
+            "value": "Test dictation"
+          },
+          {
+            "kind": "text",
+            "value": " — a guided 20-second recording that runs the full pipeline and pastes the result into the wizard window."
+          }
+        ],
+        [
+          {
+            "kind": "bold",
+            "value": "Done"
+          },
+          {
+            "kind": "text",
+            "value": " — you're live."
+          }
+        ]
+      ]
+    },
+    {
+      "kind": "paragraph",
+      "inlines": [
+        {
+          "kind": "text",
+          "value": "Already have the app installed? Tray icon → "
+        },
+        {
+          "kind": "bold",
+          "value": "Settings…"
+        },
+        {
+          "kind": "text",
+          "value": " does the same."
+        }
+      ]
+    },
+    {
+      "kind": "heading",
+      "text": "3. Dictate"
+    },
+    {
+      "kind": "list",
+      "ordered": true,
+      "items": [
+        [
+          {
+            "kind": "text",
+            "value": "Click into any app (editor, terminal, browser, chat)."
+          }
+        ],
+        [
+          {
+            "kind": "bold",
+            "value": "Press `Ctrl+Shift+Space`"
+          },
+          {
+            "kind": "text",
+            "value": " (or click the top-center "
+          },
+          {
+            "kind": "code",
+            "value": "B"
+          },
+          {
+            "kind": "text",
+            "value": " pill) and speak."
+          }
+        ],
+        [
+          {
+            "kind": "text",
+            "value": "The pill shifts color while recording — hover for live partial text."
+          }
+        ],
+        [
+          {
+            "kind": "bold",
+            "value": "Press `Ctrl+Shift+Space` again"
+          },
+          {
+            "kind": "text",
+            "value": " (or click the pill) to stop. A few seconds later the structured prompt is pasted where your cursor was."
+          }
+        ]
+      ]
+    },
+    {
+      "kind": "paragraph",
+      "inlines": [
+        {
+          "kind": "text",
+          "value": "Press "
+        },
+        {
+          "kind": "code",
+          "value": "Esc"
+        },
+        {
+          "kind": "text",
+          "value": " while recording to cancel. Right-click the pill works too."
+        }
+      ]
+    },
+    {
+      "kind": "heading",
+      "text": "4. Pick a mode"
+    },
+    {
+      "kind": "paragraph",
+      "inlines": [
+        {
+          "kind": "text",
+          "value": "Tray icon → "
+        },
+        {
+          "kind": "bold",
+          "value": "Mode"
+        },
+        {
+          "kind": "text",
+          "value": ":"
+        }
+      ]
+    },
+    {
+      "kind": "list",
+      "ordered": false,
+      "items": [
+        [
+          {
+            "kind": "bold",
+            "value": "Architect"
+          },
+          {
+            "kind": "text",
+            "value": " — structured Markdown (default)"
+          }
+        ],
+        [
+          {
+            "kind": "bold",
+            "value": "CLI Agent"
+          },
+          {
+            "kind": "text",
+            "value": " — terse imperative block for coding agents"
+          }
+        ],
+        [
+          {
+            "kind": "bold",
+            "value": "Bug Report"
+          },
+          {
+            "kind": "text",
+            "value": " — symptoms / expected vs actual / repro notes"
+          }
+        ],
+        [
+          {
+            "kind": "bold",
+            "value": "Clean Dictation"
+          },
+          {
+            "kind": "text",
+            "value": " — verbatim transcript, no restructuring"
+          }
+        ],
+        [
+          {
+            "kind": "text",
+            "value": "Your own "
+          },
+          {
+            "kind": "bold",
+            "value": "custom modes"
+          },
+          {
+            "kind": "text",
+            "value": " — Settings → Mode → Custom modes"
+          }
+        ]
+      ]
+    },
+    {
+      "kind": "heading",
+      "text": "What's next"
+    },
+    {
+      "kind": "list",
+      "ordered": false,
+      "items": [
+        [
+          {
+            "kind": "text",
+            "value": "Tune behavior in "
+          },
+          {
+            "kind": "bold",
+            "value": "Settings"
+          },
+          {
+            "kind": "text",
+            "value": ": auto-paste, clipboard restore, history, custom vocabulary, per-app paste overrides."
+          }
+        ],
+        [
+          {
+            "kind": "text",
+            "value": "Change the hotkey under "
+          },
+          {
+            "kind": "bold",
+            "value": "Settings → Hotkey"
+          },
+          {
+            "kind": "text",
+            "value": "."
+          }
+        ],
+        [
+          {
+            "kind": "text",
+            "value": "See everything Brevox detected under "
+          },
+          {
+            "kind": "bold",
+            "value": "Settings → Wayland / session health"
+          },
+          {
+            "kind": "text",
+            "value": "."
+          }
+        ]
+      ]
+    }
+  ]
 };

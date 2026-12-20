@@ -2,6 +2,355 @@
 import type { DocContent } from "./doc-types";
 
 export const PRIVACY_DOC: DocContent = {
-  title: "Privacy & Security",
-  blocks: [],
+  "title": "Privacy & Security",
+  "blocks": [
+    {
+      "kind": "heading",
+      "text": "The short version"
+    },
+    {
+      "kind": "paragraph",
+      "inlines": [
+        {
+          "kind": "text",
+          "value": "Brevox sends "
+        },
+        {
+          "kind": "bold",
+          "value": "only the audio you dictate"
+        },
+        {
+          "kind": "text",
+          "value": " to Google Gemini, "
+        },
+        {
+          "kind": "bold",
+          "value": "only while you're dictating"
+        },
+        {
+          "kind": "text",
+          "value": ", and "
+        },
+        {
+          "kind": "bold",
+          "value": "nothing else leaves your machine"
+        },
+        {
+          "kind": "text",
+          "value": ". No telemetry, no analytics, no crash upload, no accounts."
+        }
+      ]
+    },
+    {
+      "kind": "heading",
+      "text": "Data flows"
+    },
+    {
+      "kind": "table",
+      "headers": [
+        "Data",
+        "Where it goes",
+        "Stored?"
+      ],
+      "rows": [
+        [
+          [
+            {
+              "kind": "text",
+              "value": "Microphone audio"
+            }
+          ],
+          [
+            {
+              "kind": "text",
+              "value": "Gemini Live WS → batch fallback"
+            }
+          ],
+          [
+            {
+              "kind": "text",
+              "value": "RAM ring buffer only, freed on stop. "
+            },
+            {
+              "kind": "bold",
+              "value": "Never disk."
+            }
+          ]
+        ],
+        [
+          [
+            {
+              "kind": "text",
+              "value": "Transcript text"
+            }
+          ],
+          [
+            {
+              "kind": "text",
+              "value": "Gemini Stage 2 (same API)"
+            }
+          ],
+          [
+            {
+              "kind": "text",
+              "value": "Local history (last 20) — disable in Settings"
+            }
+          ]
+        ],
+        [
+          [
+            {
+              "kind": "text",
+              "value": "Final prompt"
+            }
+          ],
+          [
+            {
+              "kind": "text",
+              "value": "Your focused app via simulated paste"
+            }
+          ],
+          [
+            {
+              "kind": "text",
+              "value": "Clipboard (restored after paste if enabled)"
+            }
+          ]
+        ],
+        [
+          [
+            {
+              "kind": "text",
+              "value": "API key"
+            }
+          ],
+          [
+            {
+              "kind": "text",
+              "value": "OS keychain only"
+            }
+          ],
+          [
+            {
+              "kind": "text",
+              "value": "Keyring — never in config files or logs"
+            }
+          ]
+        ]
+      ]
+    },
+    {
+      "kind": "heading",
+      "text": "Network allowlist"
+    },
+    {
+      "kind": "paragraph",
+      "inlines": [
+        {
+          "kind": "text",
+          "value": "The app talks "
+        },
+        {
+          "kind": "bold",
+          "value": "exclusively"
+        },
+        {
+          "kind": "text",
+          "value": " to "
+        },
+        {
+          "kind": "code",
+          "value": "generativelanguage.googleapis.com"
+        },
+        {
+          "kind": "text",
+          "value": " (WebSocket + REST). There is no other outbound endpoint in the codebase."
+        }
+      ]
+    },
+    {
+      "kind": "heading",
+      "text": "Secret scrubbing"
+    },
+    {
+      "kind": "paragraph",
+      "inlines": [
+        {
+          "kind": "text",
+          "value": "Before text reaches Stage 2 or your clipboard, a local scrubber masks credential-shaped strings:"
+        }
+      ]
+    },
+    {
+      "kind": "list",
+      "ordered": false,
+      "items": [
+        [
+          {
+            "kind": "text",
+            "value": "Known token prefixes ("
+          },
+          {
+            "kind": "code",
+            "value": "AIza…"
+          },
+          {
+            "kind": "text",
+            "value": ", "
+          },
+          {
+            "kind": "code",
+            "value": "sk-…"
+          },
+          {
+            "kind": "text",
+            "value": ", "
+          },
+          {
+            "kind": "code",
+            "value": "ghp_…"
+          },
+          {
+            "kind": "text",
+            "value": ", "
+          },
+          {
+            "kind": "code",
+            "value": "AKIA…"
+          },
+          {
+            "kind": "text",
+            "value": ", "
+          },
+          {
+            "kind": "code",
+            "value": "xox…"
+          },
+          {
+            "kind": "text",
+            "value": ", "
+          },
+          {
+            "kind": "code",
+            "value": "ya29.…"
+          },
+          {
+            "kind": "text",
+            "value": ")"
+          }
+        ],
+        [
+          {
+            "kind": "code",
+            "value": "KEY=value"
+          },
+          {
+            "kind": "text",
+            "value": " / "
+          },
+          {
+            "kind": "code",
+            "value": "label: value"
+          },
+          {
+            "kind": "text",
+            "value": " pairs with sensitive names (password, token, secret, api_key, …)"
+          }
+        ],
+        [
+          {
+            "kind": "text",
+            "value": "PEM blocks ("
+          },
+          {
+            "kind": "code",
+            "value": "-----BEGIN … PRIVATE KEY-----"
+          },
+          {
+            "kind": "text",
+            "value": ")"
+          }
+        ]
+      ]
+    },
+    {
+      "kind": "paragraph",
+      "inlines": [
+        {
+          "kind": "text",
+          "value": "Dictating \"my key is AIza…\" won't leak the key into prompts or history."
+        }
+      ]
+    },
+    {
+      "kind": "heading",
+      "text": "What we deliberately don't do"
+    },
+    {
+      "kind": "list",
+      "ordered": false,
+      "items": [
+        [
+          {
+            "kind": "text",
+            "value": "❌ No telemetry or usage analytics"
+          }
+        ],
+        [
+          {
+            "kind": "text",
+            "value": "❌ No crash reporting / Sentry"
+          }
+        ],
+        [
+          {
+            "kind": "text",
+            "value": "❌ No accounts, no cloud sync"
+          }
+        ],
+        [
+          {
+            "kind": "text",
+            "value": "❌ No audio or transcript logging to disk"
+          }
+        ],
+        [
+          {
+            "kind": "text",
+            "value": "❌ No third-party SDKs with their own endpoints"
+          }
+        ]
+      ]
+    },
+    {
+      "kind": "heading",
+      "text": "Reporting a security issue"
+    },
+    {
+      "kind": "paragraph",
+      "inlines": [
+        {
+          "kind": "text",
+          "value": "Please "
+        },
+        {
+          "kind": "bold",
+          "value": "do not"
+        },
+        {
+          "kind": "text",
+          "value": " open a public issue for vulnerabilities. Use "
+        },
+        {
+          "kind": "link",
+          "label": "GitHub private vulnerability reporting",
+          "href": "https://github.com/krishujeniya/brevox/security/advisories/new"
+        },
+        {
+          "kind": "text",
+          "value": " or email via the maintainer's GitHub profile."
+        }
+      ]
+    }
+  ]
 };
