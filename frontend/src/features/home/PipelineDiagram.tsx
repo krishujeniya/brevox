@@ -25,7 +25,6 @@ type Tip = { title: string; body: string; chips: string[] };
 
 type FlowNode = {
   id: string;
-  idx: string;
   name: string;
   sub: string;
   accent: string;
@@ -54,12 +53,11 @@ const NODES: readonly FlowNode[] = [
   {
     id: "hotkey",
     tipdown: true,
-    idx: "01",
     name: "Global Hotkey",
     sub: "Ctrl+Shift+Space",
     accent: "#60a5fa",
     icon: Keyboard,
-    x: 30, y: 70, w: 168, h: 120, z: 10,
+    x: 30, y: 70, w: 168, h: 120, z: 4,
     tip: {
       title: "Input · Global Shortcut",
       body: "tauri-plugin-global-shortcut captures the chord system-wide. Single-instance daemon; pill UI is focusable:false — dictation never steals focus. Esc cancels.",
@@ -69,12 +67,11 @@ const NODES: readonly FlowNode[] = [
   {
     id: "mic",
     tipdown: true,
-    idx: "02",
     name: "Mic Capture",
     sub: "cpal → 16 kHz PCM",
     accent: "#34d399",
     icon: AudioLines,
-    x: 233, y: 70, w: 168, h: 120, z: 18,
+    x: 233, y: 70, w: 168, h: 120, z: 8,
     tip: {
       title: "Audio · cpal → rubato",
       body: "cpal mic capture, rubato sinc-resamples to 16 kHz mono s16le. 100 ms chunks (1,600 frames) feed a bounded 18.3 MiB RAM ring — 10-min cap. Audio never touches disk.",
@@ -84,12 +81,11 @@ const NODES: readonly FlowNode[] = [
   {
     id: "livews",
     tipdown: true,
-    idx: "03",
     name: "Gemini Live WS",
     sub: "transcribe-live · SMART",
     accent: "#a78bfa",
     icon: Radio,
-    x: 436, y: 70, w: 168, h: 120, z: 36,
+    x: 436, y: 70, w: 168, h: 120, z: 10,
     tip: {
       title: "Stage 1 · gemini-3.5-transcribe-live",
       body: "gemini-3.5-transcribe-live over WSS, audio/pcm;rate=16000, SMART mode + custom vocab. Hybrid VAD, 9-min rollover, cumulative transcript replaced.",
@@ -99,12 +95,11 @@ const NODES: readonly FlowNode[] = [
   {
     id: "scrub",
     tipdown: true,
-    idx: "04",
     name: "Secret Scrubber",
     sub: "masks secrets · local",
     accent: "#fbbf24",
     icon: Eraser,
-    x: 639, y: 70, w: 168, h: 120, z: 14,
+    x: 639, y: 70, w: 168, h: 120, z: 6,
     tip: {
       title: "Secrets · local scrubber",
       body: "Masks API keys, bearer tokens, JWTs, PEM blocks and key=value secrets before Stage 2, and again on the final prompt before paste/history.",
@@ -114,12 +109,11 @@ const NODES: readonly FlowNode[] = [
   {
     id: "architect",
     tipdown: true,
-    idx: "05",
     name: "Stage-2 Engine",
     sub: "flash-lite → Markdown",
     accent: "#22d3ee",
     icon: Sparkles,
-    x: 842, y: 70, w: 168, h: 120, z: 32,
+    x: 842, y: 70, w: 168, h: 120, z: 9,
     tip: {
       title: "Stage 2 · gemini-3.5-flash-lite",
       body: "gemini-3.5-flash-lite REST, thinking_level=minimal, no temperature/top_p/top_k, hard 400-token cap. Mode-shaped Markdown; original transcript appended.",
@@ -128,12 +122,11 @@ const NODES: readonly FlowNode[] = [
   },
   {
     id: "modes",
-    idx: "06",
     name: "Prompt Modes",
     sub: "5 modes · tray switch",
     accent: "#f472b6",
     icon: Layers,
-    x: 842, y: 430, w: 168, h: 120, z: 12,
+    x: 842, y: 430, w: 168, h: 120, z: 4,
     tip: {
       title: "Modes · 5 prompt shapes",
       body: "architect, cli-agent, bug-report use Stage 2; clean-dictation skips it and pastes the SMART transcript verbatim. Custom modes via config.toml; tray/settings switch.",
@@ -142,13 +135,12 @@ const NODES: readonly FlowNode[] = [
   },
   {
     id: "paste",
-    idx: "07",
     name: "Paste Engine",
     sub: "enigo · wtype · ydotool",
     accent: "#a3e635",
     icon: ClipboardPaste,
     goal: true,
-    x: 639, y: 430, w: 168, h: 120, z: 22, sup: false,
+    x: 639, y: 430, w: 168, h: 120, z: 8, sup: false,
     tip: {
       title: "Output · paste engine",
       body: "arboard save, write, paste chord, ~100 ms, clipboard restore. enigo on X11/macOS/Windows; wtype then ydotool on Wayland; terminals get Ctrl+Shift+V.",
@@ -157,12 +149,11 @@ const NODES: readonly FlowNode[] = [
   },
   {
     id: "batch",
-    idx: "F1",
     name: "Batch Fallback",
     sub: "retry → batch PCM",
     accent: "#fb923c",
     icon: RefreshCcw,
-    x: 435, y: 430, w: 170, h: 120, z: -18, sup: true,
+    x: 435, y: 430, w: 170, h: 120, z: -6, sup: true,
     tip: {
       title: "Fallback · batch transcribe",
       body: "On WS failure: retry once, then drain the RAM ring into unary batch gemini-3.5-transcribe — ≤3 min PCM per request. Rejoins at the scrubber.",
@@ -171,12 +162,11 @@ const NODES: readonly FlowNode[] = [
   },
   {
     id: "gemini",
-    idx: "S1",
     name: "Gemini API",
     sub: "googleapis.com egress",
     accent: "#818cf8",
     icon: Globe,
-    x: 245, y: 430, w: 175, h: 120, z: -30, sup: true,
+    x: 245, y: 430, w: 175, h: 120, z: -9, sup: true,
     tip: {
       title: "Service · single allowlist host",
       body: "Sole network destination: generativelanguage.googleapis.com (WSS + REST). BYOK key read from the OS keychain per request. Zero telemetry.",
@@ -185,12 +175,11 @@ const NODES: readonly FlowNode[] = [
   },
   {
     id: "keychain",
-    idx: "S2",
     name: "OS Keychain",
     sub: "BYOK · keyring",
     accent: "#e879f9",
     icon: KeyRound,
-    x: 30, y: 430, w: 170, h: 120, z: -36, sup: true,
+    x: 30, y: 430, w: 170, h: 120, z: -10, sup: true,
     tip: {
       title: "Secrets · OS keychain",
       body: "API key lives in the OS keychain via keyring — GNOME Keyring, macOS Keychain, Windows Credential Manager. config.toml stays non-secret; history ≤ 20.",
@@ -199,33 +188,33 @@ const NODES: readonly FlowNode[] = [
   },
 ];
 
-/* Wires overshoot ~10 units past each node edge so perspective parallax
-   (wires at translateZ(-64px vs nodes at +z) never shows a gap — the
-   hidden segment disappears under the card and reads as a perfect joint. */
+/* Wires overshoot ~14 units past each node edge. The wire plane sits at
+   translateZ(-6px) and node depth is compressed to -10..+10 so perspective
+   parallax stays under ~3px — joints always read as connected. */
 const WIRES: readonly Wire[] = [
-  { id: "w-hotkey-mic", kind: "main", d: "M188,130 C204,124 216,136 243,130" },
-  { id: "w-mic-live", kind: "main", d: "M391,130 C407,124 419,136 446,130" },
-  { id: "w-live-scrub", kind: "main", d: "M594,130 C610,124 622,136 649,130" },
-  { id: "w-scrub-arch", kind: "main", d: "M797,130 C813,124 825,136 852,130" },
-  { id: "w-arch-modes", kind: "main", d: "M926,182 C934,262 918,342 926,438" },
-  { id: "w-modes-paste", kind: "main", d: "M852,490 C838,498 826,482 797,490" },
-  { id: "w-live-batch", kind: "alt", d: "M520,182 C520,262 522,342 520,438" },
-  { id: "w-batch-scrub", kind: "alt", d: "M560,438 C640,360 700,270 723,182" },
-  { id: "w-gemini-live", kind: "svc", d: "M310,438 C370,352 450,266 512,182" },
-  { id: "w-gemini-arch", kind: "svc", d: "M390,438 C540,352 730,270 880,182" },
-  { id: "w-key-gemini", kind: "key", d: "M208,490 C220,482 232,498 253,490" },
+  { id: "w-hotkey-mic", kind: "main", d: "M184,130 C200,124 231,136 247,130" },
+  { id: "w-mic-live", kind: "main", d: "M387,130 C403,124 420,136 450,130" },
+  { id: "w-live-scrub", kind: "main", d: "M590,130 C606,124 623,136 653,130" },
+  { id: "w-scrub-arch", kind: "main", d: "M793,130 C809,124 826,136 856,130" },
+  { id: "w-arch-modes", kind: "main", d: "M926,176 C934,258 918,346 926,444" },
+  { id: "w-modes-paste", kind: "main", d: "M856,490 C842,498 826,482 793,490" },
+  { id: "w-live-batch", kind: "alt", d: "M520,176 C520,258 522,346 520,444" },
+  { id: "w-batch-scrub", kind: "alt", d: "M560,444 C640,368 700,278 723,176" },
+  { id: "w-gemini-live", kind: "svc", d: "M310,444 C370,360 450,274 512,176" },
+  { id: "w-gemini-arch", kind: "svc", d: "M390,444 C540,360 730,278 880,176" },
+  { id: "w-key-gemini", kind: "key", d: "M214,490 C226,482 234,498 259,490" },
 ];
 
 /* Single continuous spine path — wire segments plus the under-node hops —
    so one comet can travel the whole pipeline and land on the paste engine. */
 const SPINE_PATH =
-  "M188,130 C204,124 216,136 243,130 L391,130 C407,124 419,136 446,130 " +
-  "L594,130 C610,124 622,136 649,130 L797,130 C813,124 825,136 852,130 " +
-  "C890,168 908,180 926,182 C934,262 918,342 926,438 L926,498 " +
-  "C880,502 838,486 797,490";
+  "M184,130 C200,124 231,136 247,130 L387,130 C403,124 420,136 450,130 " +
+  "L590,130 C606,124 623,136 653,130 L793,130 C809,124 826,136 856,130 " +
+  "C894,172 910,182 926,176 C934,258 918,346 926,444 L926,498 " +
+  "C884,504 838,486 793,490";
 
 const FALLBACK_PATH =
-  "M520,182 C520,262 522,342 520,438 L560,438 C640,360 700,270 723,182";
+  "M520,176 C520,258 522,346 520,444 L560,444 C640,368 700,278 723,176";
 
 /* Socket joints — every point where a wire meets a node edge. */
 const PORTS: readonly { x: number; y: number; c: string }[] = [
@@ -358,6 +347,7 @@ export function PipelineDiagram() {
                 } as React.CSSProperties
               }
               aria-label={`${n.name} — ${n.sub}`}
+              aria-describedby={`fd-tip-${n.id}`}
               onClick={() => setOpenId(openId === n.id ? null : n.id)}
             >
               <span className="fd-ico-tile">
@@ -365,7 +355,7 @@ export function PipelineDiagram() {
               </span>
               <span className="fd-name">{n.name}</span>
               <span className="fd-sub">{n.sub}</span>
-              <span className="fd-tip" role="tooltip">
+              <span className="fd-tip" role="tooltip" id={`fd-tip-${n.id}`}>
                 <span className="fd-tip-k">{n.tip.title}</span>
                 <span className="fd-tip-b">{n.tip.body}</span>
                 <span className="fd-tip-chips">

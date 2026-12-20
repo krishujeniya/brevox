@@ -65,7 +65,7 @@
   inset: 0;
   width: 100%;
   height: 100%;
-  transform: translateZ(-64px);
+  transform: translateZ(-6px);
   overflow: visible;
   pointer-events: none;
 }
@@ -177,7 +177,7 @@
     0 0 0 1px color-mix(in srgb, var(--acc) 35%, transparent),
     0 0 42px -8px color-mix(in srgb, var(--acc) 55%, transparent),
     inset 0 1px 0 rgba(255, 255, 255, 0.14);
-  transform: translateZ(calc(var(--z, 0px) + 56px)) scale(1.055);
+  transform: translateZ(var(--z, 0px)) scale(1.05);
 }
 
 .fd-node:focus-visible {
