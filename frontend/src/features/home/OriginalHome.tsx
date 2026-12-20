@@ -224,23 +224,23 @@ export function OriginalHome() {
       }
     };
 
-    // Time/space: O(1) math and 1 CSS custom property write (--p) per scroll frame; zero reflows.
+    // Time/space: O(1) math and 1 CSS custom property write (--p) per vsync frame (60/120/144Hz).
     const render = (p: number, px: number, py: number, allowPointerWrite: boolean) => {
       const rootEl = rootRef.current;
       if (rootEl) {
-        if (Math.abs(p - prevP) >= 0.0004) {
+        if (Math.abs(p - prevP) >= 0.00005) {
           prevP = p;
-          rootEl.style.setProperty("--p", p.toFixed(4));
+          rootEl.style.setProperty("--p", p.toFixed(5));
         }
 
         if (allowPointerWrite && !reducedMotion && !isCoarsePointer) {
           const dx = px * 14;
           const dy = py * 10;
-          if (Math.abs(dx - prevDx) >= 0.2) {
+          if (Math.abs(dx - prevDx) >= 0.05) {
             prevDx = dx;
             rootEl.style.setProperty("--dx", `${dx.toFixed(2)}px`);
           }
-          if (Math.abs(dy - prevDy) >= 0.2) {
+          if (Math.abs(dy - prevDy) >= 0.05) {
             prevDy = dy;
             rootEl.style.setProperty("--dy", `${dy.toFixed(2)}px`);
           }
@@ -302,7 +302,7 @@ export function OriginalHome() {
       applyCopyBeatState(3, bandFade(p, 0.875, 0.91, null, null));
     };
 
-    // 1:1 scroll tracking (zero double-easing, zero stop snap, exact forward/reverse symmetry).
+    // 1:1 scroll tracking + refresh-rate-adaptive pointer damping (60Hz / 120Hz / 144Hz).
     const tick = (now: number) => {
       rafId = null;
       if (disposed || document.hidden) {
@@ -310,7 +310,9 @@ export function OriginalHome() {
         return;
       }
 
-      const dt = lastTickMs === 0 ? 1 / 60 : Math.min(0.05, Math.max(0.001, (now - lastTickMs) / 1000));
+      // First frame anchors the vsync clock without assuming 1/60s (avoids 2.4x jump on 144Hz).
+      const hasPrevTick = lastTickMs > 0;
+      const dt = hasPrevTick ? Math.min(0.05, Math.max(0.002, (now - lastTickMs) / 1000)) : 0;
       lastTickMs = now;
 
       currentP = targetP;
@@ -324,12 +326,15 @@ export function OriginalHome() {
       const gatePointer = scrollCooling;
       let ptrSettled = true;
       if (!reducedMotion && !isCoarsePointer && !gatePointer) {
-        const dpx = pointerTargetX - pointerX;
-        const dpy = pointerTargetY - pointerY;
-        const ptrAlpha = 1 - Math.exp(-PTR_K * dt);
-        pointerX += dpx * ptrAlpha;
-        pointerY += dpy * ptrAlpha;
+        if (hasPrevTick) {
+          const dpx = pointerTargetX - pointerX;
+          const dpy = pointerTargetY - pointerY;
+          const ptrAlpha = 1 - Math.exp(-PTR_K * dt);
+          pointerX += dpx * ptrAlpha;
+          pointerY += dpy * ptrAlpha;
+        }
         ptrSettled =
+          hasPrevTick &&
           Math.abs(pointerTargetX - pointerX) <= PTR_EPS &&
           Math.abs(pointerTargetY - pointerY) <= PTR_EPS;
         if (ptrSettled) {
@@ -360,36 +365,46 @@ export function OriginalHome() {
       }
     };
 
+    // Single reusable timer avoids clearTimeout/setTimeout churn at 144Hz scroll rates.
+    const checkScrollIdle = () => {
+      scrollIdleTimer = null;
+      const remaining = SCROLL_IDLE_MS - (performance.now() - lastScrollMs);
+      if (remaining > 1) {
+        scrollIdleTimer = setTimeout(checkScrollIdle, remaining);
+      } else {
+        setScrolling(false);
+      }
+    };
+
     const bumpScrollActivity = () => {
       lastScrollMs = performance.now();
       setScrolling(true);
-      if (scrollIdleTimer !== null) clearTimeout(scrollIdleTimer);
-      scrollIdleTimer = setTimeout(() => {
-        scrollIdleTimer = null;
-        setScrolling(false);
-      }, SCROLL_IDLE_MS);
+      if (scrollIdleTimer === null) {
+        scrollIdleTimer = setTimeout(checkScrollIdle, SCROLL_IDLE_MS);
+      }
     };
 
-    // One-shot easeOutCubic animation only for explicit rail/brand/back-to-top jumps.
+    // One-shot easeOutCubic animation locked strictly to the vsync rAF timestamp clock.
     jumpToRef.current = (pVal: number) => {
       cancelJump();
       const clamped = clamp(pVal, 0, 1);
-      const destY = Math.round(clamped * trackMaxScroll);
+      const destY = clamped * trackMaxScroll;
       const startY = getScrollY();
       if (reducedMotion || Math.abs(destY - startY) < 2) {
         targetP = clamped;
         currentP = clamped;
-        window.scrollTo({ top: destY, behavior: "auto" });
+        window.scrollTo({ top: Math.round(destY), behavior: "auto" });
         render(currentP, 0, 0, false);
         return;
       }
-      const startTime = performance.now();
+      let startTime = 0;
       const stepJump = (now: number) => {
         jumpRafId = null;
         if (disposed || document.hidden) return;
+        if (startTime === 0) startTime = now;
         const u = clamp((now - startTime) / JUMP_DURATION_MS, 0, 1);
         const eased = 1 - Math.pow(1 - u, 3);
-        const nextY = Math.round(startY + (destY - startY) * eased);
+        const nextY = startY + (destY - startY) * eased;
         window.scrollTo({ top: nextY, behavior: "auto" });
         targetP = clamp(nextY / trackMaxScroll, 0, 1);
         currentP = targetP;
