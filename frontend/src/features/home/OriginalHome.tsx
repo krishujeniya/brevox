@@ -130,7 +130,7 @@ export function OriginalHome() {
     const SCROLL_EPS = 0.0025;
     const PTR_K = 18;
     const PTR_EPS = 0.01;
-    const SCROLL_IDLE_MS = 140;
+    const SCROLL_IDLE_MS = 80;
 
     let targetP = 0;
     let currentP = 0;

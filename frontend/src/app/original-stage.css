@@ -326,7 +326,9 @@
     .scene {
       position: absolute;
       inset: 0;
+      overflow: hidden;
       overflow: clip;
+      isolation: isolate;
       visibility: hidden;
     }
 
@@ -366,6 +368,7 @@
 
     /* Pure-CSS architectural progress curves (single --p write/frame, zero clip-path repaints). */
     #scene-1 {
+      z-index: 1;
       --t1: clamp(0, calc(var(--p) / 0.16), 1);
       --s1-fade-u: clamp(0, calc((var(--p) - 0.035) / 0.06), 1);
       --s1-fade: calc(1 - var(--s1-fade-u) * var(--s1-fade-u) * (3 - 2 * var(--s1-fade-u)));
@@ -389,6 +392,7 @@
     }
 
     #scene-2 {
+      z-index: 2;
       --wt1-u: clamp(0, calc((var(--p) - 0.09) / 0.07), 1);
       --wt1-ss: calc(var(--wt1-u) * var(--wt1-u) * (3 - 2 * var(--wt1-u)));
       --seam-left: calc(100% * (1 - var(--wt1-ss)));
@@ -430,6 +434,10 @@
       transform: translate3d(calc(var(--s2-part-x) + var(--dx) * 1.25), calc(var(--dy) * -0.55), 0);
     }
 
+    #scene-3 {
+      z-index: 3;
+    }
+
     #scene-3 > .s3-wall {
       transform: translate3d(calc(var(--dx) * 0.28), calc(var(--dy) * 0.18), 0);
     }
@@ -443,6 +451,7 @@
     }
 
     #scene-4 {
+      z-index: 4;
       --wt3-u: clamp(0, calc((var(--p) - 0.58) / 0.07), 1);
       --wt3-ss: calc(var(--wt3-u) * var(--wt3-u) * (3 - 2 * var(--wt3-u)));
       --seam-top: calc(100% * (1 - var(--wt3-ss)));
@@ -467,6 +476,7 @@
     }
 
     #scene-5 {
+      z-index: 5;
       --wt4-u: clamp(0, calc((var(--p) - 0.8) / 0.07), 1);
       --wt4-ss: calc(var(--wt4-u) * var(--wt4-u) * (3 - 2 * var(--wt4-u)));
       --seam-right: calc(100% * (1 - var(--wt4-ss)));
