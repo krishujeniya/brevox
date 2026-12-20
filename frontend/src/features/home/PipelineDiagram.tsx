@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import {
   AudioLines,
   ClipboardPaste,
@@ -37,6 +37,7 @@ type FlowNode = {
   z: number;
   sup?: boolean;
   tipdown?: boolean;
+  goal?: boolean;
   tip: Tip;
 };
 
@@ -146,6 +147,7 @@ const NODES: readonly FlowNode[] = [
     sub: "enigo · wtype · ydotool",
     accent: "#a3e635",
     icon: ClipboardPaste,
+    goal: true,
     x: 639, y: 430, w: 168, h: 120, z: 22, sup: false,
     tip: {
       title: "Output · paste engine",
@@ -211,6 +213,18 @@ const WIRES: readonly Wire[] = [
   { id: "w-key-gemini", kind: "key", d: "M200,490 C216,482 230,498 245,490" },
 ];
 
+/* Single continuous spine path — wire segments plus the under-node hops —
+   so one comet can travel the whole pipeline and land on the paste engine. */
+const SPINE_PATH =
+  "M198,130 C212,124 220,136 233,130 L401,130 C415,124 423,136 436,130 " +
+  "L604,130 C618,124 626,136 639,130 L807,130 C821,124 829,136 842,130 " +
+  "C880,165 905,178 926,190 C934,270 918,350 926,430 L926,490 " +
+  "C890,500 858,484 842,490 C828,498 814,482 807,490";
+
+const FALLBACK_PATH =
+  "M520,190 C520,270 522,350 522,430 C560,405 645,305 700,225 " +
+  "C709,210 714,202 718,196";
+
 const WIRE_COLOR: Record<Wire["kind"], string> = {
   main: "#9db4ff",
   alt: "#fbbf24",
@@ -220,6 +234,15 @@ const WIRE_COLOR: Record<Wire["kind"], string> = {
 
 export function PipelineDiagram() {
   const [openId, setOpenId] = useState<string | null>(null);
+  const [reducedMotion, setReducedMotion] = useState(false);
+
+  useEffect(() => {
+    const mq = window.matchMedia("(prefers-reduced-motion: reduce)");
+    const onChange = () => setReducedMotion(mq.matches);
+    onChange();
+    mq.addEventListener("change", onChange);
+    return () => mq.removeEventListener("change", onChange);
+  }, []);
 
   return (
     <div className="flow-diagram">
@@ -251,6 +274,31 @@ export function PipelineDiagram() {
                 />
               </g>
             ))}
+            {!reducedMotion && (
+              <g aria-hidden="true">
+                <circle
+                  r="3.4"
+                  fill="#e8efff"
+                  opacity="0.95"
+                  style={{ filter: "drop-shadow(0 0 6px rgba(190,210,255,0.9))" }}
+                >
+                  <animateMotion dur="9.5s" repeatCount="indefinite" path={SPINE_PATH} />
+                </circle>
+                <circle
+                  r="2.4"
+                  fill="#fcd34d"
+                  opacity="0.9"
+                  style={{ filter: "drop-shadow(0 0 5px rgba(252,211,77,0.8))" }}
+                >
+                  <animateMotion
+                    dur="5.5s"
+                    begin="2.2s"
+                    repeatCount="indefinite"
+                    path={FALLBACK_PATH}
+                  />
+                </circle>
+              </g>
+            )}
           </svg>
           <div className="fd-floor" aria-hidden="true" />
           <div className="fd-emblem" aria-hidden="true">
@@ -263,9 +311,9 @@ export function PipelineDiagram() {
               type="button"
               className={`fd-node${n.sup ? " fd-node--sup" : ""}${
                 n.tipdown ? " fd-node--tipdown" : ""
-              }${n.id === "paste" ? " fd-node--end" : ""}${
-                openId === n.id ? " is-open" : ""
-              }`}
+              }${n.goal ? " fd-node--goal" : ""}${
+                n.id === "paste" ? " fd-node--end" : ""
+              }${openId === n.id ? " is-open" : ""}`}
               style={
                 {
                   "--lx": pct(n.x, VB_W),
@@ -274,6 +322,7 @@ export function PipelineDiagram() {
                   "--z": `${n.z}px`,
                   "--acc": n.accent,
                   "--d": `${(i % 5) * -1.4}s`,
+                  "--pd": `${i * 0.45}s`,
                 } as React.CSSProperties
               }
               aria-label={`${n.name} — ${n.sub}`}

@@ -144,8 +144,9 @@
     transform 0.38s cubic-bezier(0.2, 0.8, 0.2, 1),
     border-color 0.3s ease,
     box-shadow 0.3s ease;
-  animation: fd-bob 7.5s ease-in-out infinite;
-  animation-delay: var(--d, 0s);
+  animation:
+    fd-bob 7.5s ease-in-out infinite var(--d, 0s),
+    fd-attn 8s ease-in-out infinite var(--pd, 0s);
   cursor: pointer;
   text-align: left;
   font: inherit;
@@ -184,7 +185,58 @@
 
 .fd-node--sup {
   opacity: 0.86;
-  animation-duration: 9.5s;
+  animation: fd-bob 9.5s ease-in-out infinite var(--d, 0s);
+}
+
+/* Goal-gradient: each node blooms once per cycle in pipeline order. */
+@keyframes fd-attn {
+  0%,
+  100% {
+    border-color: rgba(255, 255, 255, 0.14);
+    box-shadow:
+      0 20px 42px -18px rgba(0, 0, 0, 0.85),
+      inset 0 1px 0 rgba(255, 255, 255, 0.1);
+  }
+  7% {
+    border-color: color-mix(in srgb, var(--acc) 65%, transparent);
+    box-shadow:
+      0 20px 42px -18px rgba(0, 0, 0, 0.85),
+      0 0 30px -6px color-mix(in srgb, var(--acc) 55%, transparent),
+      inset 0 1px 0 rgba(255, 255, 255, 0.12);
+  }
+}
+
+/* Endowed progress: the payoff node carries a persistent glow + expanding ring. */
+.fd-node--goal {
+  border-color: color-mix(in srgb, var(--acc) 55%, transparent);
+  box-shadow:
+    0 20px 42px -18px rgba(0, 0, 0, 0.85),
+    0 0 26px -6px color-mix(in srgb, var(--acc) 50%, transparent),
+    inset 0 1px 0 rgba(255, 255, 255, 0.12);
+}
+
+.fd-node--goal::after {
+  content: "";
+  position: absolute;
+  inset: -7px;
+  border-radius: 17px;
+  border: 1.5px solid color-mix(in srgb, var(--acc) 70%, transparent);
+  opacity: 0;
+  transform: scale(0.96);
+  animation: fd-ring 3.4s ease-out infinite;
+  pointer-events: none;
+}
+
+@keyframes fd-ring {
+  0% {
+    opacity: 0.55;
+    transform: scale(0.96);
+  }
+  70%,
+  100% {
+    opacity: 0;
+    transform: scale(1.15);
+  }
 }
 
 @keyframes fd-bob {
@@ -503,6 +555,18 @@
   .fd-node {
     animation: none;
     transition: border-color 0.2s ease, box-shadow 0.2s ease;
+  }
+
+  .fd-node--goal {
+    border-color: color-mix(in srgb, var(--acc) 45%, transparent);
+    box-shadow:
+      0 20px 42px -18px rgba(0, 0, 0, 0.85),
+      0 0 22px -8px color-mix(in srgb, var(--acc) 45%, transparent),
+      inset 0 1px 0 rgba(255, 255, 255, 0.1);
+  }
+
+  .fd-node--goal::after {
+    display: none;
   }
 
   .fd-wire-main,
