@@ -24,6 +24,180 @@ export const CHANGELOG_DOC: DocContent = {
     },
     {
       "kind": "heading",
+      "text": "[0.1.3] — 2026-12-20"
+    },
+    {
+      "kind": "heading",
+      "text": "Added"
+    },
+    {
+      "kind": "list",
+      "ordered": false,
+      "items": [
+        [
+          {
+            "kind": "text",
+            "value": "New Brevox icon (dark rounded-square mic glyph) across the website, README, social preview, favicon (SVG + PNG), and all Tauri bundle icons ("
+          },
+          {
+            "kind": "code",
+            "value": ".ico"
+          },
+          {
+            "kind": "text",
+            "value": ", "
+          },
+          {
+            "kind": "code",
+            "value": ".icns"
+          },
+          {
+            "kind": "text",
+            "value": ", PNG set)"
+          }
+        ],
+        [
+          {
+            "kind": "code",
+            "value": "/changelog"
+          },
+          {
+            "kind": "text",
+            "value": ", "
+          },
+          {
+            "kind": "code",
+            "value": "/faq"
+          },
+          {
+            "kind": "text",
+            "value": ", and "
+          },
+          {
+            "kind": "code",
+            "value": "/terms"
+          },
+          {
+            "kind": "text",
+            "value": " pages on the website, rendered from synced markdown through the docs pipeline"
+          }
+        ],
+        [
+          {
+            "kind": "text",
+            "value": "Homepage tagline in Scene 1, docs-nav/footer links for all doc pages, Gemini API key CTA in the install dialog, and a facts-based proof strip (MIT, platforms, SHA-256, zero telemetry) in the finale"
+          }
+        ],
+        [
+          {
+            "kind": "text",
+            "value": "SVG favicon and web app manifest icon entries"
+          }
+        ]
+      ]
+    },
+    {
+      "kind": "heading",
+      "text": "Fixed"
+    },
+    {
+      "kind": "list",
+      "ordered": false,
+      "items": [
+        [
+          {
+            "kind": "text",
+            "value": "Website audit: docs pages no longer render empty when "
+          },
+          {
+            "kind": "code",
+            "value": "prebuild"
+          },
+          {
+            "kind": "text",
+            "value": " sync is skipped (generated doc files committed), homepage no longer hides behind the loader without JavaScript, clipboard \"Copied\" state only shows on real success, macOS/Linux downloads without client hints now go to the releases page instead of a possibly wrong-arch DMG, orphan "
+          },
+          {
+            "kind": "code",
+            "value": "/privacy"
+          },
+          {
+            "kind": "text",
+            "value": " and "
+          },
+          {
+            "kind": "code",
+            "value": "/getting-started"
+          },
+          {
+            "kind": "text",
+            "value": " routes removed, 404 ships its own "
+          },
+          {
+            "kind": "code",
+            "value": "noindex"
+          },
+          {
+            "kind": "text",
+            "value": " metadata"
+          }
+        ],
+        [
+          {
+            "kind": "code",
+            "value": "_headers"
+          },
+          {
+            "kind": "text",
+            "value": " now emits "
+          },
+          {
+            "kind": "code",
+            "value": "must-revalidate"
+          },
+          {
+            "kind": "text",
+            "value": " cache rules for extensionless routes and "
+          },
+          {
+            "kind": "code",
+            "value": ".txt"
+          },
+          {
+            "kind": "text",
+            "value": " RSC payloads"
+          }
+        ],
+        [
+          {
+            "kind": "code",
+            "value": "sync-meta.mjs"
+          },
+          {
+            "kind": "text",
+            "value": " markdown parser hardened (h1–h6, "
+          },
+          {
+            "kind": "code",
+            "value": "http://"
+          },
+          {
+            "kind": "text",
+            "value": " links, titles, "
+          },
+          {
+            "kind": "code",
+            "value": "1)"
+          },
+          {
+            "kind": "text",
+            "value": " lists, images, blockquotes)"
+          }
+        ]
+      ]
+    },
+    {
+      "kind": "heading",
       "text": "[0.1.2] — 2026-12-19"
     },
     {

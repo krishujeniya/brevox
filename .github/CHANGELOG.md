@@ -3,6 +3,21 @@
 All notable changes to Brevox are documented here.
 Format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
+## [0.1.3] — 2026-12-20
+
+### Added
+
+- New Brevox icon (dark rounded-square mic glyph) across the website, README, social preview, favicon (SVG + PNG), and all Tauri bundle icons (`.ico`, `.icns`, PNG set)
+- `/changelog`, `/faq`, and `/terms` pages on the website, rendered from synced markdown through the docs pipeline
+- Homepage tagline in Scene 1, docs-nav/footer links for all doc pages, Gemini API key CTA in the install dialog, and a facts-based proof strip (MIT, platforms, SHA-256, zero telemetry) in the finale
+- SVG favicon and web app manifest icon entries
+
+### Fixed
+
+- Website audit: docs pages no longer render empty when `prebuild` sync is skipped (generated doc files committed), homepage no longer hides behind the loader without JavaScript, clipboard "Copied" state only shows on real success, macOS/Linux downloads without client hints now go to the releases page instead of a possibly wrong-arch DMG, orphan `/privacy` and `/getting-started` routes removed, 404 ships its own `noindex` metadata
+- `_headers` now emits `must-revalidate` cache rules for extensionless routes and `.txt` RSC payloads
+- `sync-meta.mjs` markdown parser hardened (h1–h6, `http://` links, titles, `1)` lists, images, blockquotes)
+
 ## [0.1.2] — 2026-12-19
 
 ### Added
