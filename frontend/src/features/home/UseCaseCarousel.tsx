@@ -1,35 +1,17 @@
 "use client";
 
-import { ChevronLeft, ChevronRight, Mic } from "lucide-react";
+import { ChevronLeft, ChevronRight } from "lucide-react";
 import { PROMPT_MODES } from "@/lib/site-data";
 import "./usecase-carousel.css";
 
-export const UC_SLIDE_COUNT = PROMPT_MODES.length;
+/* Real screenshots mapped in order to the first four prompt modes
+   (Custom has no capture yet — carousel stays at 4 slides). */
+const SLIDES = PROMPT_MODES.slice(0, 4).map((mode, i) => ({
+  ...mode,
+  img: `/images/usecases/usecase-${i + 1}.png`,
+}));
 
-/* Spoken phrases that produce each formatted output — the "realtime" half
-   of the use-case story shown inside every screenshot. */
-const TRANSCRIPTS = [
-  "add wal mode and pooling to the sync worker",
-  "enable sqlite wal in db.rs then run cargo test",
-  "wayland paste drops the first two characters on sway",
-  "dictate this verbatim, no restructuring please",
-  "summarize scope, risk and verification for this pr",
-];
-
-type Line = { text: string; kind: "h" | "li" | "p" | "meta" };
-
-function outputLines(output: string): Line[] {
-  return output
-    .split("\n")
-    .map((l) => l.trim())
-    .filter((l) => l.length > 0)
-    .map((t) => {
-      if (t.startsWith("## ")) return { text: t.slice(3), kind: "h" as const };
-      if (t.startsWith("- ")) return { text: t.slice(2), kind: "li" as const };
-      if (t.startsWith("[")) return { text: t, kind: "meta" as const };
-      return { text: t, kind: "p" as const };
-    });
-}
+export const UC_SLIDE_COUNT = SLIDES.length;
 
 type Props = {
   rootRef: React.RefObject<HTMLDivElement | null>;
@@ -42,54 +24,38 @@ export function UseCaseCarousel({ rootRef, onDot, onStep }: Props) {
     <div className="uc" ref={rootRef}>
       <div className="uc-viewport">
         <div className="uc-track">
-          {PROMPT_MODES.map((mode, i) => {
-            const lines = outputLines(mode.output);
-            return (
-              <figure className="uc-slide" key={mode.id}>
-                <div className="uc-shot">
-                  <div className="uc-shot-bar">
-                    <span className="uc-dots3" aria-hidden="true">
-                      <i />
-                      <i />
-                      <i />
-                    </span>
-                    <span className="uc-shot-tab">brevox — {mode.title}</span>
-                    <span className="uc-live">
-                      <i aria-hidden="true" />
-                      LIVE
-                    </span>
-                  </div>
-                  <div className="uc-shot-body">
-                    <div className="uc-voice">
-                      <Mic size={13} strokeWidth={2} aria-hidden="true" />
-                      <span className="uc-voice-text">
-                        “{TRANSCRIPTS[i] ?? mode.description}”
-                      </span>
-                      <span className="uc-wave" aria-hidden="true">
-                        <i />
-                        <i />
-                        <i />
-                        <i />
-                        <i />
-                      </span>
-                    </div>
-                    <div className="uc-doc">
-                      {lines.map((l, j) => (
-                        <p key={j} className={`uc-line uc-line--${l.kind}`}>
-                          {l.text}
-                        </p>
-                      ))}
-                    </div>
-                  </div>
+          {SLIDES.map((mode) => (
+            <figure className="uc-slide" key={mode.id}>
+              <div className="uc-shot">
+                <div className="uc-shot-bar">
+                  <span className="uc-dots3" aria-hidden="true">
+                    <i />
+                    <i />
+                    <i />
+                  </span>
+                  <span className="uc-shot-tab">brevox — {mode.title}</span>
+                  <span className="uc-live">
+                    <i aria-hidden="true" />
+                    LIVE
+                  </span>
                 </div>
-                <figcaption className="uc-caption">
-                  <span className="uc-num">{mode.num}</span>
-                  <span className="uc-title">{mode.title}</span>
-                  <span className="uc-desc">{mode.description}</span>
-                </figcaption>
-              </figure>
-            );
-          })}
+                {/* eslint-disable-next-line @next/next/no-img-element */}
+                <img
+                  className="uc-shot-img"
+                  src={mode.img}
+                  alt={`${mode.title} — Brevox live dictation screenshot`}
+                  width={1920}
+                  height={1080}
+                  decoding="async"
+                />
+              </div>
+              <figcaption className="uc-caption">
+                <span className="uc-num">{mode.num}</span>
+                <span className="uc-title">{mode.title}</span>
+                <span className="uc-desc">{mode.description}</span>
+              </figcaption>
+            </figure>
+          ))}
         </div>
       </div>
       <div className="uc-controls">
@@ -102,7 +68,7 @@ export function UseCaseCarousel({ rootRef, onDot, onStep }: Props) {
           <ChevronLeft size={16} strokeWidth={2.2} aria-hidden="true" />
         </button>
         <div className="uc-dots" role="group" aria-label="Use case slides">
-          {PROMPT_MODES.map((m, i) => (
+          {SLIDES.map((m, i) => (
             <button
               key={m.id}
               type="button"

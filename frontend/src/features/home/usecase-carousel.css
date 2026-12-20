@@ -42,7 +42,9 @@
 
 /* ---- fake desktop screenshot ---- */
 .uc-shot {
-  width: min(860px, 100%);
+  /* 16:9 captures: cap width so image + chrome + caption + controls always
+     fit inside the beat on short viewports. */
+  width: min(860px, 100%, calc((100dvh - 280px) * 1.55));
   border-radius: 14px;
   overflow: hidden;
   border: 1px solid rgba(10, 14, 26, 0.55);
@@ -121,140 +123,10 @@
   }
 }
 
-.uc-shot-body {
-  position: relative;
-  display: flex;
-  flex-direction: column;
-  gap: 14px;
-  padding: 16px;
-  min-height: clamp(220px, 32dvh, 320px);
-  background-image:
-    radial-gradient(90% 70% at 50% 0%, rgba(96, 140, 255, 0.14), transparent 70%),
-    linear-gradient(rgba(148, 178, 255, 0.05) 1px, transparent 1px),
-    linear-gradient(90deg, rgba(148, 178, 255, 0.05) 1px, transparent 1px);
-  background-size:
-    100% 100%,
-    34px 34px,
-    34px 34px;
-}
-
-/* ---- live voice strip: what you said ---- */
-.uc-voice {
-  display: flex;
-  align-items: center;
-  gap: 10px;
-  padding: 9px 12px;
-  border-radius: 10px;
-  border: 1px solid rgba(125, 211, 252, 0.22);
-  background: rgba(14, 42, 71, 0.55);
-  color: #bae6fd;
-}
-
-.uc-voice svg {
-  flex-shrink: 0;
-  color: #38bdf8;
-}
-
-.uc-voice-text {
-  flex: 1;
-  min-width: 0;
-  font-family: var(--font-mono);
-  font-size: 11.5px;
-  color: #e0f2fe;
-  white-space: nowrap;
-  overflow: hidden;
-  text-overflow: ellipsis;
-}
-
-.uc-wave {
-  display: inline-flex;
-  align-items: flex-end;
-  gap: 2.5px;
-  height: 15px;
-  flex-shrink: 0;
-}
-
-.uc-wave i {
-  width: 3px;
-  height: 100%;
-  border-radius: 2px;
-  background: linear-gradient(to top, #38bdf8, #7dd3fc);
-  transform-origin: bottom;
-  animation: uc-eq 0.9s ease-in-out infinite;
-}
-
-.uc-wave i:nth-child(1) { animation-delay: 0s; }
-.uc-wave i:nth-child(2) { animation-delay: 0.14s; }
-.uc-wave i:nth-child(3) { animation-delay: 0.28s; }
-.uc-wave i:nth-child(4) { animation-delay: 0.1s; }
-.uc-wave i:nth-child(5) { animation-delay: 0.22s; }
-
-@keyframes uc-eq {
-  0%,
-  100% {
-    transform: scaleY(0.25);
-  }
-  50% {
-    transform: scaleY(1);
-  }
-}
-
-/* ---- formatted prompt document: what gets pasted ---- */
-.uc-doc {
-  width: min(600px, 100%);
-  margin: 0 auto;
-  padding: 14px 16px 12px;
-  border-radius: 12px;
-  border: 1px solid rgba(255, 255, 255, 0.11);
-  background: rgba(9, 13, 24, 0.72);
-  backdrop-filter: blur(6px);
-  -webkit-backdrop-filter: blur(6px);
-  box-shadow: 0 14px 34px -14px rgba(0, 0, 0, 0.6);
-}
-
-.uc-line {
-  font-family: var(--font-mono);
-  font-size: 11.5px;
-  line-height: 1.65;
-  color: #c9d4e8;
-  margin: 0 0 7px;
-  overflow-wrap: anywhere;
-}
-
-.uc-line:last-child {
-  margin-bottom: 0;
-}
-
-.uc-line--h {
-  color: #ffffff;
-  font-weight: 700;
-  font-size: 12.5px;
-  margin-top: 9px;
-}
-
-.uc-line--li {
-  position: relative;
-  padding-left: 15px;
-  color: #b9c6dd;
-}
-
-.uc-line--li::before {
-  content: "";
-  position: absolute;
-  left: 3px;
-  top: 0.78em;
-  width: 5px;
-  height: 5px;
-  border-radius: 1.5px;
-  background: #38bdf8;
-}
-
-.uc-line--meta {
-  color: #fbbf24;
-}
-
-.uc-line--p {
-  color: #c9d4e8;
+.uc-shot-img {
+  display: block;
+  width: 100%;
+  height: auto;
 }
 
 /* ---- caption + controls ---- */
@@ -324,18 +196,17 @@
   outline-offset: 2px;
 }
 
-/* Active dot + end-arrow dimming — mirrors UC_SLIDE_COUNT = 5 slides;
+/* Active dot + end-arrow dimming — mirrors UC_SLIDE_COUNT = 4 slides;
    data-uc-slide is written by the stage rAF loop (rounded slide index). */
 .uc[data-uc-slide="0"] .uc-arrow--prev,
-.uc[data-uc-slide="4"] .uc-arrow--next {
+.uc[data-uc-slide="3"] .uc-arrow--next {
   opacity: 0.35;
 }
 
 .uc[data-uc-slide="0"] .uc-dot:nth-child(1),
 .uc[data-uc-slide="1"] .uc-dot:nth-child(2),
 .uc[data-uc-slide="2"] .uc-dot:nth-child(3),
-.uc[data-uc-slide="3"] .uc-dot:nth-child(4),
-.uc[data-uc-slide="4"] .uc-dot:nth-child(5) {
+.uc[data-uc-slide="3"] .uc-dot:nth-child(4) {
   background: var(--ink-dark);
   transform: scale(1.3);
 }
@@ -390,23 +261,8 @@
    SMALL SCREENS
    ===================================================================== */
 @media (max-width: 767px) {
-  .uc-shot-body {
-    padding: 12px;
-    min-height: 200px;
-    gap: 10px;
-  }
-
-  .uc-voice-text {
-    font-size: 10.5px;
-  }
-
-  .uc-line {
-    font-size: 10.5px;
-    line-height: 1.55;
-  }
-
-  .uc-line--h {
-    font-size: 11.5px;
+  .uc-shot {
+    border-radius: 12px;
   }
 
   .uc-desc {
@@ -422,12 +278,7 @@
    REDUCED MOTION
    ===================================================================== */
 @media (prefers-reduced-motion: reduce) {
-  .uc-live i,
-  .uc-wave i {
+  .uc-live i {
     animation: none;
-  }
-
-  .uc-wave i {
-    transform: scaleY(0.6);
   }
 }
