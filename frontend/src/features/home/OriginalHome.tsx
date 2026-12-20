@@ -177,6 +177,7 @@ export function OriginalHome() {
     let prevActiveIdx = -1;
     let prevS1Inert: boolean | null = null;
     let prevUcSlide = -1;
+    let prevUcDotIdx = -1;
 
     const setSceneActive = (index: number, active: boolean) => {
       const sceneEl = sceneRefs.current[index];
@@ -308,6 +309,11 @@ export function OriginalHome() {
             "--uc-frac",
             (ucSlide / (UC_SLIDE_COUNT - 1)).toFixed(3),
           );
+        }
+        const ucDotIdx = Math.round(ucSlide);
+        if (ucDotIdx !== prevUcDotIdx) {
+          prevUcDotIdx = ucDotIdx;
+          ucRootRef.current.dataset.ucSlide = String(ucDotIdx);
         }
       }
     };

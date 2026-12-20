@@ -40,7 +40,6 @@ type Props = {
 export function UseCaseCarousel({ rootRef, onDot, onStep }: Props) {
   return (
     <div className="uc" ref={rootRef}>
-      <p className="uc-kicker">/ 03 · Real-time Use Cases</p>
       <div className="uc-viewport">
         <div className="uc-track">
           {PROMPT_MODES.map((mode, i) => {
@@ -96,7 +95,7 @@ export function UseCaseCarousel({ rootRef, onDot, onStep }: Props) {
       <div className="uc-controls">
         <button
           type="button"
-          className="uc-arrow"
+          className="uc-arrow uc-arrow--prev"
           onClick={() => onStep(-1)}
           aria-label="Previous use case"
         >
@@ -118,7 +117,7 @@ export function UseCaseCarousel({ rootRef, onDot, onStep }: Props) {
         </div>
         <button
           type="button"
-          className="uc-arrow"
+          className="uc-arrow uc-arrow--next"
           onClick={() => onStep(1)}
           aria-label="Next use case"
         >
