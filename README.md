@@ -116,6 +116,27 @@ region). **Stage 2** restructures the transcript into your chosen mode's
 format. If the live connection drops, a batch transcription fallback kicks in
 automatically.
 
+## Screenshots & Carousel
+
+| 01 · Overview | 02 · Real Use |
+|---|---|
+| ![Brevox Overview — Speak once, get a perfect prompt](assets/carousel-01-overview.png) | ![Brevox Real Use — Speech to structured Markdown and Settings](assets/carousel-02-real-use.png) |
+
+| 03 · How to Install & Run | 04 · Modes & Privacy |
+|---|---|
+| ![Brevox Install & Run — One-line installers, wizard, CLI](assets/carousel-03-how-to-run.png) | ![Brevox Modes & Privacy — 5 prompt modes, RAM-only audio, zero telemetry](assets/carousel-04-modes-privacy.png) |
+
+<details>
+<summary>Full real-use desktop & website screenshots</summary>
+
+| View | Screenshot |
+|---|---|
+| Desktop Settings (`brevox/app`) | ![Brevox Desktop Settings](assets/screenshot-app-settings.png) |
+| First-Run Wizard — Environment Check | ![Brevox First-Run Wizard](assets/screenshot-app-wizard.png) |
+| Website (`brevox.pages.dev`) | ![Brevox Website](assets/screenshot-website.png) |
+
+</details>
+
 ## Getting a Gemini API key
 
 1. Go to [Google AI Studio](https://aistudio.google.com/apikey) → **Create API key**
