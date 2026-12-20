@@ -11,12 +11,27 @@ export default function sitemap(): MetadataRoute.Sitemap {
       priority: 1.0,
     },
     {
-      url: `${SITE_URL}/getting-started`,
+      url: `${SITE_URL}/docs`,
+      changeFrequency: "weekly",
+      priority: 0.95,
+    },
+    {
+      url: `${SITE_URL}/docs/getting-started`,
       changeFrequency: "monthly",
       priority: 0.9,
     },
     {
-      url: `${SITE_URL}/privacy`,
+      url: `${SITE_URL}/docs/usage`,
+      changeFrequency: "monthly",
+      priority: 0.85,
+    },
+    {
+      url: `${SITE_URL}/docs/troubleshooting`,
+      changeFrequency: "monthly",
+      priority: 0.85,
+    },
+    {
+      url: `${SITE_URL}/docs/privacy`,
       changeFrequency: "monthly",
       priority: 0.8,
     },

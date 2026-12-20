@@ -38,10 +38,11 @@
 
 ## Docs
 
+- [Documentation Overview](https://brevox.pages.dev/docs)
+- [Getting Started](https://brevox.pages.dev/docs/getting-started)
+- [Usage Guide](https://brevox.pages.dev/docs/usage)
+- [Troubleshooting](https://brevox.pages.dev/docs/troubleshooting)
+- [Privacy & Security](https://brevox.pages.dev/docs/privacy)
 - [README](https://github.com/krishujeniya/brevox/blob/main/README.md)
-- [Getting Started](https://github.com/krishujeniya/brevox/blob/main/docs/getting-started.md)
-- [Usage Guide](https://github.com/krishujeniya/brevox/blob/main/docs/usage.md)
-- [Troubleshooting](https://github.com/krishujeniya/brevox/blob/main/docs/troubleshooting.md)
-- [Privacy & Security](https://github.com/krishujeniya/brevox/blob/main/docs/privacy.md)
 - [Security Policy](https://github.com/krishujeniya/brevox/blob/main/.github/SECURITY.md)
 - [Agent Setup Skill](https://raw.githubusercontent.com/krishujeniya/brevox/main/brevox/skills/brevox/SKILL.md)

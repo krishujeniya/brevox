@@ -64,28 +64,24 @@ export function SiteFooter() {
             aria-label="Footer navigation"
             className="flex flex-wrap items-center gap-x-6 gap-y-2 text-[13px] font-medium text-[var(--ink-muted-dark)]"
           >
-            <a
+            <Link
               href={LINKS.docs}
-              target="_blank"
-              rel="noopener noreferrer"
               className="transition-colors hover:text-white"
             >
               Docs
-            </a>
+            </Link>
             <Link
               href={LINKS.privacy}
               className="transition-colors hover:text-white"
             >
               Privacy
             </Link>
-            <a
+            <Link
               href={LINKS.troubleshooting}
-              target="_blank"
-              rel="noopener noreferrer"
               className="transition-colors hover:text-white"
             >
               Troubleshooting
-            </a>
+            </Link>
             <a
               href={LINKS.llms}
               className="transition-colors hover:text-white"
@@ -156,7 +152,7 @@ export function SiteFooter() {
           <button
             type="button"
             onClick={scrollToTop}
-            className="inline-flex shrink-0 items-center gap-2 whitespace-nowrap text-[13px] font-medium text-[var(--ink-muted-dark)] transition-all hover:-translate-y-px hover:text-white"
+            className="inline-flex shrink-0 items-center gap-2 whitespace-nowrap text-[13px] font-medium text-[var(--ink-muted-dark)] transition-[transform,color] hover:-translate-y-px hover:text-white"
           >
             <span>Back to top</span>
             <ArrowUp className="h-3.5 w-3.5" aria-hidden="true" />

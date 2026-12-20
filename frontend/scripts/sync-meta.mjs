@@ -264,6 +264,20 @@ const gettingStartedBlocks = syncMarkdownDoc({
   fallbackTitle: "Getting Started with Brevox",
 });
 
+const usageBlocks = syncMarkdownDoc({
+  relSource: "docs/usage.md",
+  outFile: "generated-usage.ts",
+  exportName: "USAGE_DOC",
+  fallbackTitle: "Usage Guide",
+});
+
+const troubleshootingBlocks = syncMarkdownDoc({
+  relSource: "docs/troubleshooting.md",
+  outFile: "generated-troubleshooting.ts",
+  exportName: "TROUBLESHOOTING_DOC",
+  fallbackTitle: "Troubleshooting",
+});
+
 const publicDir = path.join(frontendDir, "public");
 const imagesDir = path.join(publicDir, "images");
 mkdirSync(imagesDir, { recursive: true });
@@ -285,5 +299,5 @@ for (const assetName of [
 }
 
 console.log(
-  `Synced Brevox metadata: v${version} (privacy: ${privacyBlocks} blocks, getting-started: ${gettingStartedBlocks} blocks)`,
+  `Synced Brevox metadata: v${version} (privacy: ${privacyBlocks}, getting-started: ${gettingStartedBlocks}, usage: ${usageBlocks}, troubleshooting: ${troubleshootingBlocks} blocks)`,
 );

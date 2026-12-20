@@ -14,7 +14,9 @@ export function SiteHeader() {
     );
     if (sections.length === 0) return;
 
-    const handleScroll = () => {
+    let rafId: number | null = null;
+    const probeTheme = () => {
+      rafId = null;
       const probeY = 44;
       let activeTheme: "light" | "dark" = "light";
       for (const section of sections) {
@@ -27,13 +29,20 @@ export function SiteHeader() {
       setIsDark(activeTheme === "dark");
     };
 
-    handleScroll();
-    window.addEventListener("scroll", handleScroll, { passive: true });
-    window.addEventListener("resize", handleScroll, { passive: true });
+    const scheduleProbe = () => {
+      if (rafId === null) {
+        rafId = requestAnimationFrame(probeTheme);
+      }
+    };
+
+    probeTheme();
+    window.addEventListener("scroll", scheduleProbe, { passive: true });
+    window.addEventListener("resize", scheduleProbe, { passive: true });
 
     return () => {
-      window.removeEventListener("scroll", handleScroll);
-      window.removeEventListener("resize", handleScroll);
+      if (rafId !== null) cancelAnimationFrame(rafId);
+      window.removeEventListener("scroll", scheduleProbe);
+      window.removeEventListener("resize", scheduleProbe);
     };
   }, []);
 
@@ -75,29 +84,27 @@ export function SiteHeader() {
             Modes
           </Link>
           <Link
-            href="/privacy"
+            href={LINKS.privacy}
             className="hidden text-[13.5px] font-medium opacity-75 transition-opacity hover:opacity-100 md:inline"
           >
             Privacy
           </Link>
-          <a
+          <Link
             href={LINKS.docs}
-            target="_blank"
-            rel="noopener noreferrer"
-            className="hidden text-[13.5px] font-medium opacity-75 transition-opacity hover:opacity-100 sm:inline"
+            className="text-[13.5px] font-medium opacity-75 transition-opacity hover:opacity-100"
           >
             Docs
-          </a>
+          </Link>
           <a
             href={LINKS.repo}
             target="_blank"
             rel="noopener noreferrer"
-            className="text-[13.5px] font-medium opacity-75 transition-opacity hover:opacity-100"
+            className="hidden text-[13.5px] font-medium opacity-75 transition-opacity hover:opacity-100 sm:inline"
           >
             GitHub
           </a>
           <DirectDownloadLink
-            className={`whitespace-nowrap rounded-full px-4 py-2 text-[13px] font-medium transition-all hover:-translate-y-px hover:opacity-90 ${
+            className={`whitespace-nowrap rounded-full px-4 py-2 text-[13px] font-medium transition-[transform,opacity,background-color,color] hover:-translate-y-px hover:opacity-90 ${
               isDark ? "bg-white text-[#050505]" : "bg-[#050505] text-white"
             }`}
           >

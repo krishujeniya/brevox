@@ -6,14 +6,14 @@ export const DOCS_BASE = `${REPO_URL}/blob/main/docs`;
 
 export const LINKS = {
   repo: REPO_URL,
-  docs: `${REPO_URL}/tree/main/docs`,
+  docs: "/docs",
   releases: `${REPO_URL}/releases`,
   latestRelease: `${REPO_URL}/releases/tag/${BREVOX_TAG}`,
-  gettingStarted: "/getting-started",
+  gettingStarted: "/docs/getting-started",
   gettingStartedSource: `${DOCS_BASE}/getting-started.md`,
-  usage: `${DOCS_BASE}/usage.md`,
-  troubleshooting: `${DOCS_BASE}/troubleshooting.md`,
-  privacy: "/privacy",
+  usage: "/docs/usage",
+  troubleshooting: "/docs/troubleshooting",
+  privacy: "/docs/privacy",
   privacySource: `${DOCS_BASE}/privacy.md`,
   skill: `${REPO_URL}/blob/main/brevox/skills/brevox/SKILL.md`,
   llms: "/llms.txt",
@@ -22,6 +22,52 @@ export const LINKS = {
   author: "https://krishujeniya.pages.dev/",
   aiStudio: "https://aistudio.google.com/apikey",
 } as const;
+
+export type DocNavItem = {
+  slug: string;
+  title: string;
+  shortTitle: string;
+  description: string;
+  href: string;
+};
+
+export const DOC_NAV_ITEMS: readonly DocNavItem[] = [
+  {
+    slug: "overview",
+    title: "Documentation Overview",
+    shortTitle: "Overview",
+    description: "Quick install commands, CLI reference, and guide index.",
+    href: "/docs",
+  },
+  {
+    slug: "getting-started",
+    title: "Getting Started",
+    shortTitle: "Getting Started",
+    description: "Install Brevox, add your Gemini key to the OS keychain, and dictate your first prompt.",
+    href: "/docs/getting-started",
+  },
+  {
+    slug: "usage",
+    title: "Usage Guide",
+    shortTitle: "Usage",
+    description: "Pill states, hotkeys, 5 prompt modes, settings, per-app overrides, and CLI flags.",
+    href: "/docs/usage",
+  },
+  {
+    slug: "troubleshooting",
+    title: "Troubleshooting",
+    shortTitle: "Troubleshooting",
+    description: "Diagnostics with brevox --diagnose, Wayland paste tools, hotkeys, and model IDs.",
+    href: "/docs/troubleshooting",
+  },
+  {
+    slug: "privacy",
+    title: "Privacy & Security",
+    shortTitle: "Privacy",
+    description: "RAM-only audio, OS keychain credentials, local secret scrubbing, and single-host network allowlist.",
+    href: "/docs/privacy",
+  },
+];
 
 export const VERSION_LABEL = BREVOX_TAG;
 export const VERSION_NUMBER = BREVOX_VERSION;
