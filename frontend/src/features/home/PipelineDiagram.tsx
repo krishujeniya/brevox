@@ -1,6 +1,18 @@
 "use client";
 
 import { useState } from "react";
+import {
+  AudioLines,
+  ClipboardPaste,
+  Eraser,
+  Globe,
+  Keyboard,
+  KeyRound,
+  Layers,
+  Radio,
+  RefreshCcw,
+  Sparkles,
+} from "lucide-react";
 import "./pipeline-diagram.css";
 
 /* ViewBox units: stage is 1040 x 620. Node boxes are placed in this space and
@@ -17,6 +29,7 @@ type FlowNode = {
   name: string;
   sub: string;
   accent: string;
+  icon: LucideIcon;
   x: number;
   y: number;
   w: number;
@@ -26,6 +39,13 @@ type FlowNode = {
   tipdown?: boolean;
   tip: Tip;
 };
+
+type LucideIcon = React.ComponentType<{
+  size?: number | string;
+  strokeWidth?: number | string;
+  className?: string;
+  "aria-hidden"?: boolean;
+}>;
 
 type Wire = { id: string; d: string; kind: "main" | "alt" | "svc" | "key" };
 
@@ -37,6 +57,7 @@ const NODES: readonly FlowNode[] = [
     name: "Global Hotkey",
     sub: "Ctrl+Shift+Space",
     accent: "#60a5fa",
+    icon: Keyboard,
     x: 30, y: 70, w: 168, h: 120, z: 10,
     tip: {
       title: "Input · Global Shortcut",
@@ -51,6 +72,7 @@ const NODES: readonly FlowNode[] = [
     name: "Mic Capture",
     sub: "cpal → 16 kHz PCM",
     accent: "#34d399",
+    icon: AudioLines,
     x: 233, y: 70, w: 168, h: 120, z: 18,
     tip: {
       title: "Audio · cpal → rubato",
@@ -65,6 +87,7 @@ const NODES: readonly FlowNode[] = [
     name: "Gemini Live WS",
     sub: "transcribe-live · SMART",
     accent: "#a78bfa",
+    icon: Radio,
     x: 436, y: 70, w: 168, h: 120, z: 36,
     tip: {
       title: "Stage 1 · gemini-3.5-transcribe-live",
@@ -79,6 +102,7 @@ const NODES: readonly FlowNode[] = [
     name: "Secret Scrubber",
     sub: "masks secrets · local",
     accent: "#fbbf24",
+    icon: Eraser,
     x: 639, y: 70, w: 168, h: 120, z: 14,
     tip: {
       title: "Secrets · local scrubber",
@@ -93,6 +117,7 @@ const NODES: readonly FlowNode[] = [
     name: "Stage-2 Engine",
     sub: "flash-lite → Markdown",
     accent: "#22d3ee",
+    icon: Sparkles,
     x: 842, y: 70, w: 168, h: 120, z: 32,
     tip: {
       title: "Stage 2 · gemini-3.5-flash-lite",
@@ -106,6 +131,7 @@ const NODES: readonly FlowNode[] = [
     name: "Prompt Modes",
     sub: "5 modes · tray switch",
     accent: "#f472b6",
+    icon: Layers,
     x: 842, y: 430, w: 168, h: 120, z: 12,
     tip: {
       title: "Modes · 5 prompt shapes",
@@ -119,6 +145,7 @@ const NODES: readonly FlowNode[] = [
     name: "Paste Engine",
     sub: "enigo · wtype · ydotool",
     accent: "#a3e635",
+    icon: ClipboardPaste,
     x: 639, y: 430, w: 168, h: 120, z: 22, sup: false,
     tip: {
       title: "Output · paste engine",
@@ -132,6 +159,7 @@ const NODES: readonly FlowNode[] = [
     name: "Batch Fallback",
     sub: "retry → batch PCM",
     accent: "#fb923c",
+    icon: RefreshCcw,
     x: 435, y: 430, w: 170, h: 120, z: -18, sup: true,
     tip: {
       title: "Fallback · batch transcribe",
@@ -145,6 +173,7 @@ const NODES: readonly FlowNode[] = [
     name: "Gemini API",
     sub: "googleapis.com egress",
     accent: "#818cf8",
+    icon: Globe,
     x: 245, y: 430, w: 175, h: 120, z: -30, sup: true,
     tip: {
       title: "Service · single allowlist host",
@@ -158,6 +187,7 @@ const NODES: readonly FlowNode[] = [
     name: "OS Keychain",
     sub: "BYOK · keyring",
     accent: "#e879f9",
+    icon: KeyRound,
     x: 30, y: 430, w: 170, h: 120, z: -36, sup: true,
     tip: {
       title: "Secrets · OS keychain",
@@ -223,6 +253,10 @@ export function PipelineDiagram() {
             ))}
           </svg>
           <div className="fd-floor" aria-hidden="true" />
+          <div className="fd-emblem" aria-hidden="true">
+            {/* eslint-disable-next-line @next/next/no-img-element */}
+            <img src="/images/brevox-icon.svg" alt="" width={24} height={24} />
+          </div>
           {NODES.map((n, i) => (
             <button
               key={n.id}
@@ -245,7 +279,10 @@ export function PipelineDiagram() {
               aria-label={`${n.name} — ${n.sub}`}
               onClick={() => setOpenId(openId === n.id ? null : n.id)}
             >
-              <span className="fd-idx">{n.idx}</span>
+              <span className="fd-node-head">
+                <span className="fd-idx">{n.idx}</span>
+                <n.icon className="fd-ico" size={14} strokeWidth={1.9} aria-hidden />
+              </span>
               <span className="fd-name">{n.name}</span>
               <span className="fd-sub">{n.sub}</span>
               <span className="fd-tip" role="tooltip">

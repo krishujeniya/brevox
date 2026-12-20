@@ -1437,7 +1437,15 @@
 
 @media (min-width: 960px) {
   #copy-2 {
-    grid-template-columns: minmax(0, 0.8fr) minmax(0, 1.4fr);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    padding-left: clamp(20px, 4vw, 56px);
+    padding-right: clamp(20px, 4vw, 56px);
+  }
+
+  #copy-2 .flow-diagram {
+    width: min(1020px, 100%, calc((100dvh - 150px) * 1.6774));
   }
 }
 

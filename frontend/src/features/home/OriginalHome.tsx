@@ -844,7 +844,7 @@ export function OriginalHome() {
       {/* Copy Beats Stage (z-index: 25) */}
       <main className="copy-stage" id="top">
         <span id="main-content" className="sr-only" tabIndex={-1} />
-        {/* Beat 2: Two-Stage Gemini Pipeline (Dark) */}
+        {/* Beat 2: Two-Stage Gemini Pipeline (Dark) — diagram only */}
         <article
           className="copy-beat copy-split beat-dark"
           id="copy-2"
@@ -852,31 +852,6 @@ export function OriginalHome() {
             copyRefs.current[0] = el;
           }}
         >
-          <div>
-            <span className="beat-kicker">/ 02 · Two-Stage Pipeline</span>
-            <h2>Real-time speech to structured Markdown.</h2>
-            <p>
-              Stage 1 streams audio over <strong>Gemini Live WS</strong> with automatic
-              batch fallback. Stage 2 restructures raw speech through{" "}
-              <strong>Gemini Flash Lite</strong> and hands the result straight to the
-              native paste engine.
-            </p>
-            <div className="btn-row">
-              <a
-                href={target.downloadUrl}
-                rel="noopener noreferrer"
-                target={target.artifactFile ? undefined : "_blank"}
-                className="btn-pill btn-solid-light"
-                title={target.shortLabel}
-              >
-                Download {VERSION_LABEL}
-              </a>
-              <Link className="btn-pill btn-ghost-dark" href={LINKS.gettingStarted}>
-                Getting Started
-              </Link>
-            </div>
-          </div>
-
           <PipelineDiagram />
         </article>
 
