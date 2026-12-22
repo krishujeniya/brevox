@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import {
   AudioLines,
   ClipboardPaste,
@@ -36,6 +36,7 @@ type FlowNode = {
   z: number;
   sup?: boolean;
   tipdown?: boolean;
+  tipEdge?: "left" | "right";
   goal?: boolean;
   tip: Tip;
 };
@@ -53,6 +54,7 @@ const NODES: readonly FlowNode[] = [
   {
     id: "hotkey",
     tipdown: true,
+    tipEdge: "left",
     name: "Global Hotkey",
     sub: "Ctrl+Shift+Space",
     accent: "#60a5fa",
@@ -109,6 +111,7 @@ const NODES: readonly FlowNode[] = [
   {
     id: "architect",
     tipdown: true,
+    tipEdge: "right",
     name: "Stage-2 Engine",
     sub: "flash-lite → Markdown",
     accent: "#22d3ee",
@@ -122,6 +125,7 @@ const NODES: readonly FlowNode[] = [
   },
   {
     id: "modes",
+    tipEdge: "right",
     name: "Prompt Modes",
     sub: "5 modes · tray switch",
     accent: "#f472b6",
@@ -175,6 +179,7 @@ const NODES: readonly FlowNode[] = [
   },
   {
     id: "keychain",
+    tipEdge: "left",
     name: "OS Keychain",
     sub: "BYOK · keyring",
     accent: "#e879f9",
@@ -210,8 +215,8 @@ const WIRES: readonly Wire[] = [
 const SPINE_PATH =
   "M184,130 C200,124 231,136 247,130 L387,130 C403,124 420,136 450,130 " +
   "L590,130 C606,124 623,136 653,130 L793,130 C809,124 826,136 856,130 " +
-  "C894,172 910,182 926,176 C934,258 918,346 926,444 L926,498 " +
-  "C884,504 838,486 793,490";
+  "C894,172 910,182 926,176 C934,258 918,346 926,444 L926,490 " +
+  "C884,498 838,482 793,490";
 
 const FALLBACK_PATH =
   "M520,176 C520,258 522,346 520,444 L560,444 C640,368 700,278 723,176";
@@ -246,9 +251,14 @@ const WIRE_COLOR: Record<Wire["kind"], string> = {
   key: "#e879f9",
 };
 
-export function PipelineDiagram() {
+type PipelineDiagramProps = {
+  svgRef?: React.RefObject<SVGSVGElement | null>;
+};
+
+export function PipelineDiagram({ svgRef }: PipelineDiagramProps) {
   const [openId, setOpenId] = useState<string | null>(null);
   const [reducedMotion, setReducedMotion] = useState(false);
+  const rootRef = useRef<HTMLDivElement | null>(null);
 
   useEffect(() => {
     const mq = window.matchMedia("(prefers-reduced-motion: reduce)");
@@ -258,12 +268,31 @@ export function PipelineDiagram() {
     return () => mq.removeEventListener("change", onChange);
   }, []);
 
+  useEffect(() => {
+    if (openId === null) return;
+    const onPointerDown = (ev: PointerEvent) => {
+      if (rootRef.current && !rootRef.current.contains(ev.target as Node)) {
+        setOpenId(null);
+      }
+    };
+    const onKeyDown = (ev: KeyboardEvent) => {
+      if (ev.key === "Escape") setOpenId(null);
+    };
+    document.addEventListener("pointerdown", onPointerDown);
+    document.addEventListener("keydown", onKeyDown);
+    return () => {
+      document.removeEventListener("pointerdown", onPointerDown);
+      document.removeEventListener("keydown", onKeyDown);
+    };
+  }, [openId]);
+
   return (
-    <div className="flow-diagram">
+    <div className="flow-diagram" ref={rootRef}>
       <div className="fd">
         <div className="fd-scene">
           <div className="fd-glow" aria-hidden="true" />
           <svg
+            ref={svgRef}
             className="fd-wires"
             viewBox={`0 0 ${VB_W} ${VB_H}`}
             preserveAspectRatio="xMidYMid meet"
@@ -332,6 +361,8 @@ export function PipelineDiagram() {
               type="button"
               className={`fd-node${n.sup ? " fd-node--sup" : ""}${
                 n.tipdown ? " fd-node--tipdown" : ""
+              }${n.tipEdge === "left" ? " fd-node--tipleft" : ""}${
+                n.tipEdge === "right" ? " fd-node--tipright" : ""
               }${n.goal ? " fd-node--goal" : ""}${
                 n.id === "paste" ? " fd-node--end" : ""
               }${openId === n.id ? " is-open" : ""}`}
