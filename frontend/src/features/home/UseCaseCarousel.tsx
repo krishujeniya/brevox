@@ -83,8 +83,8 @@ export function UseCaseCarousel({ rootRef, statusRef, onDot, onStep }: Props) {
                     alt={`${mode.title} — Brevox live dictation screenshot`}
                     width={1920}
                     height={1080}
-                    loading="lazy"
-                    fetchPriority={i > 0 ? "low" : undefined}
+                    loading="eager"
+                    fetchPriority="low"
                     decoding="async"
                   />
                 </picture>

@@ -33,9 +33,6 @@
 .uc-track {
   display: flex;
   transform: translateX(calc(var(--uc-slide, 0) * -100%));
-}
-
-#copy-3.is-visible .uc-track {
   will-change: transform;
 }
 

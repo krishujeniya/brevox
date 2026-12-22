@@ -344,6 +344,15 @@
   visibility: hidden;
 }
 
+/* Snap header & rail color immediately during fast scroll so contrast never lags behind scene flips. */
+.original-stage-root.is-scrolling #corner-header,
+.original-stage-root.is-scrolling .hdr-cta,
+.original-stage-root.is-scrolling .hdr-pill-badge,
+.original-stage-root.is-scrolling #scene-rail,
+.original-stage-root.is-scrolling .rail-btn {
+  transition-duration: 0ms;
+}
+
 .scene.is-active {
   visibility: visible;
 }
@@ -351,6 +360,7 @@
 .scene-content {
   position: absolute;
   inset: 0;
+  will-change: transform;
   backface-visibility: hidden;
 }
 
@@ -359,15 +369,6 @@
   inset: 0;
   transform-origin: center center;
   backface-visibility: hidden;
-}
-
-.scene.is-active .scene-content,
-.scene.is-active .layer,
-.z-wipe.is-active .wipe-pier,
-.z-wipe.is-active .wipe-door,
-.z-wipe.is-active .wipe-slab,
-.z-wipe.is-active .wipe-mullion {
-  will-change: transform;
 }
 
 /* Minimal overscan strictly for parallaxed background layers on fine pointers. */
@@ -380,6 +381,12 @@
 .z-near  { z-index: 4; }
 .z-wipe  { z-index: 12; position: absolute; inset: 0; pointer-events: none; opacity: 0; }
 .z-wipe.is-active { opacity: 1; }
+.wipe-pier,
+.wipe-door,
+.wipe-slab,
+.wipe-mullion {
+  will-change: transform;
+}
 
 /* =====================================================================
    PURE-CSS ARCHITECTURAL SCENES (zero SVGs, zero double-painted rects)
@@ -621,11 +628,8 @@
   --seam-left: clamp(0%, calc(112% - 124% * var(--wt1-ss)), 100%);
   --t2: clamp(0, calc((var(--p) - 0.09) / 0.285), 1);
   --s2-part-x: calc(var(--motion) * 10.5vw * var(--t2));
-  transform: translate3d(var(--seam-left), 0, 0);
-}
-
-#scene-2.is-active {
   will-change: transform;
+  transform: translate3d(var(--seam-left), 0, 0);
 }
 
 #scene-2 > .scene-content {
@@ -649,8 +653,8 @@
   position: absolute;
   top: 50%;
   left: 50%;
-  width: min(72vw, 76dvh);
-  height: min(72vw, 76dvh);
+  width: min(72vw, 76svh);
+  height: min(72vw, 76svh);
   transform: translate(-50%, -50%);
   border-radius: 50%;
   border: 1px solid #1f1f1f;
@@ -720,11 +724,8 @@
   --wt3-u: clamp(0, calc((var(--p) - 0.58) / 0.07), 1);
   --wt3-ss: calc(var(--wt3-u) * var(--wt3-u) * (3 - 2 * var(--wt3-u)));
   --seam-top: clamp(0%, calc(111% - 122% * var(--wt3-ss)), 100%);
-  transform: translate3d(0, var(--seam-top), 0);
-}
-
-#scene-4.is-active {
   will-change: transform;
+  transform: translate3d(0, var(--seam-top), 0);
 }
 
 #scene-4 > .scene-content {
@@ -769,11 +770,8 @@
   --wt4-u: clamp(0, calc((var(--p) - 0.8) / 0.07), 1);
   --wt4-ss: calc(var(--wt4-u) * var(--wt4-u) * (3 - 2 * var(--wt4-u)));
   --seam-right: clamp(0%, calc(111% - 122% * var(--wt4-ss)), 100%);
-  transform: translate3d(calc(var(--seam-right) * -1), 0, 0);
-}
-
-#scene-5.is-active {
   will-change: transform;
+  transform: translate3d(calc(var(--seam-right) * -1), 0, 0);
 }
 
 #scene-5 > .scene-content {
@@ -804,8 +802,8 @@
   position: absolute;
   top: 44.4%;
   left: 50%;
-  width: min(68vw, 66dvh);
-  height: min(68vw, 66dvh);
+  width: min(68vw, 66svh);
+  height: min(68vw, 66svh);
   transform: translate(-50%, -50%);
   border-radius: 50%;
   border: 1px solid #e4e4e4;
@@ -831,7 +829,7 @@
     bottom: auto;
     left: 18.75%;
     right: 18.75%;
-    height: clamp(10px, 1.67vh, 18px);
+    height: clamp(10px, 1.67svh, 18px);
   }
 }
 
@@ -1013,9 +1011,7 @@
   right: 0;
   bottom: 0;
   left: 0;
-  overflow-x: visible;
-  overflow-y: auto;
-  overscroll-behavior: contain;
+  overflow: visible;
   display: flex;
   flex-direction: column;
   justify-content: center;
@@ -1035,12 +1031,18 @@
   visibility: hidden;
   pointer-events: none;
   text-align: left;
+  will-change: opacity, transform;
   backface-visibility: hidden;
 }
 
 .copy-beat.is-visible {
   visibility: visible;
-  will-change: opacity, transform;
+}
+
+@media (max-height: 500px) {
+  .copy-beat {
+    overflow-y: auto;
+  }
 }
 
 .copy-beat > * {
@@ -1048,7 +1050,6 @@
   max-width: 100%;
 }
 
-.copy-beat.is-visible { visibility: visible; }
 .copy-beat.is-interactive .btn-pill,
 .copy-beat.is-interactive .finale-links a,
 .copy-beat.is-interactive .flow-diagram,
@@ -1250,13 +1251,13 @@
     top: 50%;
     bottom: auto;
     overflow: visible;
-    max-height: calc(100dvh - 88px);
+    max-height: calc(100svh - 88px);
     margin-top: 22px;
     transform: translate3d(var(--beat-tx), calc(-50% + var(--beat-y)), 0)
       scale(calc(1 - var(--motion) * 0.015 * (1 - var(--beat-o))));
   }
-  .copy-beat h2 { font-size: clamp(1.85rem, min(3.3vw, 5.2dvh), 3.15rem); }
-  .copy-beat p { font-size: clamp(0.95rem, min(1.22vw, 2.05dvh), 1.1rem); line-height: 1.58; }
+  .copy-beat h2 { font-size: clamp(1.85rem, min(3.3vw, 5.2svh), 3.15rem); }
+  .copy-beat p { font-size: clamp(0.95rem, min(1.22vw, 2.05svh), 1.1rem); line-height: 1.58; }
   .copy-split {
     left: clamp(32px, 5vw, 76px);
     right: clamp(32px, 5vw, 76px);
@@ -1502,27 +1503,6 @@
   .footer-links { gap: 8px 24px; }
   .footer-banner { padding: 24px 0; }
   .footer-bottom { padding-top: 24px; }
-}
-
-/* Compositor-threaded --p timeline on supported browsers (JS drives discrete state + fallback). */
-@media (prefers-reduced-motion: no-preference) {
-  @supports ((animation-timeline: view()) and (animation-range: contain)) {
-    @keyframes stage-progress {
-      from { --p: 0; }
-      to { --p: 1; }
-    }
-
-    .original-stage-root {
-      timeline-scope: --stage-tl;
-      animation: stage-progress linear both;
-      animation-timeline: --stage-tl;
-      animation-range: contain 0% contain 100%;
-    }
-
-    #scroll-track {
-      view-timeline: --stage-tl block;
-    }
-  }
 }
 
 @media (prefers-reduced-motion: reduce) {

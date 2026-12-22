@@ -145,14 +145,10 @@ export function OriginalHome() {
     const reducedMotionMq = window.matchMedia("(prefers-reduced-motion: reduce)");
     let reducedMotion = reducedMotionMq.matches;
     const isCoarsePointer = window.matchMedia("(pointer: coarse)").matches;
-    const supportsCssScrollStage =
-      typeof CSS !== "undefined" &&
-      typeof CSS.supports === "function" &&
-      CSS.supports("(animation-timeline: view()) and (animation-range: contain)");
 
     const PTR_K = 14;
     const PTR_EPS = 0.008;
-    const SCROLL_IDLE_MS = 80;
+    const SCROLL_IDLE_MS = 150;
     const JUMP_DURATION_MS = 480;
 
     let targetP = 0;
@@ -162,13 +158,13 @@ export function OriginalHome() {
     let pointerX = 0;
     let pointerY = 0;
     let rafId: number | null = null;
+    let scrollRafId: number | null = null;
     let jumpRafId: number | null = null;
     let expectedJumpY: number | null = null;
     let lastTickMs = 0;
     let lastScrollMs = -SCROLL_IDLE_MS;
     let scrollIdleTimer: ReturnType<typeof setTimeout> | null = null;
     let isScrolling = false;
-    let footerAtHeader = false;
     let disposed = false;
 
     const cancelJump = () => {
@@ -185,13 +181,29 @@ export function OriginalHome() {
       rootRef.current?.classList.toggle("is-scrolling", next);
     };
 
-    // Cache track max scroll to avoid offsetHeight reads on every scroll/frame.
-    let trackMaxScroll = Math.max(1, window.innerHeight * 4.4);
-    const updateTrackMetrics = () => {
-      const trackH = scrollTrackRef.current?.offsetHeight || window.innerHeight * 5.4;
-      trackMaxScroll = Math.max(1, trackH - window.innerHeight);
+    // Cache track metrics & ignore small mobile URL-bar height churn mid-fling.
+    let lastStableWidth = window.innerWidth;
+    let stableViewportH = window.innerHeight;
+    let trackMaxScroll = Math.max(1, stableViewportH * 4.4);
+    const updateTrackMetrics = (force = false) => {
+      const w = window.innerWidth;
+      const h = window.innerHeight;
+      if (!force && w === lastStableWidth && Math.abs(h - stableViewportH) < 120) {
+        return;
+      }
+      lastStableWidth = w;
+      stableViewportH = h;
+      const trackH = scrollTrackRef.current?.offsetHeight || h * 5.4;
+      trackMaxScroll = Math.max(1, trackH - h);
     };
-    updateTrackMetrics();
+    updateTrackMetrics(true);
+
+    // Cache carousel DOM nodes once on mount to avoid querySelector calls during scroll.
+    const ucDots = ucRootRef.current
+      ? Array.from(ucRootRef.current.querySelectorAll<HTMLButtonElement>(".uc-dot"))
+      : [];
+    const ucPrevBtn = ucRootRef.current?.querySelector<HTMLButtonElement>(".uc-arrow--prev") ?? null;
+    const ucNextBtn = ucRootRef.current?.querySelector<HTMLButtonElement>(".uc-arrow--next") ?? null;
 
     const getScrollY = () =>
       window.scrollY || document.documentElement.scrollTop || document.body.scrollTop || 0;
@@ -209,11 +221,14 @@ export function OriginalHome() {
     let prevHdrVisible: boolean | null = null;
     let prevInDarkScene: boolean | null = null;
     let prevHdrDark: boolean | null = null;
+    let prevRailCovered: boolean | null = null;
     let prevActiveIdx = -1;
     let prevS1Inert: boolean | null = null;
     let prevUcSlide = -1;
     let prevUcDotIdx = -1;
     let prevUcFade = -1;
+    let pendingUcAnnounce: number | null = null;
+    let lastAnnouncedUcIdx = -1;
     let prevPipelinePaused: boolean | null = null;
 
     const syncPipelineAnimations = (shouldPause: boolean) => {
@@ -269,12 +284,11 @@ export function OriginalHome() {
       }
     };
 
-    // Time/space: O(1) math and 1 CSS custom property write (--p) per vsync frame (60/120/144Hz).
+    // Time/space: O(1) math and 1 atomic --p + discrete state sync per frame (zero compositor/JS drift).
     const render = (p: number, px: number, py: number, allowPointerWrite: boolean) => {
       const rootEl = rootRef.current;
       if (rootEl) {
-        const cssDrivesP = supportsCssScrollStage && !reducedMotion;
-        if (!cssDrivesP && Math.abs(p - prevP) >= 0.00005) {
+        if (Math.abs(p - prevP) >= 0.00005) {
           prevP = p;
           rootEl.style.setProperty("--p", p.toFixed(5));
         }
@@ -307,6 +321,15 @@ export function OriginalHome() {
         }
       }
 
+      // Synchronous footer overlap flags (zero async IntersectionObserver frame lag on fast drags).
+      const footerPastY = getScrollY() - trackMaxScroll;
+      const footerCoversRail = footerPastY >= stableViewportH * 0.35;
+      const footerAtHeader = footerPastY >= stableViewportH - 72;
+      if (railRef.current && prevRailCovered !== footerCoversRail) {
+        prevRailCovered = footerCoversRail;
+        railRef.current.classList.toggle("is-footer-covered", footerCoversRail);
+      }
+
       const inDarkScene = (p >= 0.125 && p < 0.375) || (p >= 0.615 && p < 0.835);
       const hdrDark = inDarkScene || footerAtHeader;
       if (prevHdrDark !== hdrDark) {
@@ -336,9 +359,9 @@ export function OriginalHome() {
         prevActiveIdx = activeIdx;
       }
 
-      // Scenes 1/2/4/5 stay pre-warmed off-screen when motion is on; under reduced motion,
-      // switch strictly on non-overlapping scene boundaries so pre-warmed layers never cover active scenes.
-      setSceneActive(0, p < (reducedMotion ? 0.125 : 0.162));
+      // Keep all 5 scenes rasterized under normal motion to eliminate blank flashes on fast flicks;
+      // under reduced motion, switch strictly on non-overlapping boundaries.
+      setSceneActive(0, reducedMotion ? p < 0.125 : true);
       const s1Inert = p >= 0.085;
       if (s1InteractiveRef.current && prevS1Inert !== s1Inert) {
         prevS1Inert = s1Inert;
@@ -353,13 +376,13 @@ export function OriginalHome() {
       }
 
       setWipeActive(0, w1Ref.current, !reducedMotion && p >= 0.088 && p <= 0.162);
-      setSceneActive(1, reducedMotion ? p >= 0.125 && p < 0.375 : p >= 0.02 && p < 0.375);
+      setSceneActive(1, reducedMotion ? p >= 0.125 && p < 0.375 : true);
       setWipeActive(1, w2Ref.current, !reducedMotion && p >= 0.338 && p <= 0.412);
-      setSceneActive(2, p >= 0.375 && p < (reducedMotion ? 0.615 : 0.72));
+      setSceneActive(2, reducedMotion ? p >= 0.375 && p < 0.615 : true);
       setWipeActive(2, w3Ref.current, !reducedMotion && p >= 0.578 && p <= 0.652);
-      setSceneActive(3, reducedMotion ? p >= 0.615 && p < 0.835 : p >= 0.50 && p < 0.94);
+      setSceneActive(3, reducedMotion ? p >= 0.615 && p < 0.835 : true);
       setWipeActive(3, w4Ref.current, !reducedMotion && p >= 0.798 && p <= 0.872);
-      setSceneActive(4, reducedMotion ? p >= 0.835 : p >= 0.72);
+      setSceneActive(4, reducedMotion ? p >= 0.835 : true);
 
       applyCopyBeatState(0, bandFade(p, 0.165, 0.2, 0.305, 0.338));
       applyCopyBeatState(1, bandFade(p, 0.415, 0.45, 0.545, 0.578));
@@ -387,30 +410,27 @@ export function OriginalHome() {
           const isInitialSync = prevUcDotIdx === -1;
           prevUcDotIdx = ucDotIdx;
           ucRootRef.current.dataset.ucSlide = String(ucDotIdx);
-          const dots = ucRootRef.current.querySelectorAll<HTMLButtonElement>(".uc-dot");
-          dots.forEach((dot, idx) => {
+          ucDots.forEach((dot, idx) => {
             if (idx === ucDotIdx) dot.setAttribute("aria-current", "true");
             else dot.removeAttribute("aria-current");
           });
-          const prevBtn = ucRootRef.current.querySelector<HTMLButtonElement>(".uc-arrow--prev");
-          const nextBtn = ucRootRef.current.querySelector<HTMLButtonElement>(".uc-arrow--next");
           const atStart = ucDotIdx <= 0;
           const atEnd = ucDotIdx >= UC_SLIDE_COUNT - 1;
-          if (prevBtn) {
-            const hadFocus = document.activeElement === prevBtn;
-            prevBtn.disabled = atStart;
-            prevBtn.setAttribute("aria-disabled", String(atStart));
-            if (atStart && hadFocus && nextBtn) nextBtn.focus();
+          if (ucPrevBtn) {
+            const hadFocus = document.activeElement === ucPrevBtn;
+            ucPrevBtn.disabled = atStart;
+            ucPrevBtn.setAttribute("aria-disabled", String(atStart));
+            if (atStart && hadFocus && ucNextBtn) ucNextBtn.focus();
           }
-          if (nextBtn) {
-            const hadFocus = document.activeElement === nextBtn;
-            nextBtn.disabled = atEnd;
-            nextBtn.setAttribute("aria-disabled", String(atEnd));
-            if (atEnd && hadFocus && prevBtn) prevBtn.focus();
+          if (ucNextBtn) {
+            const hadFocus = document.activeElement === ucNextBtn;
+            ucNextBtn.disabled = atEnd;
+            ucNextBtn.setAttribute("aria-disabled", String(atEnd));
+            if (atEnd && hadFocus && ucPrevBtn) ucPrevBtn.focus();
           }
-          if (!isInitialSync && ucStatusRef.current) {
-            const title = PROMPT_MODES[ucDotIdx]?.title ?? "";
-            ucStatusRef.current.textContent = `Slide ${ucDotIdx + 1} of ${UC_SLIDE_COUNT}${title ? `: ${title}` : ""}`;
+          // Defer live-region announcement until scroll settles on Beat 3 (no pass-through spam).
+          if (!isInitialSync) {
+            pendingUcAnnounce = ucDotIdx;
           }
         }
         // Subtle vertical settle strictly outside [UC_P0, UC_P1] so selected slides stay at opacity 1.
@@ -495,6 +515,17 @@ export function OriginalHome() {
       } else {
         setScrolling(false);
         if (
+          pendingUcAnnounce !== null &&
+          prevCopyVisible[1] === true &&
+          pendingUcAnnounce !== lastAnnouncedUcIdx &&
+          ucStatusRef.current
+        ) {
+          lastAnnouncedUcIdx = pendingUcAnnounce;
+          const title = PROMPT_MODES[pendingUcAnnounce]?.title ?? "";
+          ucStatusRef.current.textContent = `Slide ${pendingUcAnnounce + 1} of ${UC_SLIDE_COUNT}${title ? `: ${title}` : ""}`;
+        }
+        pendingUcAnnounce = null;
+        if (
           !reducedMotion &&
           !isCoarsePointer &&
           (Math.abs(pointerTargetX - pointerX) > PTR_EPS ||
@@ -550,7 +581,15 @@ export function OriginalHome() {
       jumpRafId = requestAnimationFrame(stepJump);
     };
 
-    // Immediate 0-frame-lag scroll sync (no rAF delay on fast wheel/trackpad/scrollbar flicks).
+    // Coalesce high-polling wheel/mouse events per vsync while flushing big jumps immediately.
+    const flushScroll = () => {
+      scrollRafId = null;
+      if (disposed || document.hidden) return;
+      targetP = computeTargetP();
+      currentP = targetP;
+      render(currentP, pointerX, pointerY, false);
+    };
+
     const onScroll = () => {
       const y = getScrollY();
       if (jumpRafId !== null && expectedJumpY !== null) {
@@ -561,10 +600,20 @@ export function OriginalHome() {
         // User dragged the scrollbar thumb or scrolled externally mid-jump.
         cancelJump();
       }
-      targetP = computeTargetP();
-      currentP = targetP;
+      const nextP = clamp(y / trackMaxScroll, 0, 1);
+      const isBigJump = Math.abs(nextP - targetP) >= 0.08;
+      targetP = nextP;
+      currentP = nextP;
       bumpScrollActivity();
-      render(currentP, pointerX, pointerY, false);
+      if (isBigJump) {
+        if (scrollRafId !== null) {
+          cancelAnimationFrame(scrollRafId);
+          scrollRafId = null;
+        }
+        render(currentP, pointerX, pointerY, false);
+      } else if (scrollRafId === null) {
+        scrollRafId = requestAnimationFrame(flushScroll);
+      }
     };
 
     const onUserScrollIntent = () => {
@@ -686,33 +735,6 @@ export function OriginalHome() {
     currentP = targetP;
     render(currentP, 0, 0, false);
 
-    // Observe footer intersection to hide rail and flip header theme on short viewports.
-    let footerRailObserver: IntersectionObserver | null = null;
-    let footerHeaderObserver: IntersectionObserver | null = null;
-    if (footerRef.current && "IntersectionObserver" in window) {
-      if (railRef.current) {
-        footerRailObserver = new IntersectionObserver(
-          (entries) => {
-            for (const entry of entries) {
-              railRef.current?.classList.toggle("is-footer-covered", entry.isIntersecting);
-            }
-          },
-          { rootMargin: "0px 0px -35% 0px", threshold: 0 },
-        );
-        footerRailObserver.observe(footerRef.current);
-      }
-      footerHeaderObserver = new IntersectionObserver(
-        (entries) => {
-          for (const entry of entries) {
-            footerAtHeader = entry.isIntersecting;
-          }
-          render(currentP, pointerX, pointerY, false);
-        },
-        { rootMargin: "0px 0px -90% 0px", threshold: 0 },
-      );
-      footerHeaderObserver.observe(footerRef.current);
-    }
-
     mountFooterWordmarkObserver();
 
     return () => {
@@ -720,9 +742,8 @@ export function OriginalHome() {
       cancelJump();
       if (scrollIdleTimer !== null) clearTimeout(scrollIdleTimer);
       if (rafId !== null) cancelAnimationFrame(rafId);
+      if (scrollRafId !== null) cancelAnimationFrame(scrollRafId);
       io?.disconnect();
-      footerRailObserver?.disconnect();
-      footerHeaderObserver?.disconnect();
       resizeObserver?.disconnect();
       reducedMotionMq.removeEventListener("change", onMotionPrefChange);
       document.removeEventListener("visibilitychange", onVisibilityChange);
