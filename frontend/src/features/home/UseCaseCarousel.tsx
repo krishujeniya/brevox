@@ -23,12 +23,25 @@ export const UC_SLIDE_COUNT = SLIDES.length;
 
 type Props = {
   rootRef: React.RefObject<HTMLDivElement | null>;
+  viewportRef?: React.RefObject<HTMLDivElement | null>;
+  trackRef?: React.RefObject<HTMLDivElement | null>;
+  progressBarRef?: React.RefObject<HTMLElement | null>;
+  controlsRef?: React.RefObject<HTMLDivElement | null>;
   statusRef?: React.RefObject<HTMLParagraphElement | null>;
   onDot: (index: number) => void;
   onStep: (dir: 1 | -1) => void;
 };
 
-export function UseCaseCarousel({ rootRef, statusRef, onDot, onStep }: Props) {
+export function UseCaseCarousel({
+  rootRef,
+  viewportRef,
+  trackRef,
+  progressBarRef,
+  controlsRef,
+  statusRef,
+  onDot,
+  onStep,
+}: Props) {
   const swipeStartRef = useRef<{ x: number; y: number } | null>(null);
 
   const handlePointerDown = (ev: React.PointerEvent<HTMLDivElement>) => {
@@ -57,13 +70,14 @@ export function UseCaseCarousel({ rootRef, statusRef, onDot, onStep }: Props) {
     >
       <div
         className="uc-viewport"
+        ref={viewportRef}
         onPointerDown={handlePointerDown}
         onPointerUp={handlePointerUp}
         onPointerCancel={() => {
           swipeStartRef.current = null;
         }}
       >
-        <div className="uc-track">
+        <div className="uc-track" ref={trackRef}>
           {SLIDES.map((mode, i) => (
             <div
               className="uc-slide"
@@ -94,7 +108,7 @@ export function UseCaseCarousel({ rootRef, statusRef, onDot, onStep }: Props) {
         </div>
       </div>
       <p className="sr-only" role="status" aria-live="polite" ref={statusRef} />
-      <div className="uc-controls">
+      <div className="uc-controls" ref={controlsRef}>
         <button
           type="button"
           className="uc-arrow uc-arrow--prev"
@@ -116,7 +130,7 @@ export function UseCaseCarousel({ rootRef, statusRef, onDot, onStep }: Props) {
           ))}
         </div>
         <div className="uc-progress" aria-hidden="true">
-          <i />
+          <i ref={progressBarRef} />
         </div>
         <button
           type="button"

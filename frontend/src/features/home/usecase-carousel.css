@@ -1,8 +1,7 @@
 /* =====================================================================
    USE-CASE CAROUSEL — scroll-scrubbed real screenshots (beat 3, light)
-   Slide position is driven by --uc-slide (unitless 0..N-1) written by the
-   stage rAF loop; the track translates -100% per slide with no transition
-   so scrubbing stays 1:1 with scroll. Slides are bare screenshots only.
+   Slide position, viewport fade, and progress bar are written directly
+   via refs by the stage rAF loop (zero CSS custom-property cascade).
    ===================================================================== */
 
 .uc {
@@ -26,16 +25,11 @@
   padding: 6px 0 42px;
   margin: -6px 0 -42px;
   touch-action: pan-y;
-  /* --uc-fade (0..1) is written by the stage rAF loop strictly outside
-     [UC_P0, UC_P1] so every selected slide stays fully opaque. */
-  opacity: var(--uc-fade, 1);
-  transform: translateY(calc((1 - var(--uc-fade, 1)) * 14px));
 }
 
 .uc-track {
   display: flex;
-  transform: translateX(calc(var(--uc-slide, 0) * -100%));
-  will-change: transform;
+  transform: translate3d(0, 0, 0);
 }
 
 .uc-slide {
@@ -179,12 +173,17 @@
   overflow: hidden;
 }
 
+.uc-controls[data-scrolling="true"] .uc-dot,
+.uc-controls[data-scrolling="true"] .uc-arrow {
+  transition-duration: 0ms;
+}
+
 .uc-progress i {
   display: block;
   height: 100%;
   background: var(--ink-dark);
   border-radius: 2px;
-  transform: scaleX(var(--uc-frac, 0));
+  transform: scaleX(0);
   transform-origin: left center;
 }
 
