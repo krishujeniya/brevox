@@ -50,11 +50,6 @@
   perspective: 1450px;
   perspective-origin: 50% 38%;
   contain: layout style;
-  transform: translate3d(
-    calc(var(--dx, 0px) * 0.22),
-    calc(var(--dy, 0px) * 0.14),
-    0
-  );
 }
 
 .fd-scene {
@@ -177,7 +172,6 @@
     0 20px 42px -18px rgba(0, 0, 0, 0.85),
     inset 0 1px 0 rgba(255, 255, 255, 0.1);
   transform: translateZ(var(--z, 0px));
-  transform-style: preserve-3d;
   transition:
     transform 0.34s var(--ease-out-expo),
     border-color 0.3s ease,
@@ -248,7 +242,18 @@
   }
 }
 
-/* Pause all infinite loops when Beat 2 is hidden, tab is backgrounded, or user pauses motion. */
+/* Pause all infinite loops and block hover churn while Beat 2 is hidden, scrolling, backgrounded, or paused. */
+#copy-2[data-scrolling="true"] .fd-node {
+  pointer-events: none;
+}
+
+#copy-2[data-scrolling="true"] .fd-wire-main,
+#copy-2[data-scrolling="true"] .fd-wire-alt,
+#copy-2[data-scrolling="true"] .fd-wire-svc,
+#copy-2[data-scrolling="true"] .fd-wire-key,
+#copy-2[data-scrolling="true"] .fd-node,
+#copy-2[data-scrolling="true"] .fd-node::before,
+#copy-2[data-scrolling="true"] .fd-node--goal::after,
 #copy-2:not(.is-visible) .fd-wire-main,
 #copy-2:not(.is-visible) .fd-wire-alt,
 #copy-2:not(.is-visible) .fd-wire-svc,
@@ -333,7 +338,6 @@
 
 .fd-ico {
   color: var(--acc);
-  filter: drop-shadow(0 0 8px color-mix(in srgb, var(--acc) 65%, transparent));
 }
 
 .fd-port {
@@ -413,8 +417,7 @@
   opacity: 1;
   visibility: visible;
   pointer-events: auto;
-  backdrop-filter: blur(10px);
-  -webkit-backdrop-filter: blur(10px);
+  background: rgba(11, 11, 15, 0.97);
   transform: translate(-50%, calc(-100% - 12px)) translateZ(140px);
 }
 

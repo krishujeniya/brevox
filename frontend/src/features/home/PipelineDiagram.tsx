@@ -255,12 +255,14 @@ const WIRE_COLOR: Record<Wire["kind"], string> = {
 
 type PipelineDiagramProps = {
   svgRef?: React.RefObject<SVGSVGElement | null>;
+  fdRef?: React.RefObject<HTMLDivElement | null>;
   motionPaused?: boolean;
   onToggleMotion?: () => void;
 };
 
 export function PipelineDiagram({
   svgRef,
+  fdRef,
   motionPaused = false,
   onToggleMotion,
 }: PipelineDiagramProps) {
@@ -325,7 +327,7 @@ export function PipelineDiagram({
           </button>
         </div>
       )}
-      <div className="fd">
+      <div className="fd" ref={fdRef}>
         <div className="fd-scene">
           <div className="fd-glow" aria-hidden="true" />
           <svg
@@ -367,27 +369,21 @@ export function PipelineDiagram({
             ))}
             {!reducedMotion && (
               <g aria-hidden="true">
-                <circle
-                  r="3.4"
-                  fill="#e8efff"
-                  opacity="0.95"
-                  style={{ filter: "drop-shadow(0 0 6px rgba(190,210,255,0.9))" }}
-                >
+                <g>
+                  <circle r="7" fill="#bed2ff" opacity="0.22" />
+                  <circle r="3.4" fill="#e8efff" opacity="0.95" />
                   <animateMotion dur="9.5s" repeatCount="indefinite" path={SPINE_PATH} />
-                </circle>
-                <circle
-                  r="2.4"
-                  fill="#fcd34d"
-                  opacity="0.9"
-                  style={{ filter: "drop-shadow(0 0 5px rgba(252,211,77,0.8))" }}
-                >
+                </g>
+                <g>
+                  <circle r="5.5" fill="#fcd34d" opacity="0.2" />
+                  <circle r="2.4" fill="#fcd34d" opacity="0.92" />
                   <animateMotion
                     dur="5.5s"
                     begin="2.2s"
                     repeatCount="indefinite"
                     path={FALLBACK_PATH}
                   />
-                </circle>
+                </g>
               </g>
             )}
           </svg>
