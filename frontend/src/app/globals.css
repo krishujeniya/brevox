@@ -16,6 +16,18 @@
   @view-transition {
     navigation: auto;
   }
+
+  ::view-transition-old(root),
+  ::view-transition-new(root) {
+    animation-duration: 180ms;
+    animation-timing-function: var(--ease-out-expo);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  @view-transition {
+    navigation: none;
+  }
 }
 
 :root {
@@ -40,6 +52,7 @@
   --code-ink: #f5f5f5;
 
   --ease-out-expo: cubic-bezier(0.22, 1, 0.36, 1);
+  --ease-spring: linear(0, 0.06, 0.23, 0.47, 0.72, 0.91, 1.02, 1.04, 1.02, 1);
 }
 
 @theme inline {
@@ -62,8 +75,30 @@
   body {
     background: var(--bg-light);
     color: var(--ink-dark);
+    font-size-adjust: from-font;
     overflow-x: clip;
     min-height: 100dvh;
+  }
+
+  h1 {
+    font-size-adjust: cap-height from-font;
+  }
+
+  h1, h2, h3, th {
+    text-wrap: balance;
+  }
+
+  main p, main li, article blockquote {
+    text-wrap: pretty;
+  }
+
+  pre, code {
+    font-size-adjust: from-font;
+  }
+
+  /* Match native horizontal scrollbars inside dark surfaces */
+  pre, #site-footer, #scene-2, #scene-4 {
+    color-scheme: dark;
   }
 
   section[id] {
@@ -89,7 +124,6 @@
 
 @media (prefers-reduced-motion: no-preference) {
   .footer-part {
-    will-change: transform, opacity;
     transition: transform 0.7s var(--ease-out-expo), opacity 0.55s ease;
   }
 
@@ -253,9 +287,66 @@
   .docs-table-responsive td[data-label]::before {
     content: attr(data-label) ": ";
     font-family: var(--font-mono);
-    font-size: 10.5px;
+    font-size: 0.65625rem;
     text-transform: uppercase;
     letter-spacing: 0.06em;
     color: #525252;
+  }
+}
+
+/* Long-doc deferred rendering for below-the-fold tables and code blocks */
+.doc-defer {
+  content-visibility: auto;
+  contain-intrinsic-size: auto 220px;
+}
+
+.doc-squircle {
+  corner-shape: squircle;
+}
+
+/* Pure-CSS scroll entry reveals for docs prose sections (decorative enhancement) */
+@media (prefers-reduced-motion: no-preference) {
+  @supports ((animation-timeline: view()) and (animation-range: entry)) {
+    @keyframes doc-reveal-in {
+      from {
+        opacity: 0;
+        transform: translateY(12px);
+      }
+      to {
+        opacity: 1;
+        transform: translateY(0);
+      }
+    }
+    .doc-reveal {
+      animation: doc-reveal-in auto linear both;
+      animation-timeline: view();
+      animation-range: entry 0% entry 85%;
+    }
+  }
+}
+
+/* Windows Forced Colors (High Contrast) parity */
+@media (forced-colors: active) {
+  .docs-progress {
+    background: CanvasText;
+  }
+  .uc-dot {
+    border: 1px solid ButtonText;
+  }
+  .uc-dot[aria-current="true"] {
+    background: Highlight;
+    border-color: Highlight;
+  }
+  .pill-wave span {
+    background: CanvasText;
+  }
+  .fd-node::before {
+    background: Highlight;
+  }
+  .wipe-pier,
+  .wipe-slab,
+  .wipe-mullion,
+  .wipe-door {
+    border-color: CanvasText;
   }
 }

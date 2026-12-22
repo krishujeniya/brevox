@@ -117,6 +117,13 @@ export default function RootLayout({
       lang="en"
       className={`${manrope.variable} ${dmSans.variable} ${jetbrainsMono.variable}`}
     >
+      <head>
+        <link
+          rel="expect"
+          href="#main-content"
+          {...({ blocking: "render" } as Record<string, string>)}
+        />
+      </head>
       <body className="bg-[var(--bg-light)] text-[var(--ink-dark)] antialiased">
         <a
           href="#main-content"

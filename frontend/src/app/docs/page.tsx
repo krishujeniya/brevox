@@ -58,7 +58,7 @@ export default function DocsIndexPage() {
             <Link
               key={item.href}
               href={item.href}
-              className="group grid min-w-0 grid-cols-[28px_minmax(0,1fr)_18px] items-baseline gap-3 border-b border-[#e5e5e5] py-5 transition-colors hover:bg-[#f7f7f7] sm:grid-cols-[44px_200px_minmax(0,1fr)_20px] sm:items-center sm:gap-4 sm:px-2 sm:py-6"
+              className="doc-reveal group grid min-w-0 grid-cols-[28px_minmax(0,1fr)_18px] items-baseline gap-3 border-b border-[#e5e5e5] py-5 transition-colors hover:bg-[#f7f7f7] sm:grid-cols-[44px_200px_minmax(0,1fr)_20px] sm:items-center sm:gap-4 sm:px-2 sm:py-6"
             >
               <span className="font-mono text-[11px] text-[#525252]">
                 0{idx + 1}

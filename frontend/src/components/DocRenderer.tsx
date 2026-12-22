@@ -80,7 +80,7 @@ export function DocRenderer({ doc, activeHref }: DocRendererProps) {
                 return (
                   <h2
                     key={key}
-                    className="mt-12 border-b border-[#e5e5e5] pb-3 font-display text-[1.45rem] leading-[1.25] font-semibold tracking-[-0.03em] text-[#050505]"
+                    className="doc-reveal mt-12 border-b border-[#e5e5e5] pb-3 font-display text-[1.45rem] leading-[1.25] font-semibold tracking-[-0.03em] text-[#050505]"
                   >
                     {block.text}
                   </h2>
@@ -96,7 +96,7 @@ export function DocRenderer({ doc, activeHref }: DocRendererProps) {
                 return (
                   <div
                     key={key}
-                    className="my-6 overflow-hidden rounded-xl border border-[#262626] bg-[#0c0c0c] text-[#f5f5f5] has-[pre:focus-visible]:outline-2 has-[pre:focus-visible]:outline-offset-2 has-[pre:focus-visible]:outline-[#050505]"
+                    className={`doc-squircle my-6 overflow-hidden rounded-xl border border-[#262626] bg-[#0c0c0c] text-[#f5f5f5] has-[pre:focus-visible]:outline-2 has-[pre:focus-visible]:outline-offset-2 has-[pre:focus-visible]:outline-[#050505]${bIdx > 3 ? " doc-defer" : ""}`}
                   >
                     <div className="flex items-center justify-between gap-3 border-b border-white/10 bg-[#141414] px-4 py-2">
                       <span className="font-mono text-[10.5px] uppercase tracking-[0.1em] text-[#a3a3a3]">
@@ -146,7 +146,7 @@ export function DocRenderer({ doc, activeHref }: DocRendererProps) {
                 return (
                   <div
                     key={key}
-                    className="docs-table-wrap my-6"
+                    className={`docs-table-wrap my-6${bIdx > 3 ? " doc-defer" : ""}`}
                     role="region"
                     aria-label={block.headers.join(", ")}
                     tabIndex={0}
