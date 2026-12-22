@@ -14,9 +14,9 @@ import { UC_SLIDE_COUNT, UseCaseCarousel } from "./UseCaseCarousel";
 const clamp = (v: number, lo: number, hi: number) =>
   v < lo ? lo : v > hi ? hi : v;
 
-/* Beat-3 carousel scroll window (matches #copy-3 beat band). */
-const UC_P0 = 0.45;
-const UC_P1 = 0.575;
+/* Beat-3 carousel scroll window (inside #copy-3 full-opacity plateau 0.45–0.545). */
+const UC_P0 = 0.452;
+const UC_P1 = 0.542;
 const smoothstep = (e0: number, e1: number, x: number) => {
   const t = clamp((x - e0) / (e1 - e0), 0, 1);
   return t * t * (3 - 2 * t);
@@ -48,6 +48,7 @@ export function OriginalHome() {
   const footerWordmarkRef = useRef<HTMLDivElement | null>(null);
   const s1InteractiveRef = useRef<HTMLDivElement | null>(null);
   const ucRootRef = useRef<HTMLDivElement | null>(null);
+  const pipelineSvgRef = useRef<SVGSVGElement | null>(null);
   const latestPRef = useRef(0);
 
   const sceneRefs = useRef<Array<HTMLElement | null>>([null, null, null, null, null]);
@@ -130,13 +131,16 @@ export function OriginalHome() {
     let pointerY = 0;
     let rafId: number | null = null;
     let jumpRafId: number | null = null;
+    let expectedJumpY: number | null = null;
     let lastTickMs = 0;
     let lastScrollMs = -SCROLL_IDLE_MS;
     let scrollIdleTimer: ReturnType<typeof setTimeout> | null = null;
     let isScrolling = false;
+    let footerAtHeader = false;
     let disposed = false;
 
     const cancelJump = () => {
+      expectedJumpY = null;
       if (jumpRafId !== null) {
         cancelAnimationFrame(jumpRafId);
         jumpRafId = null;
@@ -170,13 +174,28 @@ export function OriginalHome() {
     let prevP = -1;
     let prevDx = 0;
     let prevDy = 0;
-    let prevHdrVisible = false;
+    let prevHdrVisible: boolean | null = null;
     let prevInDarkScene: boolean | null = null;
+    let prevHdrDark: boolean | null = null;
     let prevActiveIdx = -1;
     let prevS1Inert: boolean | null = null;
     let prevUcSlide = -1;
     let prevUcDotIdx = -1;
     let prevUcFade = -1;
+    let prevPipelinePaused: boolean | null = null;
+
+    const syncPipelineAnimations = (shouldPause: boolean) => {
+      if (prevPipelinePaused === shouldPause) return;
+      prevPipelinePaused = shouldPause;
+      const svg = pipelineSvgRef.current;
+      if (!svg) return;
+      try {
+        if (shouldPause) svg.pauseAnimations?.();
+        else svg.unpauseAnimations?.();
+      } catch {
+        // Ignore SVG SMIL pause errors in unsupported runtimes.
+      }
+    };
 
     const setSceneActive = (index: number, active: boolean) => {
       const sceneEl = sceneRefs.current[index];
@@ -246,15 +265,26 @@ export function OriginalHome() {
       if (headerRef.current && prevHdrVisible !== hdrVisible) {
         prevHdrVisible = hdrVisible;
         headerRef.current.classList.toggle("is-visible", hdrVisible);
+        if (hdrVisible) {
+          headerRef.current.removeAttribute("inert");
+          headerRef.current.removeAttribute("aria-hidden");
+        } else {
+          headerRef.current.setAttribute("inert", "");
+          headerRef.current.setAttribute("aria-hidden", "true");
+        }
       }
 
       const inDarkScene = (p >= 0.125 && p < 0.375) || (p >= 0.615 && p < 0.835);
+      const hdrDark = inDarkScene || footerAtHeader;
+      if (prevHdrDark !== hdrDark) {
+        prevHdrDark = hdrDark;
+        if (headerRef.current) {
+          headerRef.current.classList.toggle("is-dark-scene", hdrDark);
+          headerRef.current.classList.toggle("is-light-scene", !hdrDark);
+        }
+      }
       if (prevInDarkScene !== inDarkScene) {
         prevInDarkScene = inDarkScene;
-        if (headerRef.current) {
-          headerRef.current.classList.toggle("is-dark-scene", inDarkScene);
-          headerRef.current.classList.toggle("is-light-scene", !inDarkScene);
-        }
         if (railRef.current) {
           railRef.current.classList.toggle("is-dark-scene", inDarkScene);
           railRef.current.classList.toggle("is-light-scene", !inDarkScene);
@@ -273,30 +303,38 @@ export function OriginalHome() {
         prevActiveIdx = activeIdx;
       }
 
-      setSceneActive(0, p < 0.162);
+      // Scenes 1/2/4/5 stay pre-warmed off-screen when motion is on; under reduced motion,
+      // switch strictly on non-overlapping scene boundaries so pre-warmed layers never cover active scenes.
+      setSceneActive(0, p < (reducedMotion ? 0.125 : 0.162));
       const s1Inert = p >= 0.085;
       if (s1InteractiveRef.current && prevS1Inert !== s1Inert) {
         prevS1Inert = s1Inert;
         s1InteractiveRef.current.classList.toggle("is-inert", s1Inert);
+        if (s1Inert) {
+          s1InteractiveRef.current.setAttribute("inert", "");
+          s1InteractiveRef.current.setAttribute("aria-hidden", "true");
+        } else {
+          s1InteractiveRef.current.removeAttribute("inert");
+          s1InteractiveRef.current.removeAttribute("aria-hidden");
+        }
       }
 
-      // Scenes 1/2/4/5 stay pre-warmed off-screen; wipes stay mounted with opacity:0 outside windows
-      // (zero visibility-flip stalls on fast flicks, zero 48px shadow leak).
-      setWipeActive(0, w1Ref.current, p >= 0.088 && p <= 0.162);
-      setSceneActive(1, p >= 0.02 && p < 0.375);
-      setWipeActive(1, w2Ref.current, p >= 0.338 && p <= 0.412);
-      setSceneActive(2, p >= 0.375 && p < 0.72);
-      setWipeActive(2, w3Ref.current, p >= 0.578 && p <= 0.652);
-      setSceneActive(3, p >= 0.50 && p < 0.94);
-      setWipeActive(3, w4Ref.current, p >= 0.798 && p <= 0.872);
-      setSceneActive(4, p >= 0.72);
+      setWipeActive(0, w1Ref.current, !reducedMotion && p >= 0.088 && p <= 0.162);
+      setSceneActive(1, reducedMotion ? p >= 0.125 && p < 0.375 : p >= 0.02 && p < 0.375);
+      setWipeActive(1, w2Ref.current, !reducedMotion && p >= 0.338 && p <= 0.412);
+      setSceneActive(2, p >= 0.375 && p < (reducedMotion ? 0.615 : 0.72));
+      setWipeActive(2, w3Ref.current, !reducedMotion && p >= 0.578 && p <= 0.652);
+      setSceneActive(3, reducedMotion ? p >= 0.615 && p < 0.835 : p >= 0.50 && p < 0.94);
+      setWipeActive(3, w4Ref.current, !reducedMotion && p >= 0.798 && p <= 0.872);
+      setSceneActive(4, reducedMotion ? p >= 0.835 : p >= 0.72);
 
       applyCopyBeatState(0, bandFade(p, 0.165, 0.2, 0.305, 0.338));
       applyCopyBeatState(1, bandFade(p, 0.415, 0.45, 0.545, 0.578));
       applyCopyBeatState(2, bandFade(p, 0.655, 0.69, 0.765, 0.798));
       applyCopyBeatState(3, bandFade(p, 0.875, 0.91, null, null));
+      syncPipelineAnimations(document.hidden || reducedMotion || prevCopyVisible[0] !== true);
 
-      // Beat-3 carousel: scrub slides 1:1 with scroll across its visible band.
+      // Beat-3 carousel: scrub slides 1:1 with scroll across #copy-3's full-opacity plateau.
       latestPRef.current = p;
       if (ucRootRef.current) {
         const ucLocal = clamp((p - UC_P0) / (UC_P1 - UC_P0), 0, 1);
@@ -313,11 +351,22 @@ export function OriginalHome() {
         if (ucDotIdx !== prevUcDotIdx) {
           prevUcDotIdx = ucDotIdx;
           ucRootRef.current.dataset.ucSlide = String(ucDotIdx);
+          const prevBtn = ucRootRef.current.querySelector<HTMLButtonElement>(".uc-arrow--prev");
+          const nextBtn = ucRootRef.current.querySelector<HTMLButtonElement>(".uc-arrow--next");
+          const atStart = ucDotIdx <= 0;
+          const atEnd = ucDotIdx >= UC_SLIDE_COUNT - 1;
+          if (prevBtn) {
+            prevBtn.disabled = atStart;
+            prevBtn.setAttribute("aria-disabled", String(atStart));
+          }
+          if (nextBtn) {
+            nextBtn.disabled = atEnd;
+            nextBtn.setAttribute("aria-disabled", String(atEnd));
+          }
         }
-        // Edge fade: first shot eases in, last shot eases out across the
-        // scrub window so the carousel never hard-cuts at the boundaries.
+        // Subtle vertical settle strictly outside [UC_P0, UC_P1] so selected slides stay at opacity 1.
         const ucFade =
-          smoothstep(0, 0.08, ucLocal) * (1 - smoothstep(0.92, 1, ucLocal));
+          smoothstep(0.415, UC_P0, p) * (1 - smoothstep(UC_P1, 0.578, p));
         if (Math.abs(ucFade - prevUcFade) > 0.001) {
           prevUcFade = ucFade;
           ucRootRef.current.style.setProperty("--uc-fade", ucFade.toFixed(3));
@@ -396,6 +445,14 @@ export function OriginalHome() {
         scrollIdleTimer = setTimeout(checkScrollIdle, remaining);
       } else {
         setScrolling(false);
+        if (
+          !reducedMotion &&
+          !isCoarsePointer &&
+          (Math.abs(pointerTargetX - pointerX) > PTR_EPS ||
+            Math.abs(pointerTargetY - pointerY) > PTR_EPS)
+        ) {
+          schedule();
+        }
       }
     };
 
@@ -428,13 +485,17 @@ export function OriginalHome() {
         const u = clamp((now - startTime) / JUMP_DURATION_MS, 0, 1);
         const eased = 1 - Math.pow(1 - u, 3);
         const nextY = startY + (destY - startY) * eased;
-        window.scrollTo({ top: nextY, behavior: "auto" });
-        targetP = clamp(nextY / trackMaxScroll, 0, 1);
+        const roundedY = Math.round(nextY);
+        expectedJumpY = roundedY;
+        window.scrollTo({ top: roundedY, behavior: "auto" });
+        targetP = clamp(roundedY / trackMaxScroll, 0, 1);
         currentP = targetP;
         bumpScrollActivity();
         render(currentP, pointerX, pointerY, false);
         if (u < 1) {
           jumpRafId = requestAnimationFrame(stepJump);
+        } else {
+          expectedJumpY = null;
         }
       };
       jumpRafId = requestAnimationFrame(stepJump);
@@ -442,6 +503,15 @@ export function OriginalHome() {
 
     // Immediate 0-frame-lag scroll sync (no rAF delay on fast wheel/trackpad/scrollbar flicks).
     const onScroll = () => {
+      const y = getScrollY();
+      if (jumpRafId !== null && expectedJumpY !== null) {
+        if (Math.abs(y - expectedJumpY) <= 4) {
+          expectedJumpY = null;
+          return;
+        }
+        // User dragged the scrollbar thumb or scrolled externally mid-jump.
+        cancelJump();
+      }
       targetP = computeTargetP();
       currentP = targetP;
       bumpScrollActivity();
@@ -491,12 +561,34 @@ export function OriginalHome() {
         lastTickMs = 0;
         setScrolling(false);
         rootRef.current?.classList.add("is-doc-hidden");
+        syncPipelineAnimations(true);
       } else {
         rootRef.current?.classList.remove("is-doc-hidden");
         targetP = computeTargetP();
         currentP = targetP;
         lastTickMs = 0;
         render(currentP, pointerX, pointerY, false);
+      }
+    };
+
+    let io: IntersectionObserver | null = null;
+    const mountFooterWordmarkObserver = () => {
+      io?.disconnect();
+      io = null;
+      if (footerWordmarkRef.current && "IntersectionObserver" in window && !reducedMotion) {
+        document.documentElement.classList.add("has-motion");
+        io = new IntersectionObserver(
+          (entries) => {
+            for (const entry of entries) {
+              footerWordmarkRef.current?.classList.toggle("in-view", entry.isIntersecting);
+            }
+          },
+          { threshold: 0.25 },
+        );
+        io.observe(footerWordmarkRef.current);
+      } else {
+        document.documentElement.classList.remove("has-motion");
+        footerWordmarkRef.current?.classList.add("in-view");
       }
     };
 
@@ -513,14 +605,10 @@ export function OriginalHome() {
         rootRef.current?.style.setProperty("--dx", "0px");
         rootRef.current?.style.setProperty("--dy", "0px");
         window.removeEventListener("pointermove", onPointerMove);
-        document.documentElement.classList.remove("has-motion");
-        footerWordmarkRef.current?.classList.add("in-view");
-      } else {
-        document.documentElement.classList.add("has-motion");
-        if (!isCoarsePointer) {
-          window.addEventListener("pointermove", onPointerMove, { passive: true });
-        }
+      } else if (!isCoarsePointer) {
+        window.addEventListener("pointermove", onPointerMove, { passive: true });
       }
+      mountFooterWordmarkObserver();
       render(targetP, pointerX, pointerY, false);
     };
 
@@ -553,53 +641,56 @@ export function OriginalHome() {
       loaderRef.current?.classList.add("is-ready");
     };
 
-    const loaderTimer = setTimeout(releaseLoader, 700);
+    let loaderTimer: ReturnType<typeof setTimeout> | null = null;
     if (document.fonts && document.fonts.ready) {
       Promise.race([
         document.fonts.ready,
-        new Promise<void>((r) => setTimeout(r, 700)),
+        new Promise<void>((r) => {
+          loaderTimer = setTimeout(r, 700);
+        }),
       ]).then(releaseLoader);
-    }
-
-    // Observe footer intersection to hide rail without per-frame getBoundingClientRect().
-    let footerRailObserver: IntersectionObserver | null = null;
-    if (footerRef.current && railRef.current && "IntersectionObserver" in window) {
-      footerRailObserver = new IntersectionObserver(
-        (entries) => {
-          for (const entry of entries) {
-            railRef.current?.classList.toggle("is-footer-covered", entry.isIntersecting);
-          }
-        },
-        { rootMargin: "0px 0px -35% 0px", threshold: 0 },
-      );
-      footerRailObserver.observe(footerRef.current);
-    }
-
-    // Continuous midpoint toggle matching AGYOS footer split-converge animation.
-    let io: IntersectionObserver | null = null;
-    if (footerWordmarkRef.current && "IntersectionObserver" in window && !reducedMotion) {
-      document.documentElement.classList.add("has-motion");
-      io = new IntersectionObserver(
-        (entries) => {
-          for (const entry of entries) {
-            footerWordmarkRef.current?.classList.toggle("in-view", entry.isIntersecting);
-          }
-        },
-        { threshold: 0.25 },
-      );
-      io.observe(footerWordmarkRef.current);
     } else {
-      footerWordmarkRef.current?.classList.add("in-view");
+      loaderTimer = setTimeout(releaseLoader, 700);
     }
+
+    // Observe footer intersection to hide rail and flip header theme on short viewports.
+    let footerRailObserver: IntersectionObserver | null = null;
+    let footerHeaderObserver: IntersectionObserver | null = null;
+    if (footerRef.current && "IntersectionObserver" in window) {
+      if (railRef.current) {
+        footerRailObserver = new IntersectionObserver(
+          (entries) => {
+            for (const entry of entries) {
+              railRef.current?.classList.toggle("is-footer-covered", entry.isIntersecting);
+            }
+          },
+          { rootMargin: "0px 0px -35% 0px", threshold: 0 },
+        );
+        footerRailObserver.observe(footerRef.current);
+      }
+      footerHeaderObserver = new IntersectionObserver(
+        (entries) => {
+          for (const entry of entries) {
+            footerAtHeader = entry.isIntersecting;
+          }
+          render(currentP, pointerX, pointerY, false);
+        },
+        { rootMargin: "0px 0px -90% 0px", threshold: 0 },
+      );
+      footerHeaderObserver.observe(footerRef.current);
+    }
+
+    mountFooterWordmarkObserver();
 
     return () => {
       disposed = true;
       cancelJump();
-      clearTimeout(loaderTimer);
+      if (loaderTimer !== null) clearTimeout(loaderTimer);
       if (scrollIdleTimer !== null) clearTimeout(scrollIdleTimer);
       if (rafId !== null) cancelAnimationFrame(rafId);
       io?.disconnect();
       footerRailObserver?.disconnect();
+      footerHeaderObserver?.disconnect();
       resizeObserver?.disconnect();
       reducedMotionMq.removeEventListener("change", onMotionPrefChange);
       document.removeEventListener("visibilitychange", onVisibilityChange);
@@ -615,7 +706,7 @@ export function OriginalHome() {
   }, []);
 
   const ucSlideTarget = (i: number) =>
-    UC_P0 + ((i + 0.5) / UC_SLIDE_COUNT) * (UC_P1 - UC_P0);
+    UC_P0 + (i / (UC_SLIDE_COUNT - 1)) * (UC_P1 - UC_P0);
 
   const handleUcDot = (i: number) => {
     jumpToRef.current(ucSlideTarget(i));
@@ -706,7 +797,7 @@ export function OriginalHome() {
         {[
           { p: 0, label: "01 Overview", aria: "Jump to Overview" },
           { p: 0.24, label: "02 Pipeline", aria: "Jump to Pipeline" },
-          { p: 0.49, label: "03 Use Cases", aria: "Jump to Use Cases" },
+          { p: UC_P0, label: "03 Use Cases", aria: "Jump to Use Cases" },
           { p: 0.72, label: "04 Privacy", aria: "Jump to Privacy" },
           { p: 0.94, label: "05 Download", aria: "Jump to Download" },
         ].map((item, idx) => (
@@ -894,7 +985,7 @@ export function OriginalHome() {
             copyRefs.current[0] = el;
           }}
         >
-          <PipelineDiagram />
+          <PipelineDiagram svgRef={pipelineSvgRef} />
         </article>
 
         {/* Beat 3: Real-time Use-Case Screenshot Carousel (Light) */}
