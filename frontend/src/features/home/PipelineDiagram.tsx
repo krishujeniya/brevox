@@ -374,7 +374,8 @@ export function PipelineDiagram({
                   <circle r="3.4" fill="#e8efff" opacity="0.95" />
                   <animateMotion dur="9.5s" repeatCount="indefinite" path={SPINE_PATH} />
                 </g>
-                <g>
+                <g opacity="0">
+                  <set attributeName="opacity" to="1" begin="2.2s" fill="freeze" />
                   <circle r="5.5" fill="#fcd34d" opacity="0.2" />
                   <circle r="2.4" fill="#fcd34d" opacity="0.92" />
                   <animateMotion

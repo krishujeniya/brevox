@@ -1201,7 +1201,7 @@
   }
 
   #copy-2 .flow-diagram {
-    width: min(1020px, 100%, calc((100dvh - 150px) * 1.6774));
+    width: min(1020px, 100%, calc((100svh - 176px) * 1.6774));
   }
 }
 
