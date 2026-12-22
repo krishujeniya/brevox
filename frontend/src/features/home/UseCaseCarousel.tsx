@@ -1,5 +1,6 @@
 "use client";
 
+import { useRef } from "react";
 import { ChevronLeft, ChevronRight } from "lucide-react";
 import { PROMPT_MODES } from "@/lib/site-data";
 import "./usecase-carousel.css";
@@ -20,9 +21,34 @@ type Props = {
 };
 
 export function UseCaseCarousel({ rootRef, onDot, onStep }: Props) {
+  const swipeStartRef = useRef<{ x: number; y: number } | null>(null);
+
+  const handlePointerDown = (ev: React.PointerEvent<HTMLDivElement>) => {
+    if (ev.pointerType !== "touch") return;
+    swipeStartRef.current = { x: ev.clientX, y: ev.clientY };
+  };
+
+  const handlePointerUp = (ev: React.PointerEvent<HTMLDivElement>) => {
+    const start = swipeStartRef.current;
+    swipeStartRef.current = null;
+    if (!start || ev.pointerType !== "touch") return;
+    const dx = ev.clientX - start.x;
+    const dy = ev.clientY - start.y;
+    if (Math.abs(dx) >= 40 && Math.abs(dx) > Math.abs(dy) * 1.5) {
+      onStep(dx < 0 ? 1 : -1);
+    }
+  };
+
   return (
     <div className="uc" ref={rootRef}>
-      <div className="uc-viewport">
+      <div
+        className="uc-viewport"
+        onPointerDown={handlePointerDown}
+        onPointerUp={handlePointerUp}
+        onPointerCancel={() => {
+          swipeStartRef.current = null;
+        }}
+      >
         <div className="uc-track">
           {SLIDES.map((mode) => (
             <div className="uc-slide" key={mode.id}>
