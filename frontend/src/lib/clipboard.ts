@@ -1,9 +1,9 @@
 function fallbackCopy(value: string): boolean {
+  const previousFocus = document.activeElement as HTMLElement | null;
   const ta = document.createElement("textarea");
   ta.value = value;
   ta.setAttribute("readonly", "");
-  ta.style.position = "fixed";
-  ta.style.opacity = "0";
+  ta.style.cssText = "position:fixed;inset-block-start:0;opacity:0";
   document.body.appendChild(ta);
   ta.select();
   let ok = false;
@@ -11,8 +11,10 @@ function fallbackCopy(value: string): boolean {
     ok = document.execCommand("copy");
   } catch {
     ok = false;
+  } finally {
+    document.body.removeChild(ta);
+    previousFocus?.focus({ preventScroll: true });
   }
-  document.body.removeChild(ta);
   return ok;
 }
 

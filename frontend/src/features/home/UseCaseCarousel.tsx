@@ -7,11 +7,17 @@ import "./usecase-carousel.css";
 
 /* Real screenshots mapped in order to the first four prompt modes
    (Custom has no capture yet — carousel stays at 4 slides). */
-const SLIDES = PROMPT_MODES.slice(0, 4).map((mode, i) => ({
-  ...mode,
-  img: `/images/usecases/usecase-${i + 1}.png`,
-  webp: `/images/usecases/usecase-${i + 1}.webp`,
-}));
+const SLIDES = PROMPT_MODES.slice(0, 4).map((mode, i) => {
+  const n = i + 1;
+  return {
+    ...mode,
+    img: `/images/usecases/usecase-${n}.png`,
+    webpSrcSet: `/images/usecases/usecase-${n}-640.webp 640w, /images/usecases/usecase-${n}-1280.webp 1280w, /images/usecases/usecase-${n}.webp 1920w`,
+    avifSrcSet: `/images/usecases/usecase-${n}-640.avif 640w, /images/usecases/usecase-${n}-1280.avif 1280w, /images/usecases/usecase-${n}.avif 1920w`,
+  };
+});
+
+const SLIDE_SIZES = "(max-width: 767px) 92vw, min(860px, 85vw)";
 
 export const UC_SLIDE_COUNT = SLIDES.length;
 
@@ -68,7 +74,8 @@ export function UseCaseCarousel({ rootRef, statusRef, onDot, onStep }: Props) {
             >
               <div className="uc-shot">
                 <picture>
-                  <source srcSet={mode.webp} type="image/webp" />
+                  <source srcSet={mode.avifSrcSet} sizes={SLIDE_SIZES} type="image/avif" />
+                  <source srcSet={mode.webpSrcSet} sizes={SLIDE_SIZES} type="image/webp" />
                   {/* eslint-disable-next-line @next/next/no-img-element */}
                   <img
                     className="uc-shot-img"
@@ -77,7 +84,7 @@ export function UseCaseCarousel({ rootRef, statusRef, onDot, onStep }: Props) {
                     width={1920}
                     height={1080}
                     loading="lazy"
-                    fetchPriority="low"
+                    fetchPriority={i > 0 ? "low" : undefined}
                     decoding="async"
                   />
                 </picture>
