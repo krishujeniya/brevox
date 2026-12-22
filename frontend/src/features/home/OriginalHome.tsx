@@ -145,6 +145,10 @@ export function OriginalHome() {
     const reducedMotionMq = window.matchMedia("(prefers-reduced-motion: reduce)");
     let reducedMotion = reducedMotionMq.matches;
     const isCoarsePointer = window.matchMedia("(pointer: coarse)").matches;
+    const supportsCssScrollStage =
+      typeof CSS !== "undefined" &&
+      typeof CSS.supports === "function" &&
+      CSS.supports("(animation-timeline: view()) and (animation-range: contain)");
 
     const PTR_K = 14;
     const PTR_EPS = 0.008;
@@ -269,7 +273,8 @@ export function OriginalHome() {
     const render = (p: number, px: number, py: number, allowPointerWrite: boolean) => {
       const rootEl = rootRef.current;
       if (rootEl) {
-        if (Math.abs(p - prevP) >= 0.00005) {
+        const cssDrivesP = supportsCssScrollStage && !reducedMotion;
+        if (!cssDrivesP && Math.abs(p - prevP) >= 0.00005) {
           prevP = p;
           rootEl.style.setProperty("--p", p.toFixed(5));
         }

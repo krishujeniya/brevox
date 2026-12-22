@@ -25,11 +25,12 @@
   background: rgba(12, 12, 14, 0.85);
   color: rgba(255, 255, 255, 0.88);
   font-family: var(--font-mono);
-  font-size: 10.5px;
+  font-size: 0.65625rem;
   letter-spacing: 0.04em;
   cursor: pointer;
   pointer-events: auto;
-  transition: border-color 0.15s ease, color 0.15s ease, transform 0.15s ease;
+  transition: border-color 0.15s ease, color 0.15s ease, transform 0.15s var(--ease-out-expo);
+  transition-timing-function: ease, ease, var(--ease-spring);
 }
 
 .fd-motion-toggle:hover {
@@ -163,6 +164,7 @@
   height: 19.3548%; /* 120 / 620 */
   padding: 12px 10px 10px;
   border-radius: 14px;
+  corner-shape: squircle;
   border: 1px solid rgba(255, 255, 255, 0.14);
   background: linear-gradient(
     165deg,
@@ -176,9 +178,10 @@
   transform: translateZ(var(--z, 0px));
   transform-style: preserve-3d;
   transition:
-    transform 0.38s cubic-bezier(0.2, 0.8, 0.2, 1),
+    transform 0.34s var(--ease-out-expo),
     border-color 0.3s ease,
     box-shadow 0.3s ease;
+  transition-timing-function: var(--ease-spring), ease, ease;
   animation: fd-bob 7.5s ease-in-out infinite var(--d, 0s);
   cursor: pointer;
   text-align: left;
@@ -340,7 +343,7 @@
 .fd-name {
   font-family: var(--font-display);
   font-weight: 600;
-  font-size: 13px;
+  font-size: 0.8125rem;
   line-height: 1.15;
   color: #ffffff;
   letter-spacing: -0.01em;
@@ -348,7 +351,7 @@
 
 .fd-sub {
   font-family: var(--font-mono);
-  font-size: 8.5px;
+  font-size: 0.53125rem;
   line-height: 1.3;
   color: rgba(255, 255, 255, 0.52);
   overflow-wrap: anywhere;
@@ -373,11 +376,20 @@
   transform-origin: 50% 100%;
   transition:
     opacity 0.22s ease,
-    transform 0.3s cubic-bezier(0.2, 0.8, 0.2, 1),
+    transform 0.28s var(--ease-out-expo),
     visibility 0.22s;
+  transition-behavior: allow-discrete;
   pointer-events: none;
   z-index: 40;
   text-align: left;
+}
+
+@starting-style {
+  .fd-node:hover .fd-tip,
+  .fd-node:focus-visible .fd-tip,
+  .fd-node.is-open .fd-tip {
+    opacity: 0;
+  }
 }
 
 .fd-tip::after {
@@ -511,7 +523,7 @@
 .fd-tip-k {
   display: block;
   font-family: var(--font-mono);
-  font-size: 9.5px;
+  font-size: 0.59375rem;
   letter-spacing: 0.1em;
   text-transform: uppercase;
   color: var(--acc);
@@ -520,7 +532,7 @@
 
 .fd-tip-b {
   display: block;
-  font-size: 10px;
+  font-size: 0.625rem;
   line-height: 1.45;
   color: rgba(226, 232, 240, 0.88);
 }
@@ -535,7 +547,7 @@
 .fd-tip-chips i {
   font-family: var(--font-mono);
   font-style: normal;
-  font-size: 8px;
+  font-size: 0.5rem;
   letter-spacing: 0.04em;
   padding: 2px 6px;
   border-radius: 999px;
@@ -618,11 +630,11 @@
   }
 
   .fd-name {
-    font-size: 12px;
+    font-size: 0.75rem;
   }
 
   .fd-sub {
-    font-size: 8.5px;
+    font-size: 0.53125rem;
   }
 
   /* Anchor mobile tooltip to the fixed beat frame so edge cards never clip. */
@@ -669,7 +681,7 @@
   }
 
   .fd-tip-b {
-    font-size: 11px;
+    font-size: 0.6875rem;
   }
 }
 

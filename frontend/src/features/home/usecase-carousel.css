@@ -33,6 +33,9 @@
 .uc-track {
   display: flex;
   transform: translateX(calc(var(--uc-slide, 0) * -100%));
+}
+
+#copy-3.is-visible .uc-track {
   will-change: transform;
 }
 
@@ -61,6 +64,7 @@
   width: 100%;
   height: auto;
   border-radius: 16px;
+  corner-shape: squircle;
   border: 1px solid rgba(10, 14, 26, 0.18);
   box-shadow:
     0 24px 60px -20px rgba(8, 12, 24, 0.4),
@@ -92,7 +96,8 @@
     border-color 0.2s ease,
     background-color 0.2s ease,
     opacity 0.2s ease,
-    transform 0.2s ease;
+    transform 0.2s var(--ease-out-expo);
+  transition-timing-function: ease, ease, ease, var(--ease-spring);
 }
 
 .uc-arrow:disabled {
@@ -141,8 +146,9 @@
   touch-action: manipulation;
   transition:
     background-color 0.2s ease,
-    width 0.2s ease,
+    width 0.22s var(--ease-out-expo),
     transform 0.2s ease;
+  transition-timing-function: ease, var(--ease-spring), ease;
 }
 
 /* Non-color active cue (wider pill + high contrast, WCAG 1.4.1). */
