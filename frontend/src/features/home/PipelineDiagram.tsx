@@ -9,6 +9,8 @@ import {
   Keyboard,
   KeyRound,
   Layers,
+  Pause,
+  Play,
   Radio,
   RefreshCcw,
   Sparkles,
@@ -253,10 +255,17 @@ const WIRE_COLOR: Record<Wire["kind"], string> = {
 
 type PipelineDiagramProps = {
   svgRef?: React.RefObject<SVGSVGElement | null>;
+  motionPaused?: boolean;
+  onToggleMotion?: () => void;
 };
 
-export function PipelineDiagram({ svgRef }: PipelineDiagramProps) {
+export function PipelineDiagram({
+  svgRef,
+  motionPaused = false,
+  onToggleMotion,
+}: PipelineDiagramProps) {
   const [openId, setOpenId] = useState<string | null>(null);
+  const [dismissedId, setDismissedId] = useState<string | null>(null);
   const [reducedMotion, setReducedMotion] = useState(false);
   const rootRef = useRef<HTMLDivElement | null>(null);
 
@@ -269,14 +278,26 @@ export function PipelineDiagram({ svgRef }: PipelineDiagramProps) {
   }, []);
 
   useEffect(() => {
-    if (openId === null) return;
     const onPointerDown = (ev: PointerEvent) => {
-      if (rootRef.current && !rootRef.current.contains(ev.target as Node)) {
+      if (openId !== null && rootRef.current && !rootRef.current.contains(ev.target as Node)) {
         setOpenId(null);
       }
     };
     const onKeyDown = (ev: KeyboardEvent) => {
-      if (ev.key === "Escape") setOpenId(null);
+      if (ev.key !== "Escape") return;
+      if (openId !== null) {
+        setDismissedId(openId);
+        setOpenId(null);
+        return;
+      }
+      const activeEl = document.activeElement as HTMLElement | null;
+      const focusedNode = activeEl?.closest<HTMLElement>("[data-fd-node]");
+      if (focusedNode?.dataset.fdNode) {
+        setDismissedId(focusedNode.dataset.fdNode);
+      } else {
+        const hovered = rootRef.current?.querySelector<HTMLElement>("[data-fd-node]:hover");
+        if (hovered?.dataset.fdNode) setDismissedId(hovered.dataset.fdNode);
+      }
     };
     document.addEventListener("pointerdown", onPointerDown);
     document.addEventListener("keydown", onKeyDown);
@@ -288,6 +309,22 @@ export function PipelineDiagram({ svgRef }: PipelineDiagramProps) {
 
   return (
     <div className="flow-diagram" ref={rootRef}>
+      {!reducedMotion && onToggleMotion && (
+        <div className="fd-toolbar">
+          <button
+            type="button"
+            className="fd-motion-toggle"
+            onClick={onToggleMotion}
+          >
+            {motionPaused ? (
+              <Play size={12} aria-hidden />
+            ) : (
+              <Pause size={12} aria-hidden />
+            )}
+            <span>{motionPaused ? "Play motion" : "Pause motion"}</span>
+          </button>
+        </div>
+      )}
       <div className="fd">
         <div className="fd-scene">
           <div className="fd-glow" aria-hidden="true" />
@@ -359,13 +396,16 @@ export function PipelineDiagram({ svgRef }: PipelineDiagramProps) {
             <button
               key={n.id}
               type="button"
+              data-fd-node={n.id}
               className={`fd-node${n.sup ? " fd-node--sup" : ""}${
                 n.tipdown ? " fd-node--tipdown" : ""
               }${n.tipEdge === "left" ? " fd-node--tipleft" : ""}${
                 n.tipEdge === "right" ? " fd-node--tipright" : ""
               }${n.goal ? " fd-node--goal" : ""}${
                 n.id === "paste" ? " fd-node--end" : ""
-              }${openId === n.id ? " is-open" : ""}`}
+              }${openId === n.id ? " is-open" : ""}${
+                dismissedId === n.id ? " is-dismissed" : ""
+              }`}
               style={
                 {
                   "--lx": pct(n.x, VB_W),
@@ -379,7 +419,16 @@ export function PipelineDiagram({ svgRef }: PipelineDiagramProps) {
               }
               aria-label={`${n.name} — ${n.sub}`}
               aria-describedby={`fd-tip-${n.id}`}
-              onClick={() => setOpenId(openId === n.id ? null : n.id)}
+              onClick={() => {
+                setDismissedId(null);
+                setOpenId(openId === n.id ? null : n.id);
+              }}
+              onMouseLeave={() => {
+                if (dismissedId === n.id) setDismissedId(null);
+              }}
+              onBlur={() => {
+                if (dismissedId === n.id) setDismissedId(null);
+              }}
             >
               <span className="fd-ico-tile">
                 <n.icon className="fd-ico" size={30} strokeWidth={1.6} aria-hidden />

@@ -7,7 +7,7 @@ import { Check, Copy } from "lucide-react";
 import "@/app/original-stage.css";
 import { copyTextToClipboard } from "@/lib/clipboard";
 import { usePlatformTarget } from "@/lib/platform-download";
-import { LINKS, VERSION_LABEL } from "@/lib/site-data";
+import { LINKS, PROMPT_MODES, VERSION_LABEL } from "@/lib/site-data";
 import { PipelineDiagram } from "./PipelineDiagram";
 import { UC_SLIDE_COUNT, UseCaseCarousel } from "./UseCaseCarousel";
 
@@ -40,7 +40,6 @@ export function OriginalHome() {
   const target = usePlatformTarget();
 
   const rootRef = useRef<HTMLDivElement | null>(null);
-  const loaderRef = useRef<HTMLDivElement | null>(null);
   const headerRef = useRef<HTMLElement | null>(null);
   const railRef = useRef<HTMLElement | null>(null);
   const scrollTrackRef = useRef<HTMLDivElement | null>(null);
@@ -48,8 +47,11 @@ export function OriginalHome() {
   const footerWordmarkRef = useRef<HTMLDivElement | null>(null);
   const s1InteractiveRef = useRef<HTMLDivElement | null>(null);
   const ucRootRef = useRef<HTMLDivElement | null>(null);
+  const ucStatusRef = useRef<HTMLParagraphElement | null>(null);
   const pipelineSvgRef = useRef<SVGSVGElement | null>(null);
   const latestPRef = useRef(0);
+  const motionPausedRef = useRef(false);
+  const lastCopyMsgRef = useRef("");
 
   const sceneRefs = useRef<Array<HTMLElement | null>>([null, null, null, null, null]);
   const copyRefs = useRef<Array<HTMLElement | null>>([null, null, null, null]);
@@ -62,9 +64,41 @@ export function OriginalHome() {
 
   const jumpToRef = useRef<(pVal: number) => void>(() => {});
 
-  const [copied, setCopied] = useState(false);
+  const [copyState, setCopyState] = useState<"idle" | "copied" | "failed">("idle");
+  const [copyAnnouncement, setCopyAnnouncement] = useState("");
+  const [motionPaused, setMotionPaused] = useState(false);
   const copyTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const commandRef = useRef<string>(target.oneLineCommand);
+
+  useEffect(() => {
+    motionPausedRef.current = motionPaused;
+    rootRef.current?.toggleAttribute("data-motion-paused", motionPaused);
+    const svg = pipelineSvgRef.current;
+    if (svg) {
+      try {
+        if (motionPaused) svg.pauseAnimations?.();
+        else if (!document.hidden && copyRefs.current[0]?.classList.contains("is-visible")) {
+          svg.unpauseAnimations?.();
+        }
+      } catch {
+        // Ignore SVG SMIL pause errors in unsupported runtimes.
+      }
+    }
+  }, [motionPaused]);
+
+  const reportCopy = (ok: boolean) => {
+    setCopyState(ok ? "copied" : "failed");
+    let msg = ok ? "Copied install command" : "Copy failed";
+    if (msg === lastCopyMsgRef.current) msg += "\u00A0";
+    lastCopyMsgRef.current = msg;
+    setCopyAnnouncement("");
+    requestAnimationFrame(() => setCopyAnnouncement(msg));
+    if (copyTimerRef.current !== null) clearTimeout(copyTimerRef.current);
+    copyTimerRef.current = setTimeout(() => {
+      setCopyState("idle");
+      setCopyAnnouncement("");
+    }, 1800);
+  };
 
   useEffect(() => {
     commandRef.current = target.oneLineCommand;
@@ -73,10 +107,7 @@ export function OriginalHome() {
   useEffect(() => {
     const triggerCopy = async () => {
       const ok = await copyTextToClipboard(commandRef.current);
-      if (!ok) return;
-      setCopied(true);
-      if (copyTimerRef.current !== null) clearTimeout(copyTimerRef.current);
-      copyTimerRef.current = setTimeout(() => setCopied(false), 1800);
+      reportCopy(ok);
     };
 
     const onKeyDown = (ev: KeyboardEvent) => {
@@ -104,10 +135,7 @@ export function OriginalHome() {
 
   async function handleCopyCommand() {
     const ok = await copyTextToClipboard(commandRef.current);
-    if (!ok) return;
-    setCopied(true);
-    if (copyTimerRef.current !== null) clearTimeout(copyTimerRef.current);
-    copyTimerRef.current = setTimeout(() => setCopied(false), 1800);
+    reportCopy(ok);
   }
 
   useEffect(() => {
@@ -332,7 +360,9 @@ export function OriginalHome() {
       applyCopyBeatState(1, bandFade(p, 0.415, 0.45, 0.545, 0.578));
       applyCopyBeatState(2, bandFade(p, 0.655, 0.69, 0.765, 0.798));
       applyCopyBeatState(3, bandFade(p, 0.875, 0.91, null, null));
-      syncPipelineAnimations(document.hidden || reducedMotion || prevCopyVisible[0] !== true);
+      syncPipelineAnimations(
+        document.hidden || reducedMotion || motionPausedRef.current || prevCopyVisible[0] !== true,
+      );
 
       // Beat-3 carousel: scrub slides 1:1 with scroll across #copy-3's full-opacity plateau.
       latestPRef.current = p;
@@ -349,19 +379,33 @@ export function OriginalHome() {
         }
         const ucDotIdx = Math.round(ucSlide);
         if (ucDotIdx !== prevUcDotIdx) {
+          const isInitialSync = prevUcDotIdx === -1;
           prevUcDotIdx = ucDotIdx;
           ucRootRef.current.dataset.ucSlide = String(ucDotIdx);
+          const dots = ucRootRef.current.querySelectorAll<HTMLButtonElement>(".uc-dot");
+          dots.forEach((dot, idx) => {
+            if (idx === ucDotIdx) dot.setAttribute("aria-current", "true");
+            else dot.removeAttribute("aria-current");
+          });
           const prevBtn = ucRootRef.current.querySelector<HTMLButtonElement>(".uc-arrow--prev");
           const nextBtn = ucRootRef.current.querySelector<HTMLButtonElement>(".uc-arrow--next");
           const atStart = ucDotIdx <= 0;
           const atEnd = ucDotIdx >= UC_SLIDE_COUNT - 1;
           if (prevBtn) {
+            const hadFocus = document.activeElement === prevBtn;
             prevBtn.disabled = atStart;
             prevBtn.setAttribute("aria-disabled", String(atStart));
+            if (atStart && hadFocus && nextBtn) nextBtn.focus();
           }
           if (nextBtn) {
+            const hadFocus = document.activeElement === nextBtn;
             nextBtn.disabled = atEnd;
             nextBtn.setAttribute("aria-disabled", String(atEnd));
+            if (atEnd && hadFocus && prevBtn) prevBtn.focus();
+          }
+          if (!isInitialSync && ucStatusRef.current) {
+            const title = PROMPT_MODES[ucDotIdx]?.title ?? "";
+            ucStatusRef.current.textContent = `Slide ${ucDotIdx + 1} of ${UC_SLIDE_COUNT}${title ? `: ${title}` : ""}`;
           }
         }
         // Subtle vertical settle strictly outside [UC_P0, UC_P1] so selected slides stay at opacity 1.
@@ -637,22 +681,6 @@ export function OriginalHome() {
     currentP = targetP;
     render(currentP, 0, 0, false);
 
-    const releaseLoader = () => {
-      loaderRef.current?.classList.add("is-ready");
-    };
-
-    let loaderTimer: ReturnType<typeof setTimeout> | null = null;
-    if (document.fonts && document.fonts.ready) {
-      Promise.race([
-        document.fonts.ready,
-        new Promise<void>((r) => {
-          loaderTimer = setTimeout(r, 700);
-        }),
-      ]).then(releaseLoader);
-    } else {
-      loaderTimer = setTimeout(releaseLoader, 700);
-    }
-
     // Observe footer intersection to hide rail and flip header theme on short viewports.
     let footerRailObserver: IntersectionObserver | null = null;
     let footerHeaderObserver: IntersectionObserver | null = null;
@@ -685,7 +713,6 @@ export function OriginalHome() {
     return () => {
       disposed = true;
       cancelJump();
-      if (loaderTimer !== null) clearTimeout(loaderTimer);
       if (scrollIdleTimer !== null) clearTimeout(scrollIdleTimer);
       if (rafId !== null) cancelAnimationFrame(rafId);
       io?.disconnect();
@@ -727,7 +754,6 @@ export function OriginalHome() {
   return (
     <div ref={rootRef} className="original-stage-root">
       <noscript>
-        <style>{"#stage-loader{display:none}"}</style>
         <div
           style={{
             position: "fixed",
@@ -747,13 +773,6 @@ export function OriginalHome() {
           explore the site.
         </div>
       </noscript>
-      {/* Preload Curtain (z-index: 90) */}
-      <div id="stage-loader" ref={loaderRef} aria-hidden="true">
-        <span className="loader-mark">
-          <span className="loader-dot" />
-          BREVOX
-        </span>
-      </div>
 
       {/* Adaptive Sticky Header (z-index: 40) */}
       <header id="corner-header" ref={headerRef} className="is-light-scene">
@@ -767,7 +786,7 @@ export function OriginalHome() {
           />
           <span>BREVOX</span>
         </Link>
-        <nav className="hdr-nav" aria-label="Primary navigation">
+        <nav className="hdr-nav" aria-label="Primary">
           <Link className="hdr-link hdr-docs" href={LINKS.docs}>
             Docs
           </Link>
@@ -793,7 +812,7 @@ export function OriginalHome() {
       </header>
 
       {/* Minimalist Scene Scrubber Rail (z-index: 45) */}
-      <nav id="scene-rail" ref={railRef} className="is-light-scene" aria-label="Scene navigation">
+      <nav id="scene-rail" ref={railRef} className="is-light-scene" aria-label="Scenes">
         {[
           { p: 0, label: "01 Overview", aria: "Jump to Overview" },
           { p: 0.24, label: "02 Pipeline", aria: "Jump to Pipeline" },
@@ -846,20 +865,19 @@ export function OriginalHome() {
                 <div className="s1-desk-object">
                   <div ref={s1InteractiveRef} className="s1-interactive">
                     <div
-                      className={`brevox-single-bar${copied ? " is-copied" : ""}`}
+                      className={`brevox-single-bar${copyState === "copied" ? " is-copied" : ""}`}
                       role="group"
                       aria-label="One-line install command"
-                      title={`Click or press Ctrl+Shift+Space to copy (${target.commandLabel})`}
                     >
                       <button
                         type="button"
                         className="s1-bar-copy-icon"
                         onClick={handleCopyCommand}
-                        aria-label={copied ? "Copied install command" : "Copy install command"}
-                        aria-live="polite"
-                        data-copied={copied ? "true" : undefined}
+                        aria-label="Copy install command"
+                        data-copied={copyState === "copied" ? "true" : undefined}
+                        data-failed={copyState === "failed" ? "true" : undefined}
                       >
-                        {copied ? (
+                        {copyState === "copied" ? (
                           <Check className="h-4 w-4" aria-hidden="true" />
                         ) : (
                           <Copy className="h-4 w-4" aria-hidden="true" />
@@ -879,9 +897,16 @@ export function OriginalHome() {
                         aria-label={`Copy ${target.commandLabel} install command`}
                       >
                         <code className="s1-bar-cmd">
-                          {copied ? "Copied to clipboard!" : target.oneLineCommand}
+                          {copyState === "copied"
+                            ? "Copied to clipboard!"
+                            : copyState === "failed"
+                              ? "Copy failed — select and copy manually"
+                              : target.oneLineCommand}
                         </code>
                       </button>
+                      <span className="sr-only" role="status" aria-live="polite">
+                        {copyAnnouncement}
+                      </span>
                     </div>
                   </div>
                 </div>
@@ -975,8 +1000,7 @@ export function OriginalHome() {
       </div>
 
       {/* Copy Beats Stage (z-index: 25) */}
-      <main className="copy-stage" id="top">
-        <span id="main-content" className="sr-only" tabIndex={-1} />
+      <main className="copy-stage" id="main-content" tabIndex={-1}>
         {/* Beat 2: Two-Stage Gemini Pipeline (Dark) — diagram only */}
         <article
           className="copy-beat copy-split beat-dark"
@@ -985,7 +1009,11 @@ export function OriginalHome() {
             copyRefs.current[0] = el;
           }}
         >
-          <PipelineDiagram svgRef={pipelineSvgRef} />
+          <PipelineDiagram
+            svgRef={pipelineSvgRef}
+            motionPaused={motionPaused}
+            onToggleMotion={() => setMotionPaused((prev) => !prev)}
+          />
         </article>
 
         {/* Beat 3: Real-time Use-Case Screenshot Carousel (Light) */}
@@ -998,6 +1026,7 @@ export function OriginalHome() {
         >
           <UseCaseCarousel
             rootRef={ucRootRef}
+            statusRef={ucStatusRef}
             onDot={handleUcDot}
             onStep={handleUcStep}
           />
@@ -1136,7 +1165,7 @@ export function OriginalHome() {
             <div className="footer-tagline">
               © 2026 Brevox — Speak once. Get a perfect prompt.
             </div>
-            <nav className="footer-links" aria-label="Footer links">
+            <nav className="footer-links" aria-label="Footer">
               <Link href={LINKS.docs}>Docs</Link>
               <Link href={LINKS.gettingStarted}>Getting Started</Link>
               <Link href={LINKS.usage}>Usage</Link>

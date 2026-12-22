@@ -8,6 +8,39 @@
   min-width: 0;
 }
 
+.fd-toolbar {
+  display: flex;
+  justify-content: flex-end;
+  margin-bottom: 8px;
+}
+
+.fd-motion-toggle {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-height: 28px;
+  padding: 4px 11px;
+  border-radius: 999px;
+  border: 1px solid rgba(255, 255, 255, 0.2);
+  background: rgba(12, 12, 14, 0.85);
+  color: rgba(255, 255, 255, 0.88);
+  font-family: var(--font-mono);
+  font-size: 10.5px;
+  letter-spacing: 0.04em;
+  cursor: pointer;
+  pointer-events: auto;
+  transition: border-color 0.15s ease, color 0.15s ease, transform 0.15s ease;
+}
+
+.fd-motion-toggle:hover {
+  border-color: #ffffff;
+  color: #ffffff;
+}
+
+.fd-motion-toggle:active {
+  transform: scale(0.97);
+}
+
 .fd {
   position: relative;
   width: 100%;
@@ -211,7 +244,7 @@
   }
 }
 
-/* Pause all infinite loops when Beat 2 is hidden or tab is backgrounded. */
+/* Pause all infinite loops when Beat 2 is hidden, tab is backgrounded, or user pauses motion. */
 #copy-2:not(.is-visible) .fd-wire-main,
 #copy-2:not(.is-visible) .fd-wire-alt,
 #copy-2:not(.is-visible) .fd-wire-svc,
@@ -225,7 +258,14 @@
 .original-stage-root.is-doc-hidden .fd-wire-key,
 .original-stage-root.is-doc-hidden .fd-node,
 .original-stage-root.is-doc-hidden .fd-node::before,
-.original-stage-root.is-doc-hidden .fd-node--goal::after {
+.original-stage-root.is-doc-hidden .fd-node--goal::after,
+.original-stage-root[data-motion-paused="true"] .fd-wire-main,
+.original-stage-root[data-motion-paused="true"] .fd-wire-alt,
+.original-stage-root[data-motion-paused="true"] .fd-wire-svc,
+.original-stage-root[data-motion-paused="true"] .fd-wire-key,
+.original-stage-root[data-motion-paused="true"] .fd-node,
+.original-stage-root[data-motion-paused="true"] .fd-node::before,
+.original-stage-root[data-motion-paused="true"] .fd-node--goal::after {
   animation-play-state: paused;
 }
 
@@ -359,9 +399,31 @@
 .fd-node.is-open .fd-tip {
   opacity: 1;
   visibility: visible;
+  pointer-events: auto;
   backdrop-filter: blur(10px);
   -webkit-backdrop-filter: blur(10px);
   transform: translate(-50%, calc(-100% - 12px)) translateZ(140px);
+}
+
+/* Invisible hover bridge so moving the pointer onto the tooltip stays open (WCAG 1.4.13). */
+.fd-tip::before {
+  content: "";
+  position: absolute;
+  left: 0;
+  right: 0;
+  height: 16px;
+  top: 100%;
+}
+
+.fd-node--tipdown .fd-tip::before {
+  top: auto;
+  bottom: 100%;
+}
+
+.fd-node.is-dismissed .fd-tip {
+  opacity: 0 !important;
+  visibility: hidden !important;
+  pointer-events: none !important;
 }
 
 /* Edge-column nodes align tooltips inward so they never clip off-screen. */
