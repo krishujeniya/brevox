@@ -91,6 +91,13 @@ export async function mountWizard(): Promise<void> {
     void invoke("cancel_dictation").catch(() => undefined);
   }
 
+  const cleanupOnClose = () => {
+    if (testTimer) { window.clearInterval(testTimer); testTimer = null; }
+    if (unlistenTest) { unlistenTest(); unlistenTest = null; }
+  };
+  window.addEventListener("pagehide", cleanupOnClose, { once: true });
+  window.addEventListener("beforeunload", cleanupOnClose, { once: true });
+
   function render(): void {
     if (step === 0) {
       body.innerHTML = `

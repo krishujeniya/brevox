@@ -15,6 +15,10 @@ export async function mountPill(): Promise<void> {
   document.body.classList.add("pill-mode");
   document.body.innerHTML = `
     <button type="button" id="pill" class="phase-idle" aria-label="Toggle dictation" aria-pressed="false" title="Brevox — click to toggle, Esc to cancel">
+      <span class="pill-state pill-state--recording" aria-hidden="true"></span>
+      <span class="pill-state pill-state--processing" aria-hidden="true"></span>
+      <span class="pill-state pill-state--error" aria-hidden="true"></span>
+      <span class="pill-ring" aria-hidden="true"></span>
       ${MONOGRAM_B_SVG}
     </button>
     <span id="pill-sr" class="sr-only" role="status" aria-live="polite"></span>`;
@@ -31,6 +35,7 @@ export async function mountPill(): Promise<void> {
       window.clearTimeout(noticeTimer);
       noticeTimer = null;
     }
+    delete pill.dataset.notice;
     lastSnap = s;
     pill.className = `phase-${s.phase}`;
     pill.setAttribute("aria-pressed", s.phase === "recording" ? "true" : "false");
@@ -64,11 +69,14 @@ export async function mountPill(): Promise<void> {
       pill.title = n.message;
       pill.setAttribute("aria-label", n.message);
       sr.textContent = n.message;
-      pill.classList.add("phase-error");
+      // Replace phase class cleanly so recording/processing pulse stops during error notice.
+      pill.className = "phase-error";
+      pill.dataset.notice = "true";
       noticeTimer = window.setTimeout(() => {
         noticeTimer = null;
-        pill.classList.remove("phase-error");
+        delete pill.dataset.notice;
         if (lastSnap) render(lastSnap);
+        else pill.className = "phase-idle";
       }, 6000);
     });
   }
