@@ -344,12 +344,14 @@
   visibility: hidden;
 }
 
-/* Snap header & rail color immediately during fast scroll so contrast never lags behind scene flips. */
+/* Snap header, rail, and carousel control transitions during fast scroll so indicators never lag. */
 .original-stage-root.is-scrolling #corner-header,
 .original-stage-root.is-scrolling .hdr-cta,
 .original-stage-root.is-scrolling .hdr-pill-badge,
 .original-stage-root.is-scrolling #scene-rail,
-.original-stage-root.is-scrolling .rail-btn {
+.original-stage-root.is-scrolling .rail-btn,
+.original-stage-root.is-scrolling .uc-dot,
+.original-stage-root.is-scrolling .uc-arrow {
   transition-duration: 0ms;
 }
 

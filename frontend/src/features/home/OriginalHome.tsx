@@ -359,9 +359,10 @@ export function OriginalHome() {
         prevActiveIdx = activeIdx;
       }
 
-      // Keep all 5 scenes rasterized under normal motion to eliminate blank flashes on fast flicks;
-      // under reduced motion, switch strictly on non-overlapping boundaries.
-      setSceneActive(0, reducedMotion ? p < 0.125 : true);
+      // Scenes 2/4/5 stay off-screen via seam transforms so pre-warming avoids flashes.
+      // Scene 3 has no seam transform (it sits at z-index: 3 covering 1 & 2), so it must
+      // stay hidden until Wipe 2 closes (0.375) and hide again once Scene 4 covers it (0.652).
+      setSceneActive(0, p < (reducedMotion ? 0.125 : 0.162));
       const s1Inert = p >= 0.085;
       if (s1InteractiveRef.current && prevS1Inert !== s1Inert) {
         prevS1Inert = s1Inert;
@@ -376,13 +377,13 @@ export function OriginalHome() {
       }
 
       setWipeActive(0, w1Ref.current, !reducedMotion && p >= 0.088 && p <= 0.162);
-      setSceneActive(1, reducedMotion ? p >= 0.125 && p < 0.375 : true);
+      setSceneActive(1, reducedMotion ? p >= 0.125 && p < 0.375 : p < 0.375);
       setWipeActive(1, w2Ref.current, !reducedMotion && p >= 0.338 && p <= 0.412);
-      setSceneActive(2, reducedMotion ? p >= 0.375 && p < 0.615 : true);
+      setSceneActive(2, p >= 0.375 && p < (reducedMotion ? 0.615 : 0.652));
       setWipeActive(2, w3Ref.current, !reducedMotion && p >= 0.578 && p <= 0.652);
-      setSceneActive(3, reducedMotion ? p >= 0.615 && p < 0.835 : true);
+      setSceneActive(3, reducedMotion ? p >= 0.615 && p < 0.835 : p >= 0.375 && p < 0.872);
       setWipeActive(3, w4Ref.current, !reducedMotion && p >= 0.798 && p <= 0.872);
-      setSceneActive(4, reducedMotion ? p >= 0.835 : true);
+      setSceneActive(4, reducedMotion ? p >= 0.835 : p >= 0.652);
 
       applyCopyBeatState(0, bandFade(p, 0.165, 0.2, 0.305, 0.338));
       applyCopyBeatState(1, bandFade(p, 0.415, 0.45, 0.545, 0.578));
@@ -655,6 +656,10 @@ export function OriginalHome() {
         if (rafId !== null) {
           cancelAnimationFrame(rafId);
           rafId = null;
+        }
+        if (scrollRafId !== null) {
+          cancelAnimationFrame(scrollRafId);
+          scrollRafId = null;
         }
         lastTickMs = 0;
         setScrolling(false);
