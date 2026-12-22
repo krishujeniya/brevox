@@ -8,7 +8,8 @@
 .uc {
   position: relative;
   width: min(1060px, 100%);
-  height: 100%;
+  height: auto;
+  max-height: 100%;
   margin: 0 auto;
   display: flex;
   flex-direction: column;
@@ -19,6 +20,7 @@
 }
 
 .uc-viewport {
+  flex: 0 0 auto;
   width: 100%;
   overflow: hidden;
   padding: 6px 0 42px;
