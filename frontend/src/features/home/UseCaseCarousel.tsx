@@ -1,6 +1,6 @@
 "use client";
 
-import { useRef } from "react";
+import { useEffect, useRef } from "react";
 import { ChevronLeft, ChevronRight } from "lucide-react";
 import { PROMPT_MODES } from "@/lib/site-data";
 import "./usecase-carousel.css";
@@ -43,6 +43,38 @@ export function UseCaseCarousel({
   onStep,
 }: Props) {
   const swipeStartRef = useRef<{ x: number; y: number } | null>(null);
+
+  // Pre-decode all carousel bitmaps once during idle so fast scrolls never stall mid-beat.
+  useEffect(() => {
+    const track = trackRef?.current;
+    if (!track) return;
+    let cancelled = false;
+    const decodeSlides = () => {
+      if (cancelled) return;
+      const imgs = track.querySelectorAll<HTMLImageElement>("img");
+      for (const img of imgs) {
+        if (typeof img.decode === "function") {
+          void img.decode().catch(() => {});
+        }
+      }
+    };
+    const w = window as Window & {
+      requestIdleCallback?: (cb: () => void, opts?: { timeout: number }) => number;
+      cancelIdleCallback?: (id: number) => void;
+    };
+    if (typeof w.requestIdleCallback === "function") {
+      const id = w.requestIdleCallback(decodeSlides, { timeout: 1500 });
+      return () => {
+        cancelled = true;
+        w.cancelIdleCallback?.(id);
+      };
+    }
+    const timer = window.setTimeout(decodeSlides, 250);
+    return () => {
+      cancelled = true;
+      window.clearTimeout(timer);
+    };
+  }, [trackRef]);
 
   const handlePointerDown = (ev: React.PointerEvent<HTMLDivElement>) => {
     if (ev.pointerType !== "touch") return;

@@ -57,11 +57,8 @@
   width: 100%;
   height: auto;
   border-radius: 16px;
-  corner-shape: squircle;
-  border: 1px solid rgba(10, 14, 26, 0.18);
-  box-shadow:
-    0 24px 60px -20px rgba(8, 12, 24, 0.4),
-    0 0 0 1px rgba(255, 255, 255, 0.5) inset;
+  border: 1px solid rgba(10, 14, 26, 0.16);
+  box-shadow: 0 14px 32px -14px rgba(8, 12, 24, 0.34);
 }
 
 /* ---- controls ---- */
@@ -205,9 +202,7 @@
     width: 100%;
     height: auto;
     border-radius: 12px;
-    box-shadow:
-      0 14px 30px -14px rgba(8, 12, 24, 0.35),
-      0 0 0 1px rgba(255, 255, 255, 0.5) inset;
+    box-shadow: 0 12px 24px -12px rgba(8, 12, 24, 0.32);
   }
 
   .uc-progress {

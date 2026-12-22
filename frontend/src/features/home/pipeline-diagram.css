@@ -74,18 +74,15 @@
 
 .fd-floor {
   position: absolute;
-  left: -18%;
-  right: -18%;
-  bottom: -34%;
-  height: 78%;
-  transform: rotateX(61deg) translateZ(-170px);
-  transform-origin: 50% 100%;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  height: 46%;
   background-image:
-    linear-gradient(rgba(148, 178, 255, 0.09) 1px, transparent 1px),
-    linear-gradient(90deg, rgba(148, 178, 255, 0.09) 1px, transparent 1px);
-  background-size: 44px 44px;
-  -webkit-mask-image: linear-gradient(to top, rgba(0, 0, 0, 0.95) 18%, transparent 92%);
-  mask-image: linear-gradient(to top, rgba(0, 0, 0, 0.95) 18%, transparent 92%);
+    radial-gradient(ellipse 72% 85% at 50% 100%, rgba(148, 178, 255, 0.08) 0%, transparent 72%),
+    linear-gradient(to top, rgba(148, 178, 255, 0.06) 1px, transparent 1px),
+    linear-gradient(to right, rgba(148, 178, 255, 0.05) 1px, transparent 1px);
+  background-size: 100% 100%, 100% 34px, 44px 100%;
   pointer-events: none;
 }
 
@@ -116,33 +113,37 @@
   stroke: url(#fdg-main);
   stroke-width: 2.1;
   stroke-dasharray: 7 9;
-  animation: fd-dash 1.05s linear infinite;
+  animation: fd-wire-pulse 2.6s ease-in-out infinite;
 }
 
 .fd-wire-alt {
   stroke: #fbbf24;
   stroke-width: 2;
   stroke-dasharray: 6 10;
-  animation: fd-dash 1.7s linear infinite;
+  animation: fd-wire-pulse 3.4s ease-in-out infinite 0.5s;
 }
 
 .fd-wire-svc {
   stroke: #67e8f9;
   stroke-width: 1.7;
-  stroke-dasharray: 0.6 15.4;
-  animation: fd-dash 2.6s linear infinite;
+  stroke-dasharray: 2 10;
+  animation: fd-wire-pulse 4s ease-in-out infinite 0.9s;
 }
 
 .fd-wire-key {
   stroke: #e879f9;
   stroke-width: 1.7;
   stroke-dasharray: 4 12;
-  animation: fd-dash 2.2s linear infinite;
+  animation: fd-wire-pulse 3.6s ease-in-out infinite 1.2s;
 }
 
-@keyframes fd-dash {
-  to {
-    stroke-dashoffset: -32;
+@keyframes fd-wire-pulse {
+  0%,
+  100% {
+    opacity: 0.72;
+  }
+  50% {
+    opacity: 1;
   }
 }
 
@@ -160,7 +161,6 @@
   height: 19.3548%; /* 120 / 620 */
   padding: 12px 10px 10px;
   border-radius: 14px;
-  corner-shape: squircle;
   border: 1px solid rgba(255, 255, 255, 0.14);
   background: linear-gradient(
     165deg,
@@ -169,7 +169,7 @@
     rgba(0, 0, 0, 0.28)
   );
   box-shadow:
-    0 20px 42px -18px rgba(0, 0, 0, 0.85),
+    0 12px 26px -14px rgba(0, 0, 0, 0.7),
     inset 0 1px 0 rgba(255, 255, 255, 0.1);
   transform: translateZ(var(--z, 0px));
   transition:
@@ -242,18 +242,7 @@
   }
 }
 
-/* Pause all infinite loops and block hover churn while Beat 2 is hidden, scrolling, backgrounded, or paused. */
-#copy-2[data-scrolling="true"] .fd-node {
-  pointer-events: none;
-}
-
-#copy-2[data-scrolling="true"] .fd-wire-main,
-#copy-2[data-scrolling="true"] .fd-wire-alt,
-#copy-2[data-scrolling="true"] .fd-wire-svc,
-#copy-2[data-scrolling="true"] .fd-wire-key,
-#copy-2[data-scrolling="true"] .fd-node,
-#copy-2[data-scrolling="true"] .fd-node::before,
-#copy-2[data-scrolling="true"] .fd-node--goal::after,
+/* Pause all infinite loops when Beat 2 is hidden, tab is backgrounded, or user pauses motion. */
 #copy-2:not(.is-visible) .fd-wire-main,
 #copy-2:not(.is-visible) .fd-wire-alt,
 #copy-2:not(.is-visible) .fd-wire-svc,

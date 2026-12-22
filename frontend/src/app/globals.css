@@ -76,7 +76,6 @@
     background: var(--bg-light);
     color: var(--ink-dark);
     font-size-adjust: from-font;
-    overflow-x: clip;
     min-height: 100dvh;
   }
 
