@@ -32,7 +32,6 @@
   -webkit-font-smoothing: antialiased;
   -moz-osx-font-smoothing: grayscale;
   scroll-behavior: auto;
-  overflow-x: clip;
   min-height: 100dvh;
 }
 
@@ -491,7 +490,6 @@
 
 #scene-1:not(.is-active) .pill-wave span,
 .s1-interactive.is-inert .pill-wave span,
-.pill-wave[data-scrolling="true"] span,
 .original-stage-root.is-doc-hidden .pill-wave span,
 .original-stage-root[data-motion-paused="true"] .pill-wave span {
   animation-play-state: paused;
@@ -1139,7 +1137,6 @@
   background: #0b0b0b;
   border: 1px solid var(--line-dark);
   border-radius: 16px;
-  corner-shape: squircle;
   padding: 14px;
   box-shadow: 0 12px 28px -8px rgba(0, 0, 0, 0.45);
 }
@@ -1305,9 +1302,6 @@
 .footer-wordmark:not(.in-view) .footer-float-1,
 .footer-wordmark:not(.in-view) .footer-float-2,
 .footer-wordmark:not(.in-view) .footer-float-3,
-.footer-wordmark[data-scrolling="true"] .footer-float-1,
-.footer-wordmark[data-scrolling="true"] .footer-float-2,
-.footer-wordmark[data-scrolling="true"] .footer-float-3,
 .original-stage-root.is-doc-hidden .footer-float-1,
 .original-stage-root.is-doc-hidden .footer-float-2,
 .original-stage-root.is-doc-hidden .footer-float-3,
@@ -1359,6 +1353,377 @@
   .footer-links { gap: 8px 24px; }
   .footer-banner { padding: 24px 0; }
   .footer-bottom { padding-top: 24px; }
+}
+
+/* =====================================================================
+   COMPOSITOR SCROLL-DRIVEN STAGE (Chrome 115+, Brave, Edge, Safari 26+, Firefox 159+)
+   Direct transform/translate + opacity keyframes on a single named view-timeline.
+   Zero inherited custom properties, zero per-frame JS, zero will-change thrash.
+   ===================================================================== */
+@media (prefers-reduced-motion: no-preference) {
+  @supports ((animation-timeline: view()) and (animation-range: contain 0% contain 100%)) {
+    .original-stage-root[data-sda="css"],
+    .original-stage-root:not([data-sda="js"]) {
+      timeline-scope: --stage-tl;
+    }
+
+    .original-stage-root:not([data-sda="js"]) #scroll-track {
+      view-timeline: --stage-tl block;
+    }
+
+    /* Keep scenes, wipes, and beats laid out at opacity 0 — zero JS visibility flip flashes. */
+    .original-stage-root:not([data-sda="js"]) .scene,
+    .original-stage-root:not([data-sda="js"]) .copy-beat {
+      visibility: visible;
+    }
+
+    .original-stage-root:not([data-sda="js"]) #scene-2,
+    .original-stage-root:not([data-sda="js"]) #scene-2 > .scene-content,
+    .original-stage-root:not([data-sda="js"]) #scene-4,
+    .original-stage-root:not([data-sda="js"]) #scene-4 > .scene-content,
+    .original-stage-root:not([data-sda="js"]) #scene-5,
+    .original-stage-root:not([data-sda="js"]) #scene-5 > .scene-content,
+    .original-stage-root:not([data-sda="js"]) .wipe-door-left,
+    .original-stage-root:not([data-sda="js"]) .wipe-door-right,
+    .original-stage-root:not([data-sda="js"]) .uc-track {
+      transform: none;
+    }
+
+    .original-stage-root:not([data-sda="js"]) .wipe-pier,
+    .original-stage-root:not([data-sda="js"]) .wipe-mullion {
+      transform: translateX(-50%);
+    }
+
+    .original-stage-root:not([data-sda="js"]) .wipe-slab {
+      transform: translateY(-50%);
+    }
+
+    .original-stage-root:not([data-sda="js"]) #corner-header {
+      animation: sda-header auto linear both;
+      animation-timeline: --stage-tl;
+      animation-range: contain 0% contain 100%;
+    }
+
+    .original-stage-root:not([data-sda="js"]) #scene-1 {
+      animation: sda-s1 auto linear both;
+      animation-timeline: --stage-tl;
+      animation-range: contain 0% contain 100%;
+    }
+
+    .original-stage-root:not([data-sda="js"]) #cover-title {
+      animation: sda-s1-title auto linear both;
+      animation-timeline: --stage-tl;
+      animation-range: contain 0% contain 100%;
+    }
+
+    .original-stage-root:not([data-sda="js"]) #scene-1 > .layer.z-mid {
+      animation: sda-s1-mid auto linear both;
+      animation-timeline: --stage-tl;
+      animation-range: contain 0% contain 100%;
+    }
+
+    .original-stage-root:not([data-sda="js"]) #wipe-1 {
+      animation: sda-wipe-1 auto linear both;
+      animation-timeline: --stage-tl;
+      animation-range: contain 0% contain 100%;
+    }
+
+    .original-stage-root:not([data-sda="js"]) .wipe-pier {
+      animation: sda-pier auto linear both;
+      animation-timeline: --stage-tl;
+      animation-range: contain 0% contain 100%;
+    }
+
+    .original-stage-root:not([data-sda="js"]) #scene-2 {
+      animation: sda-s2 auto linear both;
+      animation-timeline: --stage-tl;
+      animation-range: contain 0% contain 100%;
+    }
+
+    .original-stage-root:not([data-sda="js"]) #scene-2 > .scene-content {
+      animation: sda-s2-inner auto linear both;
+      animation-timeline: --stage-tl;
+      animation-range: contain 0% contain 100%;
+    }
+
+    .original-stage-root:not([data-sda="js"]) .edge-bar-s2-l {
+      animation: sda-s2-edge-l auto linear both;
+      animation-timeline: --stage-tl;
+      animation-range: contain 0% contain 100%;
+    }
+
+    .original-stage-root:not([data-sda="js"]) .edge-bar-s2-r {
+      animation: sda-s2-edge-r auto linear both;
+      animation-timeline: --stage-tl;
+      animation-range: contain 0% contain 100%;
+    }
+
+    .original-stage-root:not([data-sda="js"]) #wipe-2 {
+      animation: sda-wipe-2 auto linear both;
+      animation-timeline: --stage-tl;
+      animation-range: contain 0% contain 100%;
+    }
+
+    .original-stage-root:not([data-sda="js"]) .wipe-door-left {
+      animation: sda-door-l auto linear both;
+      animation-timeline: --stage-tl;
+      animation-range: contain 0% contain 100%;
+    }
+
+    .original-stage-root:not([data-sda="js"]) .wipe-door-right {
+      animation: sda-door-r auto linear both;
+      animation-timeline: --stage-tl;
+      animation-range: contain 0% contain 100%;
+    }
+
+    .original-stage-root:not([data-sda="js"]) #scene-3 {
+      animation: sda-s3 auto linear both;
+      animation-timeline: --stage-tl;
+      animation-range: contain 0% contain 100%;
+    }
+
+    .original-stage-root:not([data-sda="js"]) #wipe-3 {
+      animation: sda-wipe-3 auto linear both;
+      animation-timeline: --stage-tl;
+      animation-range: contain 0% contain 100%;
+    }
+
+    .original-stage-root:not([data-sda="js"]) .wipe-slab {
+      animation: sda-slab auto linear both;
+      animation-timeline: --stage-tl;
+      animation-range: contain 0% contain 100%;
+    }
+
+    .original-stage-root:not([data-sda="js"]) #scene-4 {
+      animation: sda-s4 auto linear both;
+      animation-timeline: --stage-tl;
+      animation-range: contain 0% contain 100%;
+    }
+
+    .original-stage-root:not([data-sda="js"]) #scene-4 > .scene-content {
+      animation: sda-s4-inner auto linear both;
+      animation-timeline: --stage-tl;
+      animation-range: contain 0% contain 100%;
+    }
+
+    .original-stage-root:not([data-sda="js"]) #wipe-4 {
+      animation: sda-wipe-4 auto linear both;
+      animation-timeline: --stage-tl;
+      animation-range: contain 0% contain 100%;
+    }
+
+    .original-stage-root:not([data-sda="js"]) .wipe-mullion {
+      animation: sda-mullion auto linear both;
+      animation-timeline: --stage-tl;
+      animation-range: contain 0% contain 100%;
+    }
+
+    .original-stage-root:not([data-sda="js"]) #scene-5 {
+      animation: sda-s5 auto linear both;
+      animation-timeline: --stage-tl;
+      animation-range: contain 0% contain 100%;
+    }
+
+    .original-stage-root:not([data-sda="js"]) #scene-5 > .scene-content {
+      animation: sda-s5-inner auto linear both;
+      animation-timeline: --stage-tl;
+      animation-range: contain 0% contain 100%;
+    }
+
+    .original-stage-root:not([data-sda="js"]) #copy-2 {
+      animation: sda-copy-2 auto linear both;
+      animation-timeline: --stage-tl;
+      animation-range: contain 0% contain 100%;
+    }
+
+    .original-stage-root:not([data-sda="js"]) #copy-3 {
+      animation: sda-copy-3 auto linear both;
+      animation-timeline: --stage-tl;
+      animation-range: contain 0% contain 100%;
+    }
+
+    .original-stage-root:not([data-sda="js"]) #copy-4 {
+      animation: sda-copy-4 auto linear both;
+      animation-timeline: --stage-tl;
+      animation-range: contain 0% contain 100%;
+    }
+
+    .original-stage-root:not([data-sda="js"]) #copy-5 {
+      animation: sda-copy-5 auto linear both;
+      animation-timeline: --stage-tl;
+      animation-range: contain 0% contain 100%;
+    }
+
+    .original-stage-root:not([data-sda="js"]) .uc-track {
+      animation: sda-uc-track auto linear both;
+      animation-timeline: --stage-tl;
+      animation-range: contain 0% contain 100%;
+    }
+
+    .original-stage-root:not([data-sda="js"]) .uc-progress i {
+      animation: sda-uc-progress auto linear both;
+      animation-timeline: --stage-tl;
+      animation-range: contain 0% contain 100%;
+    }
+  }
+}
+
+@keyframes sda-header {
+  0%, 4% { opacity: 0; animation-timing-function: cubic-bezier(0.37, 0, 0.63, 1); }
+  8.5%, 100% { opacity: 1; }
+}
+
+@keyframes sda-s1 {
+  0%, 16.19% { opacity: 1; }
+  16.2%, 100% { opacity: 0; }
+}
+
+@keyframes sda-s1-title {
+  0% { opacity: 1; translate: 0 0%; animation-timing-function: cubic-bezier(0.37, 0, 0.63, 1); }
+  4.5% { opacity: 1; translate: 0 -5.1%; animation-timing-function: cubic-bezier(0.37, 0, 0.63, 1); }
+  8.8%, 100% { opacity: 0; translate: 0 -10%; }
+}
+
+@keyframes sda-s1-mid {
+  0% { opacity: 1; translate: 0 0px; }
+  4.5% { opacity: 1; translate: 0 -3.9px; animation-timing-function: cubic-bezier(0.37, 0, 0.63, 1); }
+  8.8% { opacity: 0; translate: 0 -7.7px; }
+  16%, 100% { opacity: 0; translate: 0 -14px; }
+}
+
+@keyframes sda-wipe-1 {
+  0%, 8.79% { opacity: 0; }
+  8.8%, 16.2% { opacity: 1; }
+  16.21%, 100% { opacity: 0; }
+}
+
+@keyframes sda-pier {
+  0%, 9% { translate: 68vw 0; animation-timing-function: cubic-bezier(0.37, 0, 0.63, 1); }
+  16%, 100% { translate: -68vw 0; }
+}
+
+@keyframes sda-s2 {
+  0%, 8.99% { opacity: 0; translate: 100% 0; }
+  9%, 9.6% { opacity: 1; translate: 100% 0; animation-timing-function: cubic-bezier(0.37, 0, 0.63, 1); }
+  15.4%, 37.49% { opacity: 1; translate: 0% 0; }
+  37.5%, 100% { opacity: 0; translate: 0% 0; }
+}
+
+@keyframes sda-s2-inner {
+  0%, 9.6% { translate: -100% 0; animation-timing-function: cubic-bezier(0.37, 0, 0.63, 1); }
+  15.4%, 100% { translate: 0% 0; }
+}
+
+@keyframes sda-s2-edge-l {
+  0%, 9% { translate: 0 0; }
+  37.5%, 100% { translate: -10.5vw 0; }
+}
+
+@keyframes sda-s2-edge-r {
+  0%, 9% { translate: 0 0; }
+  37.5%, 100% { translate: 10.5vw 0; }
+}
+
+@keyframes sda-wipe-2 {
+  0%, 33.79% { opacity: 0; }
+  33.8%, 41.2% { opacity: 1; }
+  41.21%, 100% { opacity: 0; }
+}
+
+@keyframes sda-door-l {
+  0%, 34% { translate: -102% 0; animation-timing-function: cubic-bezier(0.37, 0, 0.63, 1); }
+  36.8%, 38.2% { translate: 0% 0; animation-timing-function: cubic-bezier(0.37, 0, 0.63, 1); }
+  41%, 100% { translate: -102% 0; }
+}
+
+@keyframes sda-door-r {
+  0%, 34% { translate: 102% 0; animation-timing-function: cubic-bezier(0.37, 0, 0.63, 1); }
+  36.8%, 38.2% { translate: 0% 0; animation-timing-function: cubic-bezier(0.37, 0, 0.63, 1); }
+  41%, 100% { translate: 102% 0; }
+}
+
+@keyframes sda-s3 {
+  0%, 37.49% { opacity: 0; }
+  37.5%, 65.19% { opacity: 1; }
+  65.2%, 100% { opacity: 0; }
+}
+
+@keyframes sda-wipe-3 {
+  0%, 57.79% { opacity: 0; }
+  57.8%, 65.2% { opacity: 1; }
+  65.21%, 100% { opacity: 0; }
+}
+
+@keyframes sda-slab {
+  0%, 58% { translate: 0 68svh; animation-timing-function: cubic-bezier(0.37, 0, 0.63, 1); }
+  65%, 100% { translate: 0 -68svh; }
+}
+
+@keyframes sda-s4 {
+  0%, 57.99% { opacity: 0; translate: 0 100%; }
+  58%, 58.6% { opacity: 1; translate: 0 100%; animation-timing-function: cubic-bezier(0.37, 0, 0.63, 1); }
+  64.4%, 87.19% { opacity: 1; translate: 0 0%; }
+  87.2%, 100% { opacity: 0; translate: 0 0%; }
+}
+
+@keyframes sda-s4-inner {
+  0%, 58.6% { translate: 0 -100%; animation-timing-function: cubic-bezier(0.37, 0, 0.63, 1); }
+  64.4%, 100% { translate: 0 0%; }
+}
+
+@keyframes sda-wipe-4 {
+  0%, 79.79% { opacity: 0; }
+  79.8%, 87.2% { opacity: 1; }
+  87.21%, 100% { opacity: 0; }
+}
+
+@keyframes sda-mullion {
+  0%, 80% { translate: -68vw 0; animation-timing-function: cubic-bezier(0.37, 0, 0.63, 1); }
+  87%, 100% { translate: 68vw 0; }
+}
+
+@keyframes sda-s5 {
+  0%, 79.99% { opacity: 0; translate: -100% 0; }
+  80%, 80.6% { opacity: 1; translate: -100% 0; animation-timing-function: cubic-bezier(0.37, 0, 0.63, 1); }
+  86.4%, 100% { opacity: 1; translate: 0% 0; }
+}
+
+@keyframes sda-s5-inner {
+  0%, 80.6% { translate: 100% 0; animation-timing-function: cubic-bezier(0.37, 0, 0.63, 1); }
+  86.4%, 100% { translate: 0% 0; }
+}
+
+@keyframes sda-copy-2 {
+  0%, 16.5% { opacity: 0; translate: 0 18px; animation-timing-function: cubic-bezier(0.37, 0, 0.63, 1); }
+  20%, 30.5% { opacity: 1; translate: 0 0px; animation-timing-function: cubic-bezier(0.37, 0, 0.63, 1); }
+  33.8%, 100% { opacity: 0; translate: 0 18px; }
+}
+
+@keyframes sda-copy-3 {
+  0%, 41.5% { opacity: 0; translate: 0 18px; animation-timing-function: cubic-bezier(0.37, 0, 0.63, 1); }
+  45%, 54.5% { opacity: 1; translate: 0 0px; animation-timing-function: cubic-bezier(0.37, 0, 0.63, 1); }
+  57.8%, 100% { opacity: 0; translate: 0 18px; }
+}
+
+@keyframes sda-copy-4 {
+  0%, 65.5% { opacity: 0; translate: 0 18px; animation-timing-function: cubic-bezier(0.37, 0, 0.63, 1); }
+  69%, 76.5% { opacity: 1; translate: 0 0px; animation-timing-function: cubic-bezier(0.37, 0, 0.63, 1); }
+  79.8%, 100% { opacity: 0; translate: 0 18px; }
+}
+
+@keyframes sda-copy-5 {
+  0%, 87.5% { opacity: 0; translate: 0 18px; animation-timing-function: cubic-bezier(0.37, 0, 0.63, 1); }
+  91%, 100% { opacity: 1; translate: 0 0px; }
+}
+
+@keyframes sda-uc-track {
+  0%, 45.2% { translate: 0% 0; }
+  54.2%, 100% { translate: -300% 0; }
+}
+
+@keyframes sda-uc-progress {
+  0%, 45.2% { transform: scaleX(0); }
+  54.2%, 100% { transform: scaleX(1); }
 }
 
 @media (prefers-reduced-motion: reduce) {

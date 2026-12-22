@@ -177,10 +177,22 @@ export function OriginalHome() {
     const lgMq = window.matchMedia("(min-width: 960px)");
     let isMd = mdMq.matches;
     let isLg = lgMq.matches;
+    const supportsCssSda =
+      typeof CSS !== "undefined" &&
+      typeof CSS.supports === "function" &&
+      CSS.supports("(animation-timeline: view()) and (animation-range: contain 0% contain 100%)");
+    let useCssSda = supportsCssSda && !reducedMotion;
+
+    const syncSdaMode = () => {
+      useCssSda = supportsCssSda && !reducedMotion;
+      const mode = reducedMotion ? "reduced" : useCssSda ? "css" : "js";
+      rootRef.current?.setAttribute("data-sda", mode);
+    };
+    syncSdaMode();
 
     const PTR_K = 14;
     const PTR_EPS = 0.008;
-    const SCROLL_IDLE_MS = 150;
+    const SCROLL_IDLE_MS = 180;
     const JUMP_DURATION_MS = 480;
     const hasScrollEnd = "onscrollend" in window;
 
@@ -209,17 +221,14 @@ export function OriginalHome() {
       }
     };
 
-    // Toggle data-scrolling only on the 6 lightweight widgets (zero root subtree selector thrash).
+    // Toggle data-scrolling only on indicator controls so transitions snap without freezing animations.
     const setScrolling = (next: boolean) => {
       if (isScrolling === next) return;
       isScrolling = next;
       const targets: Array<HTMLElement | null> = [
         headerRef.current,
         railRef.current,
-        copyRefs.current[0],
         ucControlsRef.current,
-        pillWaveRef.current,
-        footerWordmarkRef.current,
       ];
       for (const el of targets) {
         if (!el) continue;
@@ -245,10 +254,9 @@ export function OriginalHome() {
     };
     updateTrackMetrics(true);
 
-    // Direct inline style helpers with WeakMap string/number caching (zero redundant writes).
+    // Direct inline style helpers with WeakMap dedupe (zero dynamic will-change thrashing).
     const lastTransform = new WeakMap<Element, string>();
     const lastOpacity = new WeakMap<Element, string>();
-    const lastWillChange = new WeakMap<Element, string>();
 
     const setTransform = (el: HTMLElement | null, value: string) => {
       if (!el || lastTransform.get(el) === value) return;
@@ -264,10 +272,43 @@ export function OriginalHome() {
       el.style.opacity = str;
     };
 
-    const setWillChange = (el: HTMLElement | null, value: string) => {
-      if (!el || lastWillChange.get(el) === value) return;
-      lastWillChange.set(el, value);
-      el.style.willChange = value;
+    const clearInlineMotionStyles = () => {
+      const els: Array<HTMLElement | null> = [
+        headerRef.current,
+        s1WallRef.current,
+        s1TitleRef.current,
+        s1MidRef.current,
+        s2RoomRef.current,
+        s2EdgeLRef.current,
+        s2EdgeRRef.current,
+        s3WallRef.current,
+        s3EdgeRRef.current,
+        s4RoomRef.current,
+        s4EdgeLRef.current,
+        s5TerraceRef.current,
+        s5PlinthRef.current,
+        s2ContentRef.current,
+        s4ContentRef.current,
+        s5ContentRef.current,
+        w1PierRef.current,
+        w2DoorLRef.current,
+        w2DoorRRef.current,
+        w3SlabRef.current,
+        w4MullionRef.current,
+        ucTrackRef.current,
+        ucProgressBarRef.current,
+        ucViewportRef.current,
+        fdRef.current,
+        ...sceneRefs.current,
+        ...copyRefs.current,
+      ];
+      for (const el of els) {
+        if (!el) continue;
+        el.style.transform = "";
+        el.style.opacity = "";
+        lastTransform.delete(el);
+        lastOpacity.delete(el);
+      }
     };
 
     // Cache carousel DOM nodes once on mount to avoid querySelector calls during scroll.
@@ -330,7 +371,7 @@ export function OriginalHome() {
       el.classList.toggle("is-active", active);
     };
 
-    const applyCopyBeatState = (index: number, opacity: number) => {
+    const applyCopyBeatDiscrete = (index: number, opacity: number) => {
       const el = copyRefs.current[index];
       if (!el) return;
       const isVisible = opacity > 0.004;
@@ -339,23 +380,19 @@ export function OriginalHome() {
         el.classList.toggle("is-visible", isVisible);
       }
 
-      if (isVisible) {
-        const isCenter = index === 3;
-        const motion = reducedMotion ? 0 : 1;
-        const yPx = (1 - opacity) * 22 * motion;
-        const scale = isLg ? 1 - motion * 0.015 * (1 - opacity) : 1;
-        const baseX = isCenter && isMd ? -50 : 0;
-        const baseY = (isCenter && isMd) || isLg ? -50 : 0;
-        const prefix = baseX !== 0 || baseY !== 0 ? `translate(${baseX}%,${baseY}%) ` : "";
-        setOpacity(el, opacity);
-        setTransform(
-          el,
-          `${prefix}translate3d(0,${yPx.toFixed(2)}px,0) scale(${scale.toFixed(4)})`,
-        );
-        setWillChange(el, isScrolling ? "opacity, transform" : "");
-      } else {
-        setOpacity(el, 0);
-        setWillChange(el, "");
+      if (!useCssSda) {
+        if (isVisible) {
+          const isCenter = index === 3;
+          const motion = reducedMotion ? 0 : 1;
+          const yPx = (1 - opacity) * 18 * motion;
+          const baseX = isCenter && isMd ? -50 : 0;
+          const baseY = (isCenter && isMd) || isLg ? -50 : 0;
+          const prefix = baseX !== 0 || baseY !== 0 ? `translate(${baseX}%,${baseY}%) ` : "";
+          setOpacity(el, opacity);
+          setTransform(el, `${prefix}translate3d(0,${yPx.toFixed(2)}px,0)`);
+        } else {
+          setOpacity(el, 0);
+        }
       }
 
       const interactive = opacity > 0.45;
@@ -372,26 +409,51 @@ export function OriginalHome() {
       }
     };
 
-    const releaseWillChange = () => {
-      const els: Array<HTMLElement | null> = [
-        sceneRefs.current[1],
-        sceneRefs.current[3],
-        sceneRefs.current[4],
-        s2ContentRef.current,
-        s4ContentRef.current,
-        s5ContentRef.current,
-        w1PierRef.current,
-        w2DoorLRef.current,
-        w2DoorRRef.current,
-        w3SlabRef.current,
-        w4MullionRef.current,
-        ucTrackRef.current,
-        ...copyRefs.current,
-      ];
-      for (const el of els) setWillChange(el, "");
+    const renderPointerParallax = (p: number, px: number, py: number) => {
+      if (reducedMotion || isCoarsePointer) {
+        activePtrX = 0;
+        activePtrY = 0;
+        return;
+      }
+      activePtrX = px;
+      activePtrY = py;
+      const dx = activePtrX * 14;
+      const dy = activePtrY * 10;
+
+      if (p < 0.162) {
+        setTransform(s1WallRef.current, `translate3d(${(dx * 0.35).toFixed(2)}px,${(dy * 0.25).toFixed(2)}px,0)`);
+        setTransform(
+          s1TitleRef.current,
+          `translate(-50%,-50%) translate3d(${(dx * 0.5).toFixed(2)}px,${(dy * 0.32).toFixed(2)}px,0)`,
+        );
+        setTransform(
+          s1MidRef.current,
+          `translate3d(${(dx * 0.65).toFixed(2)}px,${(dy * 0.35).toFixed(2)}px,0)`,
+        );
+      }
+      if (p < 0.375) {
+        setTransform(s2RoomRef.current, `translate3d(${(dx * 0.35).toFixed(2)}px,${(dy * 0.25).toFixed(2)}px,0)`);
+        setTransform(s2EdgeLRef.current, `translate3d(${(-dx).toFixed(2)}px,${(-dy * 0.45).toFixed(2)}px,0)`);
+        setTransform(s2EdgeRRef.current, `translate3d(${dx.toFixed(2)}px,${(-dy * 0.45).toFixed(2)}px,0)`);
+      }
+      if (p >= 0.375 && p < 0.652) {
+        setTransform(s3WallRef.current, `translate3d(${(dx * 0.3).toFixed(2)}px,${(dy * 0.2).toFixed(2)}px,0)`);
+        setTransform(s3EdgeRRef.current, `translate3d(${(-dx).toFixed(2)}px,${(-dy * 0.45).toFixed(2)}px,0)`);
+      }
+      if (p >= 0.578 && p < 0.872) {
+        setTransform(s4RoomRef.current, `translate3d(${(dx * 0.35).toFixed(2)}px,${(dy * 0.25).toFixed(2)}px,0)`);
+        setTransform(s4EdgeLRef.current, `translate3d(${(-dx).toFixed(2)}px,${(-dy * 0.45).toFixed(2)}px,0)`);
+      }
+      if (p >= 0.798) {
+        setTransform(s5TerraceRef.current, `translate3d(${(dx * 0.3).toFixed(2)}px,${(dy * 0.2).toFixed(2)}px,0)`);
+        setTransform(s5PlinthRef.current, `translate3d(${(dx * 0.65).toFixed(2)}px,${(dy * 0.35).toFixed(2)}px,0)`);
+      }
+      if (prevCopyVisible[0] === true && isLg) {
+        setTransform(fdRef.current, `translate3d(${(dx * 0.22).toFixed(2)}px,${(dy * 0.14).toFixed(2)}px,0)`);
+      }
     };
 
-    // Time/space: O(active) direct inline transform/opacity writes — zero inherited @property cascade.
+    // Time/space: O(boundaries) on CSS SDA fast path; O(active) on legacy fallback.
     const render = (p: number, scrollY: number, px: number, py: number, allowPointerWrite: boolean) => {
       if (allowPointerWrite && !reducedMotion && !isCoarsePointer) {
         activePtrX = px;
@@ -400,15 +462,10 @@ export function OriginalHome() {
         activePtrX = 0;
         activePtrY = 0;
       }
-      const dx = activePtrX * 14;
-      const dy = activePtrY * 10;
-      const motion = reducedMotion ? 0 : 1;
-      const scaleMotion = reducedMotion || isCoarsePointer ? 0 : 1;
-      const vw = lastStableWidth;
-      const svh = stableViewportH;
-
       const hdrAlpha = smoothstep(0.04, 0.085, p);
-      setOpacity(headerRef.current, hdrAlpha);
+      if (!useCssSda) {
+        setOpacity(headerRef.current, hdrAlpha);
+      }
       const hdrVisible = hdrAlpha > 0.05;
       if (headerRef.current && prevHdrVisible !== hdrVisible) {
         prevHdrVisible = hdrVisible;
@@ -422,10 +479,9 @@ export function OriginalHome() {
         }
       }
 
-      // Synchronous footer overlap flags (zero async IntersectionObserver frame lag on fast drags).
       const footerPastY = scrollY - trackMaxScroll;
-      const footerCoversRail = footerPastY >= svh * 0.35;
-      const footerAtHeader = footerPastY >= svh - 72;
+      const footerCoversRail = footerPastY >= stableViewportH * 0.35;
+      const footerAtHeader = footerPastY >= stableViewportH - 72;
       if (railRef.current && prevRailCovered !== footerCoversRail) {
         prevRailCovered = footerCoversRail;
         railRef.current.classList.toggle("is-footer-covered", footerCoversRail);
@@ -460,37 +516,8 @@ export function OriginalHome() {
         prevActiveIdx = activeIdx;
       }
 
-      // Scene visibility windows keep Scene 3 hidden outside [0.375, 0.652) since it has no seam transform.
       const s0Active = p < (reducedMotion ? 0.125 : 0.162);
-      const s1Active = reducedMotion ? p >= 0.125 && p < 0.375 : p < 0.375;
-      const s2Active = p >= 0.375 && p < (reducedMotion ? 0.615 : 0.652);
-      const s3Active = reducedMotion ? p >= 0.615 && p < 0.835 : p >= 0.375 && p < 0.872;
-      const s4Active = reducedMotion ? p >= 0.835 : p >= 0.652;
-
-      const w1Active = !reducedMotion && p >= 0.088 && p <= 0.162;
-      const w2Active = !reducedMotion && p >= 0.338 && p <= 0.412;
-      const w3Active = !reducedMotion && p >= 0.578 && p <= 0.652;
-      const w4Active = !reducedMotion && p >= 0.798 && p <= 0.872;
-
       setSceneActive(0, s0Active);
-      if (s0Active) {
-        const t1 = clamp(p / 0.16, 0, 1);
-        const s1FadeU = clamp((p - 0.045) / 0.043, 0, 1);
-        const s1Fade = 1 - s1FadeU * s1FadeU * (3 - 2 * s1FadeU);
-        const s1DriftU = clamp(p / 0.088, 0, 1);
-        const s1DriftPct = motion * -10 * (s1DriftU * s1DriftU * (3 - 2 * s1DriftU));
-        setTransform(s1WallRef.current, `translate3d(${(dx * 0.35).toFixed(2)}px,${(dy * 0.25).toFixed(2)}px,0)`);
-        setOpacity(s1TitleRef.current, s1Fade);
-        setTransform(
-          s1TitleRef.current,
-          `translate(-50%,-50%) translate3d(${(dx * 0.5).toFixed(2)}px,${(dy * 0.32).toFixed(2)}px,0) translateY(${s1DriftPct.toFixed(3)}%)`,
-        );
-        setOpacity(s1MidRef.current, s1Fade);
-        setTransform(
-          s1MidRef.current,
-          `translate3d(${(dx * 0.65).toFixed(2)}px,${(dy * 0.35 - motion * t1 * 14).toFixed(2)}px,0)`,
-        );
-      }
 
       const s1Inert = p >= 0.085;
       if (s1InteractiveRef.current && prevS1Inert !== s1Inert) {
@@ -505,166 +532,159 @@ export function OriginalHome() {
         }
       }
 
-      const wt1u = clamp((p - 0.09) / 0.07, 0, 1);
-      const wt1ss = wt1u * wt1u * (3 - 2 * wt1u);
-      setWipeActive(0, w1Ref.current, w1Active);
-      if (w1Active) {
-        const w1Reach = vw * 0.5 + Math.max(vw * 0.12, 90) + 52;
-        setWillChange(w1PierRef.current, "transform");
+      // On CSS SDA fast path, skip all per-frame scene/wipe/carousel transform writes.
+      if (!useCssSda) {
+        const dx = activePtrX * 14;
+        const dy = activePtrY * 10;
+        const motion = reducedMotion ? 0 : 1;
+        const vw = lastStableWidth;
+        const svh = stableViewportH;
+
+        const s1Active = reducedMotion ? p >= 0.125 && p < 0.375 : p < 0.375;
+        const s2Active = p >= 0.375 && p < (reducedMotion ? 0.615 : 0.652);
+        const s3Active = reducedMotion ? p >= 0.615 && p < 0.835 : p >= 0.375 && p < 0.872;
+        const s4Active = reducedMotion ? p >= 0.835 : p >= 0.652;
+
+        const w1Active = !reducedMotion && p >= 0.088 && p <= 0.162;
+        const w2Active = !reducedMotion && p >= 0.338 && p <= 0.412;
+        const w3Active = !reducedMotion && p >= 0.578 && p <= 0.652;
+        const w4Active = !reducedMotion && p >= 0.798 && p <= 0.872;
+
+        if (s0Active) {
+          const t1 = clamp(p / 0.16, 0, 1);
+          const s1FadeU = clamp((p - 0.045) / 0.043, 0, 1);
+          const s1Fade = 1 - s1FadeU * s1FadeU * (3 - 2 * s1FadeU);
+          const s1DriftU = clamp(p / 0.088, 0, 1);
+          const s1DriftPct = motion * -10 * (s1DriftU * s1DriftU * (3 - 2 * s1DriftU));
+          setTransform(s1WallRef.current, `translate3d(${(dx * 0.35).toFixed(2)}px,${(dy * 0.25).toFixed(2)}px,0)`);
+          setOpacity(s1TitleRef.current, s1Fade);
+          setTransform(
+            s1TitleRef.current,
+            `translate(-50%,-50%) translate3d(${(dx * 0.5).toFixed(2)}px,${(dy * 0.32).toFixed(2)}px,0) translateY(${s1DriftPct.toFixed(3)}%)`,
+          );
+          setOpacity(s1MidRef.current, s1Fade);
+          setTransform(
+            s1MidRef.current,
+            `translate3d(${(dx * 0.65).toFixed(2)}px,${(dy * 0.35 - motion * t1 * 14).toFixed(2)}px,0)`,
+          );
+        }
+
+        const wt1u = clamp((p - 0.09) / 0.07, 0, 1);
+        const wt1ss = wt1u * wt1u * (3 - 2 * wt1u);
+        setWipeActive(0, w1Ref.current, w1Active);
+        if (w1Active) {
+          const w1Reach = vw * 0.5 + Math.max(vw * 0.12, 90) + 52;
+          setTransform(
+            w1PierRef.current,
+            `translateX(-50%) translate3d(${(w1Reach * (1 - 2 * wt1ss)).toFixed(2)}px,0,0)`,
+          );
+        }
+
+        setSceneActive(1, s1Active);
+        if (s1Active) {
+          const seamLeft = reducedMotion ? 0 : clamp(112 - 124 * wt1ss, 0, 100);
+          const t2 = clamp((p - 0.09) / 0.285, 0, 1);
+          const s2PartX = motion * 10.5 * t2;
+          setTransform(sceneRefs.current[1], `translate3d(${seamLeft.toFixed(3)}%,0,0)`);
+          setTransform(s2ContentRef.current, `translate3d(${(-seamLeft).toFixed(3)}%,0,0)`);
+          setTransform(s2RoomRef.current, `translate3d(${(dx * 0.35).toFixed(2)}px,${(dy * 0.25).toFixed(2)}px,0)`);
+          setTransform(
+            s2EdgeLRef.current,
+            `translateX(${(-s2PartX).toFixed(3)}vw) translate3d(${(-dx).toFixed(2)}px,${(-dy * 0.45).toFixed(2)}px,0)`,
+          );
+          setTransform(
+            s2EdgeRRef.current,
+            `translateX(${s2PartX.toFixed(3)}vw) translate3d(${dx.toFixed(2)}px,${(-dy * 0.45).toFixed(2)}px,0)`,
+          );
+        }
+
+        setWipeActive(1, w2Ref.current, w2Active);
+        if (w2Active) {
+          const wt2 = clamp((p - 0.34) / 0.07, 0, 1);
+          const w2In = smoothstep(0, 0.4, wt2);
+          const w2Out = smoothstep(0.6, 1, wt2);
+          const doorOffset = 102 * (1 - w2In + w2Out);
+          setTransform(w2DoorLRef.current, `translate3d(${(-doorOffset).toFixed(3)}%,0,0)`);
+          setTransform(w2DoorRRef.current, `translate3d(${doorOffset.toFixed(3)}%,0,0)`);
+        }
+
+        setSceneActive(2, s2Active);
+        if (s2Active) {
+          setTransform(s3WallRef.current, `translate3d(${(dx * 0.3).toFixed(2)}px,${(dy * 0.2).toFixed(2)}px,0)`);
+          setTransform(s3EdgeRRef.current, `translate3d(${(-dx).toFixed(2)}px,${(-dy * 0.45).toFixed(2)}px,0)`);
+        }
+
+        const wt3u = clamp((p - 0.58) / 0.07, 0, 1);
+        const wt3ss = wt3u * wt3u * (3 - 2 * wt3u);
+        setWipeActive(2, w3Ref.current, w3Active);
+        if (w3Active) {
+          const w3Reach = svh * 0.5 + Math.max(svh * 0.11, 60) + 52;
+          setTransform(
+            w3SlabRef.current,
+            `translateY(-50%) translate3d(0,${(w3Reach * (1 - 2 * wt3ss)).toFixed(2)}px,0)`,
+          );
+        }
+
+        setSceneActive(3, s3Active);
+        if (s3Active) {
+          const seamTop = reducedMotion ? 0 : clamp(111 - 122 * wt3ss, 0, 100);
+          setTransform(sceneRefs.current[3], `translate3d(0,${seamTop.toFixed(3)}%,0)`);
+          setTransform(s4ContentRef.current, `translate3d(0,${(-seamTop).toFixed(3)}%,0)`);
+          setTransform(s4RoomRef.current, `translate3d(${(dx * 0.35).toFixed(2)}px,${(dy * 0.25).toFixed(2)}px,0)`);
+          setTransform(s4EdgeLRef.current, `translate3d(${(-dx).toFixed(2)}px,${(-dy * 0.45).toFixed(2)}px,0)`);
+        }
+
+        const wt4u = clamp((p - 0.8) / 0.07, 0, 1);
+        const wt4ss = wt4u * wt4u * (3 - 2 * wt4u);
+        setWipeActive(3, w4Ref.current, w4Active);
+        if (w4Active) {
+          const w4Reach = vw * 0.5 + Math.max(vw * 0.11, 80) + 44;
+          setTransform(
+            w4MullionRef.current,
+            `translateX(-50%) translate3d(${(w4Reach * (2 * wt4ss - 1)).toFixed(2)}px,0,0)`,
+          );
+        }
+
+        setSceneActive(4, s4Active);
+        if (s4Active) {
+          const seamRight = reducedMotion ? 0 : clamp(111 - 122 * wt4ss, 0, 100);
+          setTransform(sceneRefs.current[4], `translate3d(${(-seamRight).toFixed(3)}%,0,0)`);
+          setTransform(s5ContentRef.current, `translate3d(${seamRight.toFixed(3)}%,0,0)`);
+          setTransform(s5TerraceRef.current, `translate3d(${(dx * 0.3).toFixed(2)}px,${(dy * 0.2).toFixed(2)}px,0)`);
+          setTransform(s5PlinthRef.current, `translate3d(${(dx * 0.65).toFixed(2)}px,${(dy * 0.35).toFixed(2)}px,0)`);
+        }
+      } else if (allowPointerWrite) {
+        renderPointerParallax(p, activePtrX, activePtrY);
+      }
+
+      applyCopyBeatDiscrete(0, bandFade(p, 0.165, 0.2, 0.305, 0.338));
+      applyCopyBeatDiscrete(1, bandFade(p, 0.415, 0.45, 0.545, 0.578));
+      applyCopyBeatDiscrete(2, bandFade(p, 0.655, 0.69, 0.765, 0.798));
+      applyCopyBeatDiscrete(3, bandFade(p, 0.875, 0.91, null, null));
+
+      if (!useCssSda && prevCopyVisible[0] === true && isLg) {
         setTransform(
-          w1PierRef.current,
-          `translateX(-50%) translate3d(${(w1Reach * (1 - 2 * wt1ss)).toFixed(2)}px,0,0)`,
+          fdRef.current,
+          `translate3d(${(activePtrX * 14 * 0.22).toFixed(2)}px,${(activePtrY * 10 * 0.14).toFixed(2)}px,0)`,
         );
-      } else {
-        setWillChange(w1PierRef.current, "");
       }
 
-      setSceneActive(1, s1Active);
-      if (s1Active) {
-        const seamLeft = reducedMotion ? 0 : clamp(112 - 124 * wt1ss, 0, 100);
-        const t2 = clamp((p - 0.09) / 0.285, 0, 1);
-        const s2PartX = motion * 10.5 * t2;
-        const s2Moving = !reducedMotion && isScrolling && seamLeft > 0 && seamLeft < 100;
-        setWillChange(sceneRefs.current[1], s2Moving ? "transform" : "");
-        setWillChange(s2ContentRef.current, s2Moving ? "transform" : "");
-        setTransform(sceneRefs.current[1], `translate3d(${seamLeft.toFixed(3)}%,0,0)`);
-        setTransform(s2ContentRef.current, `translate3d(${(-seamLeft).toFixed(3)}%,0,0)`);
-        setTransform(
-          s2RoomRef.current,
-          `translate3d(${(dx * 0.35).toFixed(2)}px,${(dy * 0.25).toFixed(2)}px,0) scale(${(1 + scaleMotion * 0.035 * (1 - wt1ss)).toFixed(4)})`,
-        );
-        setTransform(
-          s2EdgeLRef.current,
-          `translateX(${(-s2PartX).toFixed(3)}vw) translate3d(${(-dx).toFixed(2)}px,${(-dy * 0.45).toFixed(2)}px,0)`,
-        );
-        setTransform(
-          s2EdgeRRef.current,
-          `translateX(${s2PartX.toFixed(3)}vw) translate3d(${dx.toFixed(2)}px,${(-dy * 0.45).toFixed(2)}px,0)`,
-        );
-      } else {
-        setWillChange(sceneRefs.current[1], "");
-        setWillChange(s2ContentRef.current, "");
-      }
-
-      setWipeActive(1, w2Ref.current, w2Active);
-      if (w2Active) {
-        const wt2 = clamp((p - 0.34) / 0.07, 0, 1);
-        const w2In = smoothstep(0, 0.4, wt2);
-        const w2Out = smoothstep(0.6, 1, wt2);
-        const doorOffset = 102 * (1 - w2In + w2Out);
-        setWillChange(w2DoorLRef.current, "transform");
-        setWillChange(w2DoorRRef.current, "transform");
-        setTransform(w2DoorLRef.current, `translate3d(${(-doorOffset).toFixed(3)}%,0,0)`);
-        setTransform(w2DoorRRef.current, `translate3d(${doorOffset.toFixed(3)}%,0,0)`);
-      } else {
-        setWillChange(w2DoorLRef.current, "");
-        setWillChange(w2DoorRRef.current, "");
-      }
-
-      setSceneActive(2, s2Active);
-      if (s2Active) {
-        setTransform(s3WallRef.current, `translate3d(${(dx * 0.3).toFixed(2)}px,${(dy * 0.2).toFixed(2)}px,0)`);
-        setTransform(s3EdgeRRef.current, `translate3d(${(-dx).toFixed(2)}px,${(-dy * 0.45).toFixed(2)}px,0)`);
-      }
-
-      const wt3u = clamp((p - 0.58) / 0.07, 0, 1);
-      const wt3ss = wt3u * wt3u * (3 - 2 * wt3u);
-      setWipeActive(2, w3Ref.current, w3Active);
-      if (w3Active) {
-        const w3Reach = svh * 0.5 + Math.max(svh * 0.11, 60) + 52;
-        setWillChange(w3SlabRef.current, "transform");
-        setTransform(
-          w3SlabRef.current,
-          `translateY(-50%) translate3d(0,${(w3Reach * (1 - 2 * wt3ss)).toFixed(2)}px,0)`,
-        );
-      } else {
-        setWillChange(w3SlabRef.current, "");
-      }
-
-      setSceneActive(3, s3Active);
-      if (s3Active) {
-        const seamTop = reducedMotion ? 0 : clamp(111 - 122 * wt3ss, 0, 100);
-        const s4Moving = !reducedMotion && isScrolling && seamTop > 0 && seamTop < 100;
-        setWillChange(sceneRefs.current[3], s4Moving ? "transform" : "");
-        setWillChange(s4ContentRef.current, s4Moving ? "transform" : "");
-        setTransform(sceneRefs.current[3], `translate3d(0,${seamTop.toFixed(3)}%,0)`);
-        setTransform(s4ContentRef.current, `translate3d(0,${(-seamTop).toFixed(3)}%,0)`);
-        setTransform(
-          s4RoomRef.current,
-          `translate3d(${(dx * 0.35).toFixed(2)}px,${(dy * 0.25).toFixed(2)}px,0) scale(${(1 + scaleMotion * 0.035 * (1 - wt3ss)).toFixed(4)})`,
-        );
-        setTransform(s4EdgeLRef.current, `translate3d(${(-dx).toFixed(2)}px,${(-dy * 0.45).toFixed(2)}px,0)`);
-      } else {
-        setWillChange(sceneRefs.current[3], "");
-        setWillChange(s4ContentRef.current, "");
-      }
-
-      const wt4u = clamp((p - 0.8) / 0.07, 0, 1);
-      const wt4ss = wt4u * wt4u * (3 - 2 * wt4u);
-      setWipeActive(3, w4Ref.current, w4Active);
-      if (w4Active) {
-        const w4Reach = vw * 0.5 + Math.max(vw * 0.11, 80) + 44;
-        setWillChange(w4MullionRef.current, "transform");
-        setTransform(
-          w4MullionRef.current,
-          `translateX(-50%) translate3d(${(w4Reach * (2 * wt4ss - 1)).toFixed(2)}px,0,0)`,
-        );
-      } else {
-        setWillChange(w4MullionRef.current, "");
-      }
-
-      setSceneActive(4, s4Active);
-      if (s4Active) {
-        const seamRight = reducedMotion ? 0 : clamp(111 - 122 * wt4ss, 0, 100);
-        const s5Moving = !reducedMotion && isScrolling && seamRight > 0 && seamRight < 100;
-        setWillChange(sceneRefs.current[4], s5Moving ? "transform" : "");
-        setWillChange(s5ContentRef.current, s5Moving ? "transform" : "");
-        setTransform(sceneRefs.current[4], `translate3d(${(-seamRight).toFixed(3)}%,0,0)`);
-        setTransform(s5ContentRef.current, `translate3d(${seamRight.toFixed(3)}%,0,0)`);
-        setTransform(
-          s5TerraceRef.current,
-          `translate3d(${(dx * 0.3).toFixed(2)}px,${(dy * 0.2).toFixed(2)}px,0) scale(${(1 + scaleMotion * 0.035 * (1 - wt4ss)).toFixed(4)})`,
-        );
-        setTransform(s5PlinthRef.current, `translate3d(${(dx * 0.65).toFixed(2)}px,${(dy * 0.35).toFixed(2)}px,0)`);
-      } else {
-        setWillChange(sceneRefs.current[4], "");
-        setWillChange(s5ContentRef.current, "");
-      }
-
-      applyCopyBeatState(0, bandFade(p, 0.165, 0.2, 0.305, 0.338));
-      applyCopyBeatState(1, bandFade(p, 0.415, 0.45, 0.545, 0.578));
-      applyCopyBeatState(2, bandFade(p, 0.655, 0.69, 0.765, 0.798));
-      applyCopyBeatState(3, bandFade(p, 0.875, 0.91, null, null));
-
-      if (prevCopyVisible[0] === true && isLg) {
-        setTransform(fdRef.current, `translate3d(${(dx * 0.22).toFixed(2)}px,${(dy * 0.14).toFixed(2)}px,0)`);
-      }
-
+      // Pause Beat-2 SVG SMIL only when hidden, reduced motion, user-paused, or off-screen (never per scroll tick).
       syncPipelineAnimations(
         document.hidden ||
           reducedMotion ||
           motionPausedRef.current ||
-          isScrolling ||
           prevCopyVisible[0] !== true,
       );
 
-      // Beat-3 carousel: direct inline compositor writes (zero CSS custom-property cascade).
       latestPRef.current = p;
       if (ucRootRef.current) {
         const ucLocal = clamp((p - UC_P0) / (UC_P1 - UC_P0), 0, 1);
         const ucSlide = ucLocal * (UC_SLIDE_COUNT - 1);
         const ucFrac = ucSlide / (UC_SLIDE_COUNT - 1);
-        const ucVisible = prevCopyVisible[1] === true;
-        setWillChange(ucTrackRef.current, ucVisible && isScrolling ? "transform" : "");
-        if (ucVisible) {
+        if (!useCssSda && prevCopyVisible[1] === true) {
           setTransform(ucTrackRef.current, `translate3d(${(-ucSlide * 100).toFixed(3)}%,0,0)`);
           setTransform(ucProgressBarRef.current, `scaleX(${ucFrac.toFixed(4)})`);
-          const ucFade = smoothstep(0.415, UC_P0, p) * (1 - smoothstep(UC_P1, 0.578, p));
-          setOpacity(ucViewportRef.current, ucFade);
-          setTransform(
-            ucViewportRef.current,
-            reducedMotion ? "none" : `translate3d(0,${((1 - ucFade) * 14).toFixed(2)}px,0)`,
-          );
         }
         const ucDotIdx = Math.round(ucSlide);
         if (ucDotIdx !== prevUcDotIdx) {
@@ -696,7 +716,7 @@ export function OriginalHome() {
       }
     };
 
-    // 1:1 scroll tracking + refresh-rate-adaptive pointer damping (60Hz / 120Hz / 144Hz).
+    // Refresh-rate-adaptive pointer damping (60Hz / 120Hz / 144Hz); idle only.
     const tick = (now: number) => {
       rafId = null;
       if (disposed || document.hidden) {
@@ -704,7 +724,6 @@ export function OriginalHome() {
         return;
       }
 
-      // First frame anchors the vsync clock without assuming 1/60s (avoids 2.4x jump on 144Hz).
       const hasPrevTick = lastTickMs > 0;
       const dt = hasPrevTick ? Math.min(0.05, Math.max(0.002, (now - lastTickMs) / 1000)) : 0;
       lastTickMs = now;
@@ -735,7 +754,9 @@ export function OriginalHome() {
         lastTickMs = 0;
       }
 
-      render(currentP, latestScrollY, pointerX, pointerY, !gatePointer);
+      if (!gatePointer) {
+        renderPointerParallax(currentP, pointerX, pointerY);
+      }
 
       if (!disposed && !settled) {
         rafId = requestAnimationFrame(tick);
@@ -754,10 +775,6 @@ export function OriginalHome() {
         scrollIdleTimer = null;
       }
       setScrolling(false);
-      releaseWillChange();
-      syncPipelineAnimations(
-        document.hidden || reducedMotion || motionPausedRef.current || prevCopyVisible[0] !== true,
-      );
       if (
         pendingUcAnnounce !== null &&
         prevCopyVisible[1] === true &&
@@ -779,7 +796,7 @@ export function OriginalHome() {
       }
     };
 
-    // Fallback timer only used on runtimes without native scrollend.
+    // Always pair native scrollend with a safety idle timer so touchpad inertia never locks data-scrolling.
     const checkScrollIdle = () => {
       scrollIdleTimer = null;
       const remaining = SCROLL_IDLE_MS - (performance.now() - lastScrollMs);
@@ -793,9 +810,8 @@ export function OriginalHome() {
     const bumpScrollActivity = () => {
       lastScrollMs = performance.now();
       setScrolling(true);
-      if (!hasScrollEnd && scrollIdleTimer === null) {
-        scrollIdleTimer = setTimeout(checkScrollIdle, SCROLL_IDLE_MS);
-      }
+      if (scrollIdleTimer !== null) clearTimeout(scrollIdleTimer);
+      scrollIdleTimer = setTimeout(checkScrollIdle, SCROLL_IDLE_MS);
     };
 
     // One-shot easeOutCubic animation locked strictly to the vsync rAF timestamp clock.
@@ -827,7 +843,9 @@ export function OriginalHome() {
         window.scrollTo({ top: roundedY, behavior: "auto" });
         targetP = clamp(roundedY / trackMaxScroll, 0, 1);
         currentP = targetP;
-        bumpScrollActivity();
+        if (!useCssSda) {
+          bumpScrollActivity();
+        }
         render(currentP, latestScrollY, pointerX, pointerY, false);
         if (u < 1) {
           jumpRafId = requestAnimationFrame(stepJump);
@@ -839,7 +857,7 @@ export function OriginalHome() {
       jumpRafId = requestAnimationFrame(stepJump);
     };
 
-    // Strict single rAF coalescing — never run render() synchronously inside scroll event delivery.
+    // Strict single rAF coalescing — discrete boundary updates only in CSS SDA mode.
     const flushScroll = () => {
       scrollRafId = null;
       if (disposed || document.hidden) return;
@@ -856,7 +874,6 @@ export function OriginalHome() {
           expectedJumpY = null;
           return;
         }
-        // User dragged the scrollbar thumb or scrolled externally mid-jump.
         cancelJump();
       }
       bumpScrollActivity();
@@ -928,7 +945,6 @@ export function OriginalHome() {
         }
         lastTickMs = 0;
         setScrolling(false);
-        releaseWillChange();
         rootRef.current?.classList.add("is-doc-hidden");
         syncPipelineAnimations(true);
       } else {
@@ -964,6 +980,8 @@ export function OriginalHome() {
 
     const onMotionPrefChange = (ev: MediaQueryListEvent) => {
       reducedMotion = ev.matches;
+      syncSdaMode();
+      clearInlineMotionStyles();
       if (reducedMotion) {
         cancelJump();
         pointerTargetX = 0;
@@ -972,7 +990,6 @@ export function OriginalHome() {
         pointerY = 0;
         activePtrX = 0;
         activePtrY = 0;
-        releaseWillChange();
         window.removeEventListener("pointermove", onPointerMove);
       } else if (!isCoarsePointer) {
         window.addEventListener("pointermove", onPointerMove, { passive: true });
