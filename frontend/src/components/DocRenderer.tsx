@@ -91,23 +91,33 @@ export function DocRenderer({ doc, activeHref }: DocRendererProps) {
                     {renderInlines(block.inlines, key)}
                   </p>
                 );
-              case "codeblock":
+              case "codeblock": {
+                const langLabel = block.lang || "code";
                 return (
                   <div
                     key={key}
-                    className="my-6 overflow-hidden rounded-xl border border-[#262626] bg-[#0c0c0c] text-[#f5f5f5]"
+                    className="my-6 overflow-hidden rounded-xl border border-[#262626] bg-[#0c0c0c] text-[#f5f5f5] has-[pre:focus-visible]:outline-2 has-[pre:focus-visible]:outline-offset-2 has-[pre:focus-visible]:outline-[#050505]"
                   >
                     <div className="flex items-center justify-between gap-3 border-b border-white/10 bg-[#141414] px-4 py-2">
                       <span className="font-mono text-[10.5px] uppercase tracking-[0.1em] text-[#a3a3a3]">
                         {block.lang || "text"}
                       </span>
-                      <CopyButton text={block.code} />
+                      <CopyButton
+                        text={block.code}
+                        ariaLabel={`Copy ${langLabel} snippet`}
+                      />
                     </div>
-                    <pre className="overflow-x-auto px-4 py-3.5 font-mono text-[12.5px] leading-[1.7]">
+                    <pre
+                      role="region"
+                      aria-label={`${langLabel} snippet`}
+                      tabIndex={0}
+                      className="scroll-fade-x overflow-x-auto px-4 py-3.5 font-mono text-[12.5px] leading-[1.7] focus-visible:outline-none"
+                    >
                       <code>{block.code}</code>
                     </pre>
                   </div>
                 );
+              }
               case "list":
                 return block.ordered ? (
                   <ol
@@ -134,13 +144,20 @@ export function DocRenderer({ doc, activeHref }: DocRendererProps) {
                 );
               case "table":
                 return (
-                  <div key={key} className="my-6 max-w-full overflow-x-auto">
-                    <table className="w-full min-w-[520px] border-collapse text-left text-[13.5px]">
+                  <div
+                    key={key}
+                    className="docs-table-wrap my-6"
+                    role="region"
+                    aria-label={block.headers.join(", ")}
+                    tabIndex={0}
+                  >
+                    <table className="docs-table-responsive w-full min-w-[520px] border-collapse text-left text-[13.5px]">
                       <thead>
                         <tr className="border-b border-[#050505] font-mono text-[11px] uppercase tracking-[0.08em] text-[#525252]">
                           {block.headers.map((header, hIdx) => (
                             <th
                               key={`${key}-h-${hIdx}`}
+                              scope="col"
                               className="px-3 py-2.5 font-medium first:pl-0"
                             >
                               {header}
@@ -154,6 +171,7 @@ export function DocRenderer({ doc, activeHref }: DocRendererProps) {
                             {row.map((cell, cIdx) => (
                               <td
                                 key={`${key}-r-${rIdx}-c-${cIdx}`}
+                                data-label={block.headers[cIdx] ?? undefined}
                                 className={`px-3 py-3 align-top first:pl-0 ${
                                   cIdx === 0 ? "font-medium text-[#050505]" : "text-[#404040]"
                                 }`}

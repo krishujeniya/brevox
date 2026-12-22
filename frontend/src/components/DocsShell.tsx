@@ -21,6 +21,7 @@ export function DocsShell({
 
   return (
     <div className="min-h-dvh bg-white text-[#050505]">
+      <div className="docs-progress" aria-hidden="true" />
       <SiteHeader />
 
       <div className="mx-auto grid max-w-[1380px] grid-cols-1 gap-0 px-5 pt-[70px] sm:px-8 lg:grid-cols-[228px_minmax(0,1fr)] lg:gap-12 lg:px-12">
@@ -59,6 +60,7 @@ export function DocsShell({
         {/* Reading column */}
         <main
           id="main-content"
+          tabIndex={-1}
           className="min-w-0 py-10 sm:py-12 lg:py-12"
         >
           <div className="max-w-[760px]">

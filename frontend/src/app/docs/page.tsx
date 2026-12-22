@@ -91,26 +91,42 @@ export default function DocsIndexPage() {
           </p>
 
           <div className="mt-5 space-y-4">
-            <div className="overflow-hidden rounded-xl border border-[#262626] bg-[#0c0c0c] text-[#f5f5f5]">
+            <div className="overflow-hidden rounded-xl border border-[#262626] bg-[#0c0c0c] text-[#f5f5f5] has-[pre:focus-visible]:outline-2 has-[pre:focus-visible]:outline-offset-2 has-[pre:focus-visible]:outline-[#050505]">
               <div className="flex items-center justify-between gap-3 border-b border-white/10 bg-[#141414] px-4 py-2">
                 <span className="font-mono text-[10.5px] uppercase tracking-[0.1em] text-[#a3a3a3]">
                   Linux &amp; macOS (sh)
                 </span>
-                <CopyButton text={unixCommand} />
+                <CopyButton
+                  text={unixCommand}
+                  ariaLabel="Copy Linux and macOS install command"
+                />
               </div>
-              <pre className="overflow-x-auto px-4 py-3.5 font-mono text-[12.5px] leading-[1.6]">
+              <pre
+                role="region"
+                aria-label="Linux and macOS install command"
+                tabIndex={0}
+                className="scroll-fade-x overflow-x-auto px-4 py-3.5 font-mono text-[12.5px] leading-[1.6] focus-visible:outline-none"
+              >
                 <code>{unixCommand}</code>
               </pre>
             </div>
 
-            <div className="overflow-hidden rounded-xl border border-[#262626] bg-[#0c0c0c] text-[#f5f5f5]">
+            <div className="overflow-hidden rounded-xl border border-[#262626] bg-[#0c0c0c] text-[#f5f5f5] has-[pre:focus-visible]:outline-2 has-[pre:focus-visible]:outline-offset-2 has-[pre:focus-visible]:outline-[#050505]">
               <div className="flex items-center justify-between gap-3 border-b border-white/10 bg-[#141414] px-4 py-2">
                 <span className="font-mono text-[10.5px] uppercase tracking-[0.1em] text-[#a3a3a3]">
                   Windows (PowerShell)
                 </span>
-                <CopyButton text={winCommand} />
+                <CopyButton
+                  text={winCommand}
+                  ariaLabel="Copy Windows install command"
+                />
               </div>
-              <pre className="overflow-x-auto px-4 py-3.5 font-mono text-[12.5px] leading-[1.6]">
+              <pre
+                role="region"
+                aria-label="Windows install command"
+                tabIndex={0}
+                className="scroll-fade-x overflow-x-auto px-4 py-3.5 font-mono text-[12.5px] leading-[1.6] focus-visible:outline-none"
+              >
                 <code>{winCommand}</code>
               </pre>
             </div>
@@ -122,21 +138,31 @@ export default function DocsIndexPage() {
           <h2 className="border-b border-[#e5e5e5] pb-3 font-display text-[1.45rem] font-semibold tracking-[-0.03em] text-[#050505]">
             CLI Reference
           </h2>
-          <div className="mt-4 overflow-x-auto">
-            <table className="w-full min-w-[500px] border-collapse text-left text-[13.5px]">
+          <div
+            className="docs-table-wrap mt-4"
+            role="region"
+            aria-label="CLI reference"
+            tabIndex={0}
+          >
+            <table className="docs-table-responsive w-full min-w-[500px] border-collapse text-left text-[13.5px]">
               <thead>
                 <tr className="border-b border-[#050505] font-mono text-[11px] uppercase tracking-[0.08em] text-[#525252]">
-                  <th className="py-2.5 pr-4 font-medium">Command</th>
-                  <th className="py-2.5 font-medium">Description</th>
+                  <th scope="col" className="py-2.5 pr-4 font-medium">Command</th>
+                  <th scope="col" className="py-2.5 font-medium">Description</th>
                 </tr>
               </thead>
               <tbody className="divide-y divide-[#e5e5e5]">
                 {QUICK_CLI.map((row) => (
                   <tr key={row.flag}>
-                    <td className="py-3 pr-4 font-mono text-[12.5px] font-medium whitespace-nowrap text-[#050505]">
+                    <td
+                      data-label="Command"
+                      className="py-3 pr-4 font-mono text-[12.5px] font-medium whitespace-nowrap text-[#050505]"
+                    >
                       {row.flag}
                     </td>
-                    <td className="py-3 text-[#404040]">{row.desc}</td>
+                    <td data-label="Description" className="py-3 text-[#404040]">
+                      {row.desc}
+                    </td>
                   </tr>
                 ))}
               </tbody>

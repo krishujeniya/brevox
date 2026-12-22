@@ -69,7 +69,7 @@ export function SiteFooter() {
             © 2026 Brevox — Speak once. Get a perfect prompt.
           </p>
           <nav
-            aria-label="Footer navigation"
+            aria-label="Footer"
             className="flex flex-wrap items-center gap-x-6 gap-y-2 text-[13px] font-medium text-[var(--ink-muted-dark)]"
           >
             <Link href={LINKS.docs} className="transition-colors hover:text-white">

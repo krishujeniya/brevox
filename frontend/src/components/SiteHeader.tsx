@@ -92,7 +92,7 @@ export function SiteHeader() {
 
   return (
     <header
-      className={`fixed top-0 right-0 left-0 z-40 flex items-center justify-between gap-2 border-b px-3.5 py-3 transition-[background-color,color,border-color] duration-[200ms] min-[480px]:px-5 min-[480px]:py-3.5 md:px-[clamp(24px,4vw,48px)] md:py-4 ${
+      className={`docs-header fixed top-0 right-0 left-0 z-40 flex items-center justify-between gap-2 border-b px-3.5 py-3 transition-[background-color,color,border-color] duration-[200ms] min-[480px]:px-5 min-[480px]:py-3.5 md:px-[clamp(24px,4vw,48px)] md:py-4 ${
         isDark
           ? "border-white/10 bg-[#050505]/94 text-[#f4f4f5]"
           : "border-[var(--line-light)] bg-white/96 text-[#050505]"
@@ -113,7 +113,7 @@ export function SiteHeader() {
       </Link>
 
       <nav
-        aria-label="Primary navigation"
+        aria-label="Primary"
         className="flex min-w-0 items-center gap-2 min-[480px]:gap-3.5 md:gap-5"
       >
         <Link
@@ -136,7 +136,7 @@ export function SiteHeader() {
           GitHub
         </a>
         <DirectDownloadLink
-          className={`whitespace-nowrap rounded-full px-3 py-1.5 text-xs font-medium transition-[transform,opacity,background-color,color] duration-[180ms] hover:-translate-y-px hover:opacity-90 min-[480px]:px-3.5 min-[480px]:py-[7px] md:px-[18px] md:py-2 md:text-[13px] ${
+          className={`whitespace-nowrap rounded-full px-3 py-1.5 text-xs font-medium transition-[transform,opacity,background-color,color] duration-[180ms] hover:-translate-y-px hover:opacity-90 active:scale-[0.97] min-[480px]:px-3.5 min-[480px]:py-[7px] md:px-[18px] md:py-2 md:text-[13px] ${
             isDark ? "bg-white text-[#050505]" : "bg-[#050505] text-white"
           }`}
         >
