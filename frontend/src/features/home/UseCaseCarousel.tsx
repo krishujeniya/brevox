@@ -10,17 +10,19 @@ import "./usecase-carousel.css";
 const SLIDES = PROMPT_MODES.slice(0, 4).map((mode, i) => ({
   ...mode,
   img: `/images/usecases/usecase-${i + 1}.png`,
+  webp: `/images/usecases/usecase-${i + 1}.webp`,
 }));
 
 export const UC_SLIDE_COUNT = SLIDES.length;
 
 type Props = {
   rootRef: React.RefObject<HTMLDivElement | null>;
+  statusRef?: React.RefObject<HTMLParagraphElement | null>;
   onDot: (index: number) => void;
   onStep: (dir: 1 | -1) => void;
 };
 
-export function UseCaseCarousel({ rootRef, onDot, onStep }: Props) {
+export function UseCaseCarousel({ rootRef, statusRef, onDot, onStep }: Props) {
   const swipeStartRef = useRef<{ x: number; y: number } | null>(null);
 
   const handlePointerDown = (ev: React.PointerEvent<HTMLDivElement>) => {
@@ -40,7 +42,13 @@ export function UseCaseCarousel({ rootRef, onDot, onStep }: Props) {
   };
 
   return (
-    <div className="uc" ref={rootRef}>
+    <section
+      className="uc"
+      ref={rootRef}
+      role="region"
+      aria-roledescription="carousel"
+      aria-label="Use cases"
+    >
       <div
         className="uc-viewport"
         onPointerDown={handlePointerDown}
@@ -50,23 +58,35 @@ export function UseCaseCarousel({ rootRef, onDot, onStep }: Props) {
         }}
       >
         <div className="uc-track">
-          {SLIDES.map((mode) => (
-            <div className="uc-slide" key={mode.id}>
+          {SLIDES.map((mode, i) => (
+            <div
+              className="uc-slide"
+              key={mode.id}
+              role="group"
+              aria-roledescription="slide"
+              aria-label={`${i + 1} of ${SLIDES.length}`}
+            >
               <div className="uc-shot">
-                {/* eslint-disable-next-line @next/next/no-img-element */}
-                <img
-                  className="uc-shot-img"
-                  src={mode.img}
-                  alt={`${mode.title} — Brevox live dictation screenshot`}
-                  width={1920}
-                  height={1080}
-                  decoding="async"
-                />
+                <picture>
+                  <source srcSet={mode.webp} type="image/webp" />
+                  {/* eslint-disable-next-line @next/next/no-img-element */}
+                  <img
+                    className="uc-shot-img"
+                    src={mode.img}
+                    alt={`${mode.title} — Brevox live dictation screenshot`}
+                    width={1920}
+                    height={1080}
+                    loading="lazy"
+                    fetchPriority="low"
+                    decoding="async"
+                  />
+                </picture>
               </div>
             </div>
           ))}
         </div>
       </div>
+      <p className="sr-only" role="status" aria-live="polite" ref={statusRef} />
       <div className="uc-controls">
         <button
           type="button"
@@ -76,13 +96,14 @@ export function UseCaseCarousel({ rootRef, onDot, onStep }: Props) {
         >
           <ChevronLeft size={16} strokeWidth={2.2} aria-hidden="true" />
         </button>
-        <div className="uc-dots" role="group" aria-label="Use case slides">
+        <div className="uc-dots" role="group" aria-label="Choose a slide">
           {SLIDES.map((m, i) => (
             <button
               key={m.id}
               type="button"
               className="uc-dot"
-              aria-label={`Show ${m.title} use case`}
+              aria-label={`Slide ${i + 1}: ${m.title}`}
+              aria-current={i === 0 ? "true" : undefined}
               onClick={() => onDot(i)}
             />
           ))}
@@ -99,6 +120,6 @@ export function UseCaseCarousel({ rootRef, onDot, onStep }: Props) {
           <ChevronRight size={16} strokeWidth={2.2} aria-hidden="true" />
         </button>
       </div>
-    </div>
+    </section>
   );
 }
