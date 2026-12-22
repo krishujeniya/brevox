@@ -21,6 +21,7 @@ export function SiteHeader() {
     const active = new Map<Element, "light" | "dark">();
     let lastIsDark: boolean | null = null;
     let lastHeight = window.innerHeight;
+    let lastProbeY = window.innerWidth >= 768 ? 66 : 54;
     let observer: IntersectionObserver | null = null;
 
     const commitTheme = () => {
@@ -39,19 +40,21 @@ export function SiteHeader() {
       }
     };
 
-    // Zero scroll listeners and zero per-frame getBoundingClientRect() via a 1px probe band at y=44px.
+    // Zero scroll listeners and zero per-frame getBoundingClientRect() via a 1px probe band at header bottom.
     const observeProbeLine = () => {
       observer?.disconnect();
       active.clear();
       const vh = window.innerHeight;
-      if (vh < 46) {
+      const probeY = window.innerWidth >= 768 ? 66 : 54;
+      lastProbeY = probeY;
+      if (vh < probeY + 2) {
         if (lastIsDark !== false) {
           lastIsDark = false;
           setIsDark(false);
         }
         return;
       }
-      const bottomInset = vh - 45;
+      const bottomInset = vh - (probeY + 1);
       observer = new IntersectionObserver(
         (entries) => {
           for (const entry of entries) {
@@ -64,7 +67,7 @@ export function SiteHeader() {
           }
           commitTheme();
         },
-        { rootMargin: `-44px 0px -${bottomInset}px 0px`, threshold: 0 },
+        { rootMargin: `-${probeY}px 0px -${bottomInset}px 0px`, threshold: 0 },
       );
       for (const section of sections) {
         observer.observe(section);
@@ -72,7 +75,8 @@ export function SiteHeader() {
     };
 
     const onResize = () => {
-      if (window.innerHeight === lastHeight) return;
+      const nextProbeY = window.innerWidth >= 768 ? 66 : 54;
+      if (window.innerHeight === lastHeight && nextProbeY === lastProbeY) return;
       lastHeight = window.innerHeight;
       observeProbeLine();
     };
@@ -84,7 +88,7 @@ export function SiteHeader() {
       observer?.disconnect();
       window.removeEventListener("resize", onResize);
     };
-  }, []);
+  }, [pathname]);
 
   return (
     <header

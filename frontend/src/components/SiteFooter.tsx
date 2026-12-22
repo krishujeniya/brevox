@@ -13,37 +13,40 @@ export function SiteFooter() {
     if (!el || typeof window === "undefined") return;
 
     const mq = window.matchMedia("(prefers-reduced-motion: reduce)");
-    if (mq.matches || !("IntersectionObserver" in window)) {
-      el.classList.add("in-view");
-      return;
-    }
+    let observer: IntersectionObserver | null = null;
 
-    document.documentElement.classList.add("has-motion");
-
-    // Continuous midpoint toggle matching AGYOS without per-frame reflows.
-    const observer = new IntersectionObserver(
-      (entries) => {
-        for (const entry of entries) {
-          el.classList.toggle("in-view", entry.isIntersecting);
-        }
-      },
-      { threshold: 0.45 },
-    );
-
-    observer.observe(el);
-
-    const onMotionChange = (ev: MediaQueryListEvent) => {
-      if (ev.matches) {
+    const mountObserver = () => {
+      observer?.disconnect();
+      observer = null;
+      if (mq.matches || !("IntersectionObserver" in window)) {
         document.documentElement.classList.remove("has-motion");
         el.classList.add("in-view");
-      } else {
-        document.documentElement.classList.add("has-motion");
+        return;
       }
+
+      document.documentElement.classList.add("has-motion");
+
+      // Continuous midpoint toggle matching OriginalHome without per-frame reflows.
+      observer = new IntersectionObserver(
+        (entries) => {
+          for (const entry of entries) {
+            el.classList.toggle("in-view", entry.isIntersecting);
+          }
+        },
+        { threshold: 0.25 },
+      );
+      observer.observe(el);
+    };
+
+    mountObserver();
+
+    const onMotionChange = () => {
+      mountObserver();
     };
     mq.addEventListener("change", onMotionChange);
 
     return () => {
-      observer.disconnect();
+      observer?.disconnect();
       mq.removeEventListener("change", onMotionChange);
       document.documentElement.classList.remove("has-motion");
     };
@@ -146,7 +149,7 @@ export function SiteFooter() {
         >
           <div
             ref={wordmarkRef}
-            className="footer-wordmark in-view flex items-baseline justify-center whitespace-nowrap font-display text-[clamp(2.8rem,15vw,13rem)] leading-[0.9] font-semibold tracking-[-0.045em] text-white"
+            className="footer-wordmark flex items-baseline justify-center whitespace-nowrap font-display text-[clamp(2.8rem,15vw,13rem)] leading-[0.9] font-semibold tracking-[-0.045em] text-white"
           >
             <span className="footer-part footer-left">
               <span className="footer-letter">B</span>

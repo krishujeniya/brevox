@@ -35,7 +35,7 @@
     background: var(--bg-light);
     color: var(--ink-dark);
     font-family: var(--font-sans);
-    scroll-behavior: smooth;
+    scroll-behavior: auto;
     -webkit-font-smoothing: antialiased;
     -moz-osx-font-smoothing: grayscale;
   }
@@ -48,73 +48,13 @@
   }
 
   section[id] {
-    scroll-margin-top: 68px;
+    scroll-margin-top: 84px;
   }
 
   :focus-visible {
     outline: 2px solid currentColor;
     outline-offset: 3px;
   }
-}
-
-/* Crisp studio shadow for the floating Brevox B pill */
-.pill-studio-shadow {
-  box-shadow:
-    0 10px 20px -10px rgba(5, 5, 5, 0.22),
-    0 2px 6px rgba(5, 5, 5, 0.06);
-}
-
-/* Subtle architectural grid background for light & dark bands */
-.studio-grid-light {
-  background-image:
-    linear-gradient(to right, rgba(5, 5, 5, 0.045) 1px, transparent 1px),
-    linear-gradient(to bottom, rgba(5, 5, 5, 0.045) 1px, transparent 1px);
-  background-size: 96px 96px;
-}
-
-.studio-grid-dark {
-  background-image:
-    linear-gradient(to right, rgba(255, 255, 255, 0.045) 1px, transparent 1px),
-    linear-gradient(to bottom, rgba(255, 255, 255, 0.045) 1px, transparent 1px);
-  background-size: 96px 96px;
-}
-
-/* Waveform bars inside floating B pill */
-@keyframes wavePulse {
-  0%, 100% {
-    transform: scaleY(0.45);
-    opacity: 0.55;
-  }
-  50% {
-    transform: scaleY(1);
-    opacity: 1;
-  }
-}
-
-.pill-wave-bar {
-  animation: wavePulse 1.3s ease-in-out infinite;
-  transform-origin: center;
-}
-
-.pill-wave-bar:nth-child(1) { animation-delay: 0s; }
-.pill-wave-bar:nth-child(2) { animation-delay: 0.14s; }
-.pill-wave-bar:nth-child(3) { animation-delay: 0.28s; }
-.pill-wave-bar:nth-child(4) { animation-delay: 0.42s; }
-.pill-wave-bar:nth-child(5) { animation-delay: 0.56s; }
-
-/* Progressive-enhancement reveal (stays readable if observer doesn't run) */
-.reveal-block {
-  transition: opacity 0.55s var(--ease-out-expo), transform 0.55s var(--ease-out-expo);
-}
-
-.reveal-block[data-state="hidden"] {
-  opacity: 0;
-  transform: translateY(18px);
-}
-
-.reveal-block[data-state="visible"] {
-  opacity: 1;
-  transform: translateY(0);
 }
 
 /* Giant split floating footer wordmark (matched to AGYOS) */
@@ -161,29 +101,6 @@
   animation-play-state: paused;
 }
 
-/* Native <dialog> transition + backdrop (zero blur jank) */
-dialog.studio-dialog {
-  opacity: 0;
-  transform: scale(0.98) translateY(6px);
-  transition: opacity 180ms var(--ease-out-expo), transform 180ms var(--ease-out-expo);
-}
-
-dialog.studio-dialog[open] {
-  opacity: 1;
-  transform: scale(1) translateY(0);
-}
-
-@starting-style {
-  dialog.studio-dialog[open] {
-    opacity: 0;
-    transform: scale(0.98) translateY(6px);
-  }
-}
-
-dialog.studio-dialog::backdrop {
-  background: rgba(5, 5, 5, 0.72);
-}
-
 @media (prefers-reduced-motion: reduce) {
   html {
     scroll-behavior: auto;
@@ -197,7 +114,6 @@ dialog.studio-dialog::backdrop {
     transition-duration: 0.01ms !important;
   }
 
-  .reveal-block,
   .footer-left,
   .footer-right,
   .footer-part {
@@ -205,12 +121,5 @@ dialog.studio-dialog::backdrop {
     transform: none !important;
     transition: none !important;
     will-change: auto !important;
-  }
-
-  dialog.studio-dialog,
-  dialog.studio-dialog[open] {
-    opacity: 1;
-    transform: none;
-    transition: none;
   }
 }
