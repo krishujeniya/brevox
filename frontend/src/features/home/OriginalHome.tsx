@@ -14,9 +14,10 @@ import { DownloadSection } from "./DownloadSection";
 const clamp = (v: number, lo: number, hi: number) =>
   v < lo ? lo : v > hi ? hi : v;
 
-/* Beat-2 carousel scroll window (Slide 1 expands 0.24–0.40, then slides scrub 0.40–0.62). */
+/* Beat-2 carousel scroll window:
+   Slide 1 expands 0.24–0.40, slides scrub 0.40–0.60, Slide 4 shrinks 0.60–0.72. */
 const UC_P0 = 0.40;
-const UC_P1 = 0.62;
+const UC_P1 = 0.60;
 const smoothstep = (e0: number, e1: number, x: number) => {
   const t = clamp((x - e0) / (e1 - e0), 0, 1);
   return t * t * (3 - 2 * t);
@@ -64,6 +65,7 @@ export function OriginalHome() {
   const ucViewportRef = useRef<HTMLDivElement | null>(null);
   const ucTrackRef = useRef<HTMLDivElement | null>(null);
   const ucFirstFrameRef = useRef<HTMLDivElement | null>(null);
+  const ucLastFrameRef = useRef<HTMLDivElement | null>(null);
   const ucStatusRef = useRef<HTMLParagraphElement | null>(null);
   const latestPRef = useRef(0);
   const lastCopyMsgRef = useRef("");
@@ -254,6 +256,7 @@ export function OriginalHome() {
         w2DoorRRef.current,
         ucTrackRef.current,
         ucFirstFrameRef.current,
+        ucLastFrameRef.current,
         ucViewportRef.current,
         ...sceneRefs.current,
         ...copyRefs.current,
@@ -268,6 +271,10 @@ export function OriginalHome() {
       if (ucFirstFrameRef.current) {
         ucFirstFrameRef.current.style.borderRadius = "";
         lastRadius.delete(ucFirstFrameRef.current);
+      }
+      if (ucLastFrameRef.current) {
+        ucLastFrameRef.current.style.borderRadius = "";
+        lastRadius.delete(ucLastFrameRef.current);
       }
     };
 
@@ -367,7 +374,7 @@ export function OriginalHome() {
           `translate3d(${(dx * 0.65).toFixed(2)}px,${(dy * 0.35).toFixed(2)}px,0)`,
         );
       }
-      if (p < 0.685) {
+      if (p < 0.785) {
         setTransform(s2RoomRef.current, `translate3d(${(dx * 0.35).toFixed(2)}px,${(dy * 0.25).toFixed(2)}px,0)`);
         setTransform(s2EdgeLRef.current, `translate3d(${(-dx).toFixed(2)}px,${(-dy * 0.45).toFixed(2)}px,0)`);
         setTransform(s2EdgeRRef.current, `translate3d(${dx.toFixed(2)}px,${(-dy * 0.45).toFixed(2)}px,0)`);
@@ -392,7 +399,7 @@ export function OriginalHome() {
         hdrAlpha = 1 - hideT;
         hdrY = -hideT * 100;
       } else {
-        const showT = reducedMotion ? 1 : smoothstep(0.66, 0.72, p);
+        const showT = reducedMotion ? 1 : smoothstep(0.66, 0.73, p);
         hdrAlpha = showT;
         hdrY = (showT - 1) * 100;
       }
@@ -421,7 +428,7 @@ export function OriginalHome() {
         railRef.current.classList.toggle("is-footer-covered", footerCoversRail);
       }
 
-      const inDarkScene = p >= 0.18 && p < 0.685;
+      const inDarkScene = p >= 0.18 && p < 0.785;
       const hdrDark = inDarkScene || footerAtHeader;
       if (prevHdrDark !== hdrDark) {
         prevHdrDark = hdrDark;
@@ -439,7 +446,7 @@ export function OriginalHome() {
       }
 
       let activeIdx = 0;
-      if (p >= 0.685) activeIdx = 2;
+      if (p >= 0.785) activeIdx = 2;
       else if (p >= 0.18) activeIdx = 1;
       if (prevActiveIdx !== activeIdx) {
         railBtnRefs.current.forEach((btn, idx) => {
@@ -471,11 +478,11 @@ export function OriginalHome() {
         const motion = reducedMotion ? 0 : 1;
         const vw = lastStableWidth;
 
-        const s1Active = reducedMotion ? p >= 0.18 && p < 0.685 : p < 0.685;
-        const s2Active = p >= 0.685;
+        const s1Active = reducedMotion ? p >= 0.18 && p < 0.785 : p < 0.785;
+        const s2Active = p >= 0.785;
 
         const w1Active = !reducedMotion && p >= 0.128 && p <= 0.232;
-        const w2Active = !reducedMotion && p >= 0.628 && p <= 0.742;
+        const w2Active = !reducedMotion && p >= 0.728 && p <= 0.842;
 
         if (s0Active) {
           const t1 = clamp(p / 0.23, 0, 1);
@@ -510,7 +517,7 @@ export function OriginalHome() {
         setSceneActive(1, s1Active);
         if (s1Active) {
           const seamLeft = reducedMotion ? 0 : clamp(112 - 124 * wt1ss, 0, 100);
-          const t2 = clamp((p - 0.13) / 0.555, 0, 1);
+          const t2 = clamp((p - 0.13) / 0.655, 0, 1);
           const s2PartX = motion * 6 * t2;
           setTransform(sceneRefs.current[1], `translate3d(${seamLeft.toFixed(3)}%,0,0)`);
           setTransform(s2ContentRef.current, `translate3d(${(-seamLeft).toFixed(3)}%,0,0)`);
@@ -527,7 +534,7 @@ export function OriginalHome() {
 
         setWipeActive(1, w2Ref.current, w2Active);
         if (w2Active) {
-          const wt2 = clamp((p - 0.63) / 0.11, 0, 1);
+          const wt2 = clamp((p - 0.73) / 0.11, 0, 1);
           const w2In = smoothstep(0, 0.409, wt2);
           const w2Out = smoothstep(0.591, 1, wt2);
           const doorOffset = 102 * (1 - w2In + w2Out);
@@ -540,8 +547,8 @@ export function OriginalHome() {
         renderPointerParallax(p, activePtrX, activePtrY);
       }
 
-      applyCopyBeatDiscrete(0, bandFade(p, 0.215, 0.255, 0.61, 0.64));
-      applyCopyBeatDiscrete(1, bandFade(p, 0.75, 0.81, null, null));
+      applyCopyBeatDiscrete(0, bandFade(p, 0.215, 0.255, 0.71, 0.74));
+      applyCopyBeatDiscrete(1, bandFade(p, 0.84, 0.90, null, null));
 
       latestPRef.current = p;
       if (ucRootRef.current) {
@@ -554,6 +561,17 @@ export function OriginalHome() {
           if (lastRadius.get(ucFirstFrameRef.current) !== rStr) {
             lastRadius.set(ucFirstFrameRef.current, rStr);
             ucFirstFrameRef.current.style.borderRadius = rStr;
+          }
+        }
+        if (!useCssSda && ucLastFrameRef.current) {
+          const zOut = reducedMotion ? 0 : smoothstep(0.60, 0.72, p);
+          const uc4Scale = 1 - 0.38 * zOut;
+          const uc4Radius = 16 + 12 * zOut;
+          setTransform(ucLastFrameRef.current, `scale(${uc4Scale.toFixed(4)})`);
+          const rStr4 = `${uc4Radius.toFixed(2)}px`;
+          if (lastRadius.get(ucLastFrameRef.current) !== rStr4) {
+            lastRadius.set(ucLastFrameRef.current, rStr4);
+            ucLastFrameRef.current.style.borderRadius = rStr4;
           }
         }
         const ucLocal = clamp((p - UC_P0) / (UC_P1 - UC_P0), 0, 1);
@@ -991,7 +1009,7 @@ export function OriginalHome() {
         {[
           { p: 0, label: "01 Overview", aria: "Jump to Overview" },
           { p: UC_P0, label: "02 Use Cases", aria: "Jump to Use Cases" },
-          { p: 0.86, label: "03 Download", aria: "Jump to Download" },
+          { p: 0.92, label: "03 Download", aria: "Jump to Download" },
         ].map((item, idx) => (
           <button
             key={item.label}
@@ -1143,6 +1161,7 @@ export function OriginalHome() {
             viewportRef={ucViewportRef}
             trackRef={ucTrackRef}
             firstFrameRef={ucFirstFrameRef}
+            lastFrameRef={ucLastFrameRef}
             statusRef={ucStatusRef}
             onStep={handleUcStep}
           />

@@ -25,6 +25,7 @@ type Props = {
   viewportRef?: React.RefObject<HTMLDivElement | null>;
   trackRef?: React.RefObject<HTMLDivElement | null>;
   firstFrameRef?: React.RefObject<HTMLDivElement | null>;
+  lastFrameRef?: React.RefObject<HTMLDivElement | null>;
   statusRef?: React.RefObject<HTMLParagraphElement | null>;
   onStep: (dir: 1 | -1) => void;
 };
@@ -34,6 +35,7 @@ export function UseCaseCarousel({
   viewportRef,
   trackRef,
   firstFrameRef,
+  lastFrameRef,
   statusRef,
   onStep,
 }: Props) {
@@ -115,7 +117,13 @@ export function UseCaseCarousel({
             >
               <div
                 className="uc-frame"
-                ref={i === 0 ? firstFrameRef : undefined}
+                ref={
+                  i === 0
+                    ? firstFrameRef
+                    : i === SLIDES.length - 1
+                      ? lastFrameRef
+                      : undefined
+                }
               >
                 <picture>
                   <source srcSet={mode.avifSrcSet} sizes={SLIDE_SIZES} type="image/avif" />
