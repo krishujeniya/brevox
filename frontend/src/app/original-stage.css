@@ -845,9 +845,7 @@
 #copy-3 {
   top: 60px;
   bottom: 0;
-  max-height: calc(100dvh - 60px);
   overflow-y: auto;
-  overscroll-behavior: contain;
   justify-content: flex-start;
   padding: 20px clamp(16px, 4vw, 56px) 28px;
 }
@@ -862,14 +860,19 @@
     padding: 0;
     transform: none;
   }
+}
 
+/* Keep desktop Download page un-nested (overflow: visible) so wheel/touch
+   gestures from the center always scroll the page to the footer or back up. */
+@media (min-width: 960px) and (min-height: 560px) {
   #copy-3 {
     top: 50%;
     bottom: auto;
     display: flex;
     align-items: center;
     justify-content: safe center;
-    max-height: calc(100dvh - 76px);
+    overflow: visible;
+    max-height: none;
     padding-left: clamp(24px, 5vw, 72px);
     padding-right: clamp(24px, 5vw, 72px);
   }
