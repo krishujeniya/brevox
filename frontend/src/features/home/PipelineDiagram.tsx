@@ -369,7 +369,8 @@ export function PipelineDiagram({
             ))}
             {!reducedMotion && (
               <g aria-hidden="true">
-                <g>
+                <g opacity="0">
+                  <set attributeName="opacity" to="1" begin="0s" fill="freeze" />
                   <circle r="7" fill="#3b5bdb" opacity="0.2" />
                   <circle r="3.4" fill="#1d4ed8" opacity="0.95" />
                   <animateMotion dur="9.5s" repeatCount="indefinite" path={SPINE_PATH} />
