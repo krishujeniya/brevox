@@ -242,14 +242,14 @@
   }
 }
 
-/* Pause all infinite loops when Beat 2 is hidden, tab is backgrounded, or user pauses motion. */
-#copy-2:not(.is-visible) .fd-wire-main,
-#copy-2:not(.is-visible) .fd-wire-alt,
-#copy-2:not(.is-visible) .fd-wire-svc,
-#copy-2:not(.is-visible) .fd-wire-key,
-#copy-2:not(.is-visible) .fd-node,
-#copy-2:not(.is-visible) .fd-node::before,
-#copy-2:not(.is-visible) .fd-node--goal::after,
+/* Pause all infinite loops when Beat 3 (Pipeline) is hidden, tab is backgrounded, or user pauses motion. */
+#copy-3:not(.is-visible) .fd-wire-main,
+#copy-3:not(.is-visible) .fd-wire-alt,
+#copy-3:not(.is-visible) .fd-wire-svc,
+#copy-3:not(.is-visible) .fd-wire-key,
+#copy-3:not(.is-visible) .fd-node,
+#copy-3:not(.is-visible) .fd-node::before,
+#copy-3:not(.is-visible) .fd-node--goal::after,
 .original-stage-root.is-doc-hidden .fd-wire-main,
 .original-stage-root.is-doc-hidden .fd-wire-alt,
 .original-stage-root.is-doc-hidden .fd-wire-svc,

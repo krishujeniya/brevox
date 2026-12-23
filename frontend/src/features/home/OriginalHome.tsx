@@ -14,9 +14,9 @@ import { UC_SLIDE_COUNT, UseCaseCarousel } from "./UseCaseCarousel";
 const clamp = (v: number, lo: number, hi: number) =>
   v < lo ? lo : v > hi ? hi : v;
 
-/* Beat-3 carousel scroll window (inside #copy-3 full-opacity hold 0.775–1.0). */
-const UC_P0 = 0.778;
-const UC_P1 = 0.935;
+/* Beat-2 carousel scroll window (inside #copy-2 full-opacity plateau 0.345–0.525). */
+const UC_P0 = 0.348;
+const UC_P1 = 0.522;
 const smoothstep = (e0: number, e1: number, x: number) => {
   const t = clamp((x - e0) / (e1 - e0), 0, 1);
   return t * t * (3 - 2 * t);
@@ -95,7 +95,7 @@ export function OriginalHome() {
     if (svg) {
       try {
         if (motionPaused) svg.pauseAnimations?.();
-        else if (!document.hidden && copyRefs.current[0]?.classList.contains("is-visible")) {
+        else if (!document.hidden && copyRefs.current[1]?.classList.contains("is-visible")) {
           svg.unpauseAnimations?.();
         }
       } catch {
@@ -409,15 +409,15 @@ export function OriginalHome() {
         );
       }
       if (p < 0.646) {
+        setTransform(s3WallRef.current, `translate3d(${(dx * 0.3).toFixed(2)}px,${(dy * 0.2).toFixed(2)}px,0)`);
+        setTransform(s3EdgeRRef.current, `translate3d(${(-dx).toFixed(2)}px,${(-dy * 0.45).toFixed(2)}px,0)`);
+      }
+      if (p >= 0.646) {
         setTransform(s2RoomRef.current, `translate3d(${(dx * 0.35).toFixed(2)}px,${(dy * 0.25).toFixed(2)}px,0)`);
         setTransform(s2EdgeLRef.current, `translate3d(${(-dx).toFixed(2)}px,${(-dy * 0.45).toFixed(2)}px,0)`);
         setTransform(s2EdgeRRef.current, `translate3d(${dx.toFixed(2)}px,${(-dy * 0.45).toFixed(2)}px,0)`);
       }
-      if (p >= 0.646) {
-        setTransform(s3WallRef.current, `translate3d(${(dx * 0.3).toFixed(2)}px,${(dy * 0.2).toFixed(2)}px,0)`);
-        setTransform(s3EdgeRRef.current, `translate3d(${(-dx).toFixed(2)}px,${(-dy * 0.45).toFixed(2)}px,0)`);
-      }
-      if (prevCopyVisible[0] === true && isLg) {
+      if (prevCopyVisible[1] === true && isLg) {
         setTransform(fdRef.current, `translate3d(${(dx * 0.22).toFixed(2)}px,${(dy * 0.14).toFixed(2)}px,0)`);
       }
     };
@@ -456,7 +456,7 @@ export function OriginalHome() {
         railRef.current.classList.toggle("is-footer-covered", footerCoversRail);
       }
 
-      const inDarkScene = p >= 0.215 && p < 0.646;
+      const inDarkScene = p >= 0.646;
       const hdrDark = inDarkScene || footerAtHeader;
       if (prevHdrDark !== hdrDark) {
         prevHdrDark = hdrDark;
@@ -545,19 +545,10 @@ export function OriginalHome() {
         setSceneActive(1, s1Active);
         if (s1Active) {
           const seamLeft = reducedMotion ? 0 : clamp(112 - 124 * wt1ss, 0, 100);
-          const t2 = clamp((p - 0.155) / 0.491, 0, 1);
-          const s2PartX = motion * 10.5 * t2;
           setTransform(sceneRefs.current[1], `translate3d(${seamLeft.toFixed(3)}%,0,0)`);
           setTransform(s2ContentRef.current, `translate3d(${(-seamLeft).toFixed(3)}%,0,0)`);
-          setTransform(s2RoomRef.current, `translate3d(${(dx * 0.35).toFixed(2)}px,${(dy * 0.25).toFixed(2)}px,0)`);
-          setTransform(
-            s2EdgeLRef.current,
-            `translateX(${(-s2PartX).toFixed(3)}vw) translate3d(${(-dx).toFixed(2)}px,${(-dy * 0.45).toFixed(2)}px,0)`,
-          );
-          setTransform(
-            s2EdgeRRef.current,
-            `translateX(${s2PartX.toFixed(3)}vw) translate3d(${dx.toFixed(2)}px,${(-dy * 0.45).toFixed(2)}px,0)`,
-          );
+          setTransform(s3WallRef.current, `translate3d(${(dx * 0.3).toFixed(2)}px,${(dy * 0.2).toFixed(2)}px,0)`);
+          setTransform(s3EdgeRRef.current, `translate3d(${(-dx).toFixed(2)}px,${(-dy * 0.45).toFixed(2)}px,0)`);
         }
 
         setWipeActive(1, w2Ref.current, w2Active);
@@ -572,8 +563,17 @@ export function OriginalHome() {
 
         setSceneActive(2, s2Active);
         if (s2Active) {
-          setTransform(s3WallRef.current, `translate3d(${(dx * 0.3).toFixed(2)}px,${(dy * 0.2).toFixed(2)}px,0)`);
-          setTransform(s3EdgeRRef.current, `translate3d(${(-dx).toFixed(2)}px,${(-dy * 0.45).toFixed(2)}px,0)`);
+          const t3 = clamp((p - 0.646) / 0.354, 0, 1);
+          const s3PartX = motion * 6 * t3;
+          setTransform(s2RoomRef.current, `translate3d(${(dx * 0.35).toFixed(2)}px,${(dy * 0.25).toFixed(2)}px,0)`);
+          setTransform(
+            s2EdgeLRef.current,
+            `translateX(${(-s3PartX).toFixed(3)}vw) translate3d(${(-dx).toFixed(2)}px,${(-dy * 0.45).toFixed(2)}px,0)`,
+          );
+          setTransform(
+            s2EdgeRRef.current,
+            `translateX(${s3PartX.toFixed(3)}vw) translate3d(${dx.toFixed(2)}px,${(-dy * 0.45).toFixed(2)}px,0)`,
+          );
         }
       } else if (allowPointerWrite) {
         renderPointerParallax(p, activePtrX, activePtrY);
@@ -582,19 +582,19 @@ export function OriginalHome() {
       applyCopyBeatDiscrete(0, bandFade(p, 0.285, 0.345, 0.525, 0.582));
       applyCopyBeatDiscrete(1, bandFade(p, 0.715, 0.775, null, null));
 
-      if (!useCssSda && prevCopyVisible[0] === true && isLg) {
+      if (!useCssSda && prevCopyVisible[1] === true && isLg) {
         setTransform(
           fdRef.current,
           `translate3d(${(activePtrX * 14 * 0.22).toFixed(2)}px,${(activePtrY * 10 * 0.14).toFixed(2)}px,0)`,
         );
       }
 
-      // Pause Beat-2 SVG SMIL only when hidden, reduced motion, user-paused, or off-screen (never per scroll tick).
+      // Pause Beat-3 SVG SMIL only when hidden, reduced motion, user-paused, or off-screen (never per scroll tick).
       syncPipelineAnimations(
         document.hidden ||
           reducedMotion ||
           motionPausedRef.current ||
-          prevCopyVisible[0] !== true,
+          prevCopyVisible[1] !== true,
       );
 
       latestPRef.current = p;
@@ -602,7 +602,7 @@ export function OriginalHome() {
         const ucLocal = clamp((p - UC_P0) / (UC_P1 - UC_P0), 0, 1);
         const ucSlide = ucLocal * (UC_SLIDE_COUNT - 1);
         const ucFrac = ucSlide / (UC_SLIDE_COUNT - 1);
-        if (!useCssSda && prevCopyVisible[1] === true) {
+        if (!useCssSda && prevCopyVisible[0] === true) {
           setTransform(ucTrackRef.current, `translate3d(${(-ucSlide * 100).toFixed(3)}%,0,0)`);
           setTransform(ucProgressBarRef.current, `scaleX(${ucFrac.toFixed(4)})`);
         }
@@ -697,7 +697,7 @@ export function OriginalHome() {
       setScrolling(false);
       if (
         pendingUcAnnounce !== null &&
-        prevCopyVisible[1] === true &&
+        prevCopyVisible[0] === true &&
         pendingUcAnnounce !== lastAnnouncedUcIdx &&
         ucStatusRef.current
       ) {
@@ -1059,8 +1059,8 @@ export function OriginalHome() {
       <nav id="scene-rail" ref={railRef} className="is-light-scene" aria-label="Scenes">
         {[
           { p: 0, label: "01 Overview", aria: "Jump to Overview" },
-          { p: 0.43, label: "02 Pipeline", aria: "Jump to Pipeline" },
-          { p: UC_P0, label: "03 Use Cases", aria: "Jump to Use Cases" },
+          { p: UC_P0, label: "02 Use Cases", aria: "Jump to Use Cases" },
+          { p: 0.84, label: "03 Pipeline", aria: "Jump to Pipeline" },
         ].map((item, idx) => (
           <button
             key={item.label}
@@ -1156,7 +1156,7 @@ export function OriginalHome() {
             </div>
           </section>
 
-          {/* Scene 2: Dark Acoustic Pipeline Room */}
+          {/* Scene 2: Light Use Cases Studio */}
           <section
             className="scene"
             id="scene-2"
@@ -1166,15 +1166,14 @@ export function OriginalHome() {
             }}
           >
             <div className="scene-content" ref={s2ContentRef}>
-              <div className="layer z-scene s2-room" ref={s2RoomRef}>
-                <div className="s2-ring" />
+              <div className="layer z-scene s3-wall" ref={s3WallRef}>
+                <div className="s3-beam" />
               </div>
-              <div className="edge-bar edge-bar-s2-l z-near" ref={s2EdgeLRef} />
-              <div className="edge-bar edge-bar-s2-r z-near" ref={s2EdgeRRef} />
+              <div className="edge-bar edge-bar-s3-r z-near" ref={s3EdgeRRef} />
             </div>
           </section>
 
-          {/* Scene 3: Light Prompt Modes Studio */}
+          {/* Scene 3: Dark Acoustic Pipeline Room */}
           <section
             className="scene"
             id="scene-3"
@@ -1183,10 +1182,11 @@ export function OriginalHome() {
               sceneRefs.current[2] = el;
             }}
           >
-            <div className="layer z-scene s3-wall" ref={s3WallRef}>
-              <div className="s3-beam" />
+            <div className="layer z-scene s2-room" ref={s2RoomRef}>
+              <div className="s2-ring" />
             </div>
-            <div className="edge-bar edge-bar-s3-r z-near" ref={s3EdgeRRef} />
+            <div className="edge-bar edge-bar-s2-l z-near" ref={s2EdgeLRef} />
+            <div className="edge-bar edge-bar-s2-r z-near" ref={s2EdgeRRef} />
           </section>
 
           {/* 2 Architectural Wipes (z-index: 12) */}
@@ -1202,28 +1202,12 @@ export function OriginalHome() {
 
       {/* Copy Beats Stage (z-index: 25) */}
       <main className="copy-stage" id="main-content" tabIndex={-1}>
-        {/* Beat 2: Two-Stage Gemini Pipeline (Dark) — diagram only */}
+        {/* Beat 2: Real-time Use-Case Screenshot Carousel (Light) */}
         <article
-          className="copy-beat copy-split beat-dark"
+          className="copy-beat beat-light"
           id="copy-2"
           ref={(el) => {
             copyRefs.current[0] = el;
-          }}
-        >
-          <PipelineDiagram
-            svgRef={pipelineSvgRef}
-            fdRef={fdRef}
-            motionPaused={motionPaused}
-            onToggleMotion={() => setMotionPaused((prev) => !prev)}
-          />
-        </article>
-
-        {/* Beat 3: Real-time Use-Case Screenshot Carousel (Light) */}
-        <article
-          className="copy-beat beat-light"
-          id="copy-3"
-          ref={(el) => {
-            copyRefs.current[1] = el;
           }}
         >
           <UseCaseCarousel
@@ -1235,6 +1219,22 @@ export function OriginalHome() {
             statusRef={ucStatusRef}
             onDot={handleUcDot}
             onStep={handleUcStep}
+          />
+        </article>
+
+        {/* Beat 3: Two-Stage Gemini Pipeline (Dark) — diagram only */}
+        <article
+          className="copy-beat copy-split beat-dark"
+          id="copy-3"
+          ref={(el) => {
+            copyRefs.current[1] = el;
+          }}
+        >
+          <PipelineDiagram
+            svgRef={pipelineSvgRef}
+            fdRef={fdRef}
+            motionPaused={motionPaused}
+            onToggleMotion={() => setMotionPaused((prev) => !prev)}
           />
         </article>
       </main>
