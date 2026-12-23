@@ -96,7 +96,7 @@
   }
 
   /* Match native horizontal scrollbars inside dark surfaces */
-  pre, #site-footer, #scene-2, #scene-4 {
+  pre, #site-footer, #scene-2 {
     color-scheme: dark;
   }
 
@@ -343,8 +343,6 @@
     background: Highlight;
   }
   .wipe-pier,
-  .wipe-slab,
-  .wipe-mullion,
   .wipe-door {
     border-color: CanvasText;
   }
