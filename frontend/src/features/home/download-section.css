@@ -21,10 +21,10 @@
 .copy-beat .dl-heading {
   margin: 0;
   font-family: var(--font-display);
-  font-weight: 500;
+  font-weight: 600;
   font-size: clamp(2rem, min(5.4vw, 6.8svh), 3.6rem);
   line-height: 1.04;
-  letter-spacing: -0.04em;
+  letter-spacing: -0.045em;
   color: var(--ink-dark);
 }
 
@@ -113,10 +113,12 @@
 
 .dl-group-title {
   margin: 0;
-  font-family: var(--font-body);
-  font-size: 0.875rem;
+  font-family: var(--font-display);
+  font-size: 0.9375rem;
   font-weight: 600;
+  letter-spacing: -0.02em;
   color: var(--ink-dark);
+  text-wrap: balance;
 }
 
 .dl-btn-row {
@@ -244,7 +246,7 @@
   padding: 0 12px 12px;
 }
 
-.dl-disclosure-cmd {
+.copy-beat .dl-disclosure-cmd {
   flex: 1 1 auto;
   min-width: 0;
   padding: 8px 10px;
@@ -252,8 +254,8 @@
   background: #f4f4f5;
   color: #18181b;
   font-family: var(--font-mono);
-  font-size: 0.72rem;
-  line-height: 1.4;
+  font-size: 12.5px;
+  line-height: 1.6;
   overflow-x: auto;
   white-space: nowrap;
 }
