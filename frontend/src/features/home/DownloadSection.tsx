@@ -3,9 +3,9 @@
 import { useEffect, useRef, useState } from "react";
 import { Check, ChevronDown, Copy } from "lucide-react";
 import { copyTextToClipboard } from "@/lib/clipboard";
-import { BREVOX_TAG, BREVOX_VERSION } from "@/lib/generated-meta";
+import { BREVOX_VERSION } from "@/lib/generated-meta";
 import type { PlatformOs } from "@/lib/platform-download";
-import { INSTALL_TABS, LINKS, artifactDownloadUrl } from "@/lib/site-data";
+import { INSTALL_TABS, artifactDownloadUrl } from "@/lib/site-data";
 import "./download-section.css";
 
 type DownloadOs = "macos" | "windows" | "linux";
@@ -288,14 +288,6 @@ export function DownloadSection({ detectedOs }: Props) {
     <div className="dl-shell">
       <div className="dl-header">
         <h2 className="dl-heading">Download Brevox</h2>
-        <a
-          className="dl-prev-btn"
-          href={LINKS.releases}
-          target="_blank"
-          rel="noopener noreferrer"
-        >
-          View previous releases
-        </a>
       </div>
 
       <div
@@ -325,11 +317,6 @@ export function DownloadSection({ detectedOs }: Props) {
             </button>
           );
         })}
-      </div>
-
-      <div className="dl-app-row">
-        <h3 className="dl-app-title">Brevox App</h3>
-        <span className="dl-version-pill">{BREVOX_TAG}</span>
       </div>
 
       {OS_TABS.map((tab) => {

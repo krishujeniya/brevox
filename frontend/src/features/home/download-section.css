@@ -8,15 +8,13 @@
   margin: 0 auto;
   padding: clamp(16px, 3svh, 36px) 0 clamp(20px, 3.2svh, 40px);
   color: var(--ink-dark);
-  text-align: left;
+  text-align: center;
 }
 
 .dl-header {
   display: flex;
   align-items: center;
-  justify-content: space-between;
-  flex-wrap: wrap;
-  gap: 14px 20px;
+  justify-content: center;
   margin-bottom: clamp(18px, 3svh, 28px);
 }
 
@@ -30,32 +28,11 @@
   color: var(--ink-dark);
 }
 
-.dl-prev-btn {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  padding: 10px 20px;
-  border-radius: 999px;
-  border: 1px solid #e4e4e7;
-  background: #fafafa;
-  color: var(--ink-dark);
-  font-family: var(--font-body);
-  font-size: 0.875rem;
-  font-weight: 500;
-  white-space: nowrap;
-  pointer-events: auto;
-  transition: background-color 160ms ease, border-color 160ms ease, transform 160ms var(--ease-out-expo);
-}
-
-.dl-prev-btn:hover {
-  background: #f4f4f5;
-  border-color: #d4d4d8;
-}
-
 /* Single-row scrollable OS selector pill tabs */
 .dl-tabs {
   display: flex;
   align-items: center;
+  justify-content: safe center;
   gap: 8px;
   overflow-x: auto;
   padding: 2px 0 6px;
@@ -113,38 +90,6 @@
   flex-shrink: 0;
 }
 
-/* App title + version pill */
-.dl-app-row {
-  display: flex;
-  align-items: center;
-  flex-wrap: wrap;
-  gap: 10px 12px;
-  margin-bottom: clamp(14px, 2.2svh, 20px);
-}
-
-.dl-app-title {
-  margin: 0;
-  font-family: var(--font-display);
-  font-weight: 500;
-  font-size: clamp(1.375rem, 2.4vw, 1.85rem);
-  line-height: 1.15;
-  letter-spacing: -0.025em;
-  color: var(--ink-dark);
-}
-
-.dl-version-pill {
-  display: inline-flex;
-  align-items: center;
-  padding: 3px 10px;
-  border-radius: 999px;
-  background: #eff6ff;
-  color: #1d4ed8;
-  font-family: var(--font-mono);
-  font-size: 0.75rem;
-  font-weight: 600;
-  letter-spacing: 0.01em;
-}
-
 /* Panels keep zero padding/border/bg directly per tab accessibility guidance */
 .dl-panel-inner {
   display: flex;
@@ -155,7 +100,7 @@
 .dl-group {
   display: flex;
   flex-direction: column;
-  align-items: flex-start;
+  align-items: center;
   gap: 10px;
   padding: clamp(12px, 2svh, 16px) 0;
 }
@@ -178,6 +123,7 @@
   display: flex;
   flex-wrap: wrap;
   align-items: center;
+  justify-content: center;
   gap: 10px;
 }
 
@@ -223,8 +169,9 @@
 }
 
 .copy-beat .dl-group-desc {
-  margin: 2px 0 0;
+  margin: 2px auto 0;
   max-width: 52ch;
+  text-align: center;
   font-size: 0.8125rem;
   line-height: 1.5;
   color: var(--ink-muted-light);
@@ -234,10 +181,11 @@
 .dl-disclosure {
   width: 100%;
   max-width: 680px;
-  margin-top: 2px;
+  margin: 2px auto 0;
   border: 1px solid #e4e4e7;
   border-radius: 10px;
   background: #ffffff;
+  text-align: left;
   pointer-events: auto;
 }
 
@@ -334,6 +282,7 @@
   display: flex;
   flex-wrap: wrap;
   align-items: center;
+  justify-content: center;
   gap: 6px 16px;
   margin-top: 2px;
 }
@@ -355,7 +304,6 @@
 }
 
 .copy-beat.is-interactive .dl-shell,
-.copy-beat.is-interactive .dl-prev-btn,
 .copy-beat.is-interactive .dl-tabs,
 .copy-beat.is-interactive .dl-tab,
 .copy-beat.is-interactive .dl-btn,
