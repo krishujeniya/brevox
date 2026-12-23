@@ -273,6 +273,24 @@
 #scene-rail.is-light-scene { color: var(--ink-dark); }
 #scene-rail.is-dark-scene { color: var(--ink-light); }
 
+/* Keep full-screen dark showcase screenshots unobstructed and legible:
+   dots stay in the outer black margin; rail label shows as a dark pill on hover/focus. */
+#scene-rail.is-dark-scene .rail-label {
+  padding: 2px 7px;
+  border-radius: 999px;
+}
+
+#scene-rail.is-dark-scene .rail-btn.is-active .rail-label {
+  opacity: 0;
+}
+
+#scene-rail.is-dark-scene .rail-btn:hover .rail-label,
+#scene-rail.is-dark-scene .rail-btn:focus-visible .rail-label {
+  opacity: 0.96;
+  background: rgba(5, 5, 5, 0.86);
+  transform: translateX(0);
+}
+
 .original-stage-root .rail-btn:focus-visible {
   outline: 2px solid var(--ink-pure-white);
   outline-offset: 2px;
