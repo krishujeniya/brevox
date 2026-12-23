@@ -1,6 +1,7 @@
 /* =====================================================================
-   USE-CASE CAROUSEL — full-page dark screenshot showcase (beat 2, black)
-   Slide position and progress bar are driven on the compositor thread.
+   USE-CASE CAROUSEL — full-screen rounded dark showcase (beat 2, black)
+   No bottom bar. Slide 1 expands from card (scale 0.62) to full screen
+   on scroll down and reverses smoothly on scroll up.
    ===================================================================== */
 
 .uc {
@@ -42,23 +43,25 @@
   display: flex;
   align-items: center;
   justify-content: center;
-  padding: 0;
+  padding: 10px;
 }
 
-/* Fill the full frame while preserving screenshot UI text (no crop). */
-.uc-shot {
-  width: 100%;
-  height: 100%;
-  max-width: none;
-  display: flex;
-  align-items: center;
-  justify-content: center;
+/* Aspect-locked 16:9 wrapper so border-radius always hugs actual image edges
+   with zero text cropping on any viewport ratio. */
+.uc-frame {
+  position: relative;
+  width: min(100%, calc((100dvh - 84px) * 16 / 9));
+  max-width: 100%;
+  max-height: 100%;
+  aspect-ratio: 16 / 9;
+  border-radius: 16px;
+  overflow: hidden;
+  transform-origin: center center;
+  background: #0a0a0a;
 }
 
-.uc-shot picture {
-  display: flex;
-  align-items: center;
-  justify-content: center;
+.uc-frame picture {
+  display: block;
   width: 100%;
   height: 100%;
 }
@@ -67,160 +70,26 @@
   display: block;
   width: 100%;
   height: 100%;
-  object-fit: contain;
-  border-radius: 0;
+  object-fit: cover;
   border: 0;
   box-shadow: none;
 }
 
-/* ---- floating dark controls ---- */
-.uc-controls {
-  position: absolute;
-  bottom: clamp(12px, 2.4svh, 24px);
-  left: 50%;
-  transform: translateX(-50%);
-  z-index: 5;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  flex-wrap: nowrap;
-  gap: 10px 12px;
-  padding: 6px 12px;
-  border-radius: 999px;
-  background: rgba(5, 5, 5, 0.8);
-  border: 1px solid rgba(255, 255, 255, 0.16);
-}
-
-.uc-arrow {
-  width: 34px;
-  height: 34px;
-  flex-shrink: 0;
-  display: grid;
-  place-items: center;
-  border-radius: 50%;
-  border: 1px solid rgba(255, 255, 255, 0.22);
-  background: rgba(255, 255, 255, 0.08);
-  color: #f4f4f5;
-  cursor: pointer;
-  touch-action: manipulation;
-  transition:
-    border-color 0.2s ease,
-    background-color 0.2s ease,
-    opacity 0.2s ease,
-    transform 0.2s var(--ease-out-expo);
-  transition-timing-function: ease, ease, ease, var(--ease-spring);
-}
-
-.uc-arrow:disabled {
-  cursor: default;
-  pointer-events: none;
-}
-
-.uc-arrow:hover:not(:disabled) {
-  border-color: rgba(255, 255, 255, 0.5);
-  background: rgba(255, 255, 255, 0.18);
-  transform: translateY(-1px);
-}
-
-.uc-arrow:active:not(:disabled) {
-  transform: translateY(0) scale(0.95);
-}
-
-.uc-arrow:focus-visible {
-  outline: 2px solid #ffffff;
-  outline-offset: 2px;
-}
-
-/* Active dot + end-arrow dimming — mirrors UC_SLIDE_COUNT = 4 slides. */
-.uc[data-uc-slide="0"] .uc-arrow--prev,
-.uc[data-uc-slide="3"] .uc-arrow--next {
-  opacity: 0.35;
-}
-
-.uc-dots {
-  display: flex;
-  align-items: center;
-  gap: 2px;
-}
-
-/* 24×24px minimum target size (WCAG 2.5.8) while keeping the dot visually 8×8px. */
-.uc-dot {
-  width: 24px;
-  height: 24px;
-  padding: 8px;
-  border: none;
-  border-radius: 999px;
-  background: rgba(255, 255, 255, 0.35);
-  background-clip: content-box;
-  cursor: pointer;
-  touch-action: manipulation;
-  transition:
-    background-color 0.2s ease,
-    width 0.22s var(--ease-out-expo),
-    transform 0.2s ease;
-  transition-timing-function: ease, var(--ease-spring), ease;
-}
-
-/* Non-color active cue (wider pill + high contrast, WCAG 1.4.1). */
-.uc-dot[aria-current="true"],
-.uc[data-uc-slide="0"] .uc-dot:nth-child(1),
-.uc[data-uc-slide="1"] .uc-dot:nth-child(2),
-.uc[data-uc-slide="2"] .uc-dot:nth-child(3),
-.uc[data-uc-slide="3"] .uc-dot:nth-child(4) {
-  width: 34px;
-  background: #ffffff;
-  background-clip: content-box;
-}
-
-.uc-dot:hover {
-  background: rgba(255, 255, 255, 0.7);
-  background-clip: content-box;
-}
-
-.uc-dot:focus-visible {
-  outline: 2px solid #ffffff;
-  outline-offset: -2px;
-}
-
-.uc-progress {
-  width: 110px;
-  height: 2px;
-  border-radius: 2px;
-  background: rgba(255, 255, 255, 0.2);
-  overflow: hidden;
-}
-
-.uc-controls[data-scrolling="true"] .uc-dot,
-.uc-controls[data-scrolling="true"] .uc-arrow {
-  transition-duration: 0ms;
-}
-
-.uc-progress i {
-  display: block;
-  height: 100%;
-  background: #ffffff;
-  border-radius: 2px;
-  transform: scaleX(0);
-  transform-origin: left center;
-}
-
-/* =====================================================================
-   SMALL SCREENS
-   ===================================================================== */
 @media (max-width: 767px) {
-  .uc-controls {
-    gap: 8px;
-    padding: 5px 10px;
-    max-width: calc(100% - 20px);
+  .uc-slide {
+    padding: 8px;
   }
 
-  .uc-progress {
-    width: 60px;
+  .uc-frame {
+    width: min(100%, calc((100dvh - 72px) * 16 / 9));
+    border-radius: 12px;
   }
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .uc-viewport {
-    transform: none;
+  .uc-viewport,
+  .uc-frame {
+    transform: none !important;
+    border-radius: 16px !important;
   }
 }

@@ -286,7 +286,7 @@
    VIRTUAL SCROLL TRACK + FIXED STAGE (z-index: 10)
    ===================================================================== */
 #scroll-track {
-  height: 460svh;
+  height: 540svh;
   pointer-events: none;
   position: relative;
   z-index: 1;
@@ -619,32 +619,13 @@
   border-left: 1px solid #1a1a1a;
 }
 
-/* Scene 3: White Pipeline Studio */
+/* Scene 3: Minimalist White Download Room */
 #scene-3 {
   z-index: 3;
 }
 
 .s3-wall {
   background-color: #ffffff;
-  background-image:
-    linear-gradient(to right, rgba(5, 5, 5, 0.035) 1px, transparent 1px),
-    linear-gradient(to bottom, rgba(5, 5, 5, 0.035) 1px, transparent 1px);
-  background-size: 33.333% 100%, 100% 33.333%;
-}
-
-.s3-beam {
-  position: absolute;
-  inset: 0;
-  background: rgba(255, 255, 255, 0.55);
-  clip-path: polygon(0% 0%, 29% 0%, 16.5% 100%, 0% 100%);
-  pointer-events: none;
-}
-
-.edge-bar-s3-r {
-  right: 0;
-  width: 4.375vw;
-  background: #eaeaea;
-  border-left: 2px solid #dcdcdc;
 }
 
 /* Mobile GPU VRAM & fill-rate fast path (evaluated once at load; zero churn). */
@@ -865,10 +846,84 @@
     padding-left: clamp(20px, 4vw, 56px);
     padding-right: clamp(20px, 4vw, 56px);
   }
+}
 
-  #copy-3 .flow-diagram {
-    width: min(1020px, 100%, calc((100svh - 176px) * 1.6774));
-  }
+/* =====================================================================
+   MINIMALIST WHITE DOWNLOAD PAGE (beat 3)
+   ===================================================================== */
+.dl-page {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  text-align: center;
+  gap: clamp(12px, 2svh, 18px);
+  max-width: 640px;
+  margin: 0 auto;
+  padding: 24px 16px;
+}
+
+.dl-title {
+  margin: 0;
+  font-family: var(--font-display);
+  font-weight: 600;
+  font-size: clamp(2.1rem, min(7vw, 9svh), 4.5rem);
+  line-height: 0.98;
+  letter-spacing: -0.045em;
+  color: var(--ink-dark);
+}
+
+.dl-meta {
+  margin: 0;
+  font-family: var(--font-mono);
+  font-size: clamp(0.75rem, 1.4vw, 0.875rem);
+  letter-spacing: 0.04em;
+  color: var(--ink-muted-light);
+}
+
+.dl-cta {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  margin-top: 8px;
+  padding: 14px 32px;
+  border-radius: 999px;
+  background: var(--ink-dark);
+  color: var(--ink-pure-white);
+  font-family: var(--font-body);
+  font-size: 0.9375rem;
+  font-weight: 500;
+  white-space: nowrap;
+  pointer-events: auto;
+  transition: transform 180ms var(--ease-out-expo), opacity 180ms ease;
+  transition-timing-function: var(--ease-spring), ease;
+}
+
+.dl-cta:hover {
+  transform: translateY(-2px);
+  opacity: 0.9;
+}
+
+.dl-cta:active {
+  transform: translateY(0) scale(0.97);
+}
+
+.dl-sublink {
+  font-size: 0.8125rem;
+  font-weight: 500;
+  color: var(--ink-muted-light);
+  pointer-events: auto;
+  transition: color 180ms ease;
+}
+
+.dl-sublink:hover {
+  color: var(--ink-dark);
+}
+
+.copy-beat.is-interactive .dl-page,
+.copy-beat.is-interactive .dl-cta,
+.copy-beat.is-interactive .dl-sublink {
+  pointer-events: auto;
 }
 
 /* =====================================================================
@@ -1160,8 +1215,8 @@
       animation-range: contain 0% contain 100%;
     }
 
-    .original-stage-root:not([data-sda="js"]) .uc-progress i {
-      animation: sda-uc-progress auto linear both;
+    .original-stage-root:not([data-sda="js"]) .uc-slide:first-child .uc-frame {
+      animation: sda-uc1-expand auto linear both;
       animation-timeline: --stage-tl;
       animation-range: contain 0% contain 100%;
     }
@@ -1169,103 +1224,110 @@
 }
 
 @keyframes sda-header {
-  0%, 6.8% { opacity: 0; animation-timing-function: cubic-bezier(0.37, 0, 0.63, 1); }
-  14.6%, 100% { opacity: 1; }
+  0%, 5.8% { opacity: 0; animation-timing-function: cubic-bezier(0.37, 0, 0.63, 1); }
+  12.4%, 100% { opacity: 1; }
 }
 
 @keyframes sda-s1 {
-  0%, 27.79% { opacity: 1; }
-  27.8%, 100% { opacity: 0; }
+  0%, 23.19% { opacity: 1; }
+  23.2%, 100% { opacity: 0; }
 }
 
 @keyframes sda-s1-title {
   0% { opacity: 1; translate: 0 0%; animation-timing-function: cubic-bezier(0.37, 0, 0.63, 1); }
-  7.8% { opacity: 1; translate: 0 -5.1%; animation-timing-function: cubic-bezier(0.37, 0, 0.63, 1); }
-  15.2%, 100% { opacity: 0; translate: 0 -10%; }
+  6.6% { opacity: 1; translate: 0 -5.1%; animation-timing-function: cubic-bezier(0.37, 0, 0.63, 1); }
+  12.8%, 100% { opacity: 0; translate: 0 -10%; }
 }
 
 @keyframes sda-s1-mid {
   0% { opacity: 1; translate: 0 0px; }
-  7.8% { opacity: 1; translate: 0 -3.9px; animation-timing-function: cubic-bezier(0.37, 0, 0.63, 1); }
-  15.2% { opacity: 0; translate: 0 -7.7px; }
-  27.5%, 100% { opacity: 0; translate: 0 -14px; }
+  6.6% { opacity: 1; translate: 0 -3.9px; animation-timing-function: cubic-bezier(0.37, 0, 0.63, 1); }
+  12.8% { opacity: 0; translate: 0 -7.7px; }
+  23%, 100% { opacity: 0; translate: 0 -14px; }
 }
 
 @keyframes sda-wipe-1 {
-  0%, 15.19% { opacity: 0; }
-  15.2%, 27.8% { opacity: 1; }
-  27.81%, 100% { opacity: 0; }
+  0%, 12.79% { opacity: 0; }
+  12.8%, 23.2% { opacity: 1; }
+  23.21%, 100% { opacity: 0; }
 }
 
 @keyframes sda-pier {
-  0%, 15.5% { translate: 68vw 0; animation-timing-function: cubic-bezier(0.37, 0, 0.63, 1); }
-  27.5%, 100% { translate: -68vw 0; }
+  0%, 13% { translate: 68vw 0; animation-timing-function: cubic-bezier(0.37, 0, 0.63, 1); }
+  23%, 100% { translate: -68vw 0; }
 }
 
 @keyframes sda-s2 {
-  0%, 15.49% { opacity: 0; translate: 100% 0; }
-  15.5%, 16.5% { opacity: 1; translate: 100% 0; animation-timing-function: cubic-bezier(0.37, 0, 0.63, 1); }
-  26.5%, 64.59% { opacity: 1; translate: 0% 0; }
-  64.6%, 100% { opacity: 0; translate: 0% 0; }
+  0%, 12.99% { opacity: 0; translate: 100% 0; }
+  13%, 13.8% { opacity: 1; translate: 100% 0; animation-timing-function: cubic-bezier(0.37, 0, 0.63, 1); }
+  22.2%, 68.49% { opacity: 1; translate: 0% 0; }
+  68.5%, 100% { opacity: 0; translate: 0% 0; }
 }
 
 @keyframes sda-s2-inner {
-  0%, 16.5% { translate: -100% 0; animation-timing-function: cubic-bezier(0.37, 0, 0.63, 1); }
-  26.5%, 100% { translate: 0% 0; }
+  0%, 13.8% { translate: -100% 0; animation-timing-function: cubic-bezier(0.37, 0, 0.63, 1); }
+  22.2%, 100% { translate: 0% 0; }
 }
 
 @keyframes sda-s2-edge-l {
-  0%, 15.5% { translate: 0 0; }
-  64.6%, 100% { translate: -6vw 0; }
+  0%, 13% { translate: 0 0; }
+  68.5%, 100% { translate: -6vw 0; }
 }
 
 @keyframes sda-s2-edge-r {
-  0%, 15.5% { translate: 0 0; }
-  64.6%, 100% { translate: 6vw 0; }
+  0%, 13% { translate: 0 0; }
+  68.5%, 100% { translate: 6vw 0; }
 }
 
 @keyframes sda-wipe-2 {
-  0%, 58.19% { opacity: 0; }
-  58.2%, 70.8% { opacity: 1; }
-  70.81%, 100% { opacity: 0; }
+  0%, 62.79% { opacity: 0; }
+  62.8%, 74.2% { opacity: 1; }
+  74.21%, 100% { opacity: 0; }
 }
 
 @keyframes sda-door-l {
-  0%, 58.5% { translate: -102% 0; animation-timing-function: cubic-bezier(0.37, 0, 0.63, 1); }
-  63.4%, 65.8% { translate: 0% 0; animation-timing-function: cubic-bezier(0.37, 0, 0.63, 1); }
-  70.6%, 100% { translate: -102% 0; }
+  0%, 63% { translate: -102% 0; animation-timing-function: cubic-bezier(0.37, 0, 0.63, 1); }
+  67.5%, 69.5% { translate: 0% 0; animation-timing-function: cubic-bezier(0.37, 0, 0.63, 1); }
+  74%, 100% { translate: -102% 0; }
 }
 
 @keyframes sda-door-r {
-  0%, 58.5% { translate: 102% 0; animation-timing-function: cubic-bezier(0.37, 0, 0.63, 1); }
-  63.4%, 65.8% { translate: 0% 0; animation-timing-function: cubic-bezier(0.37, 0, 0.63, 1); }
-  70.6%, 100% { translate: 102% 0; }
+  0%, 63% { translate: 102% 0; animation-timing-function: cubic-bezier(0.37, 0, 0.63, 1); }
+  67.5%, 69.5% { translate: 0% 0; animation-timing-function: cubic-bezier(0.37, 0, 0.63, 1); }
+  74%, 100% { translate: 102% 0; }
 }
 
 @keyframes sda-s3 {
-  0%, 64.59% { opacity: 0; }
-  64.6%, 100% { opacity: 1; }
+  0%, 68.49% { opacity: 0; }
+  68.5%, 100% { opacity: 1; }
 }
 
 @keyframes sda-copy-2 {
-  0%, 28.5% { opacity: 0; translate: 0 18px; animation-timing-function: cubic-bezier(0.37, 0, 0.63, 1); }
-  34.5%, 52.5% { opacity: 1; translate: 0 0px; animation-timing-function: cubic-bezier(0.37, 0, 0.63, 1); }
-  58.2%, 100% { opacity: 0; translate: 0 18px; }
+  0%, 21.5% { opacity: 0; animation-timing-function: cubic-bezier(0.37, 0, 0.63, 1); }
+  25.5%, 61% { opacity: 1; animation-timing-function: cubic-bezier(0.37, 0, 0.63, 1); }
+  64%, 100% { opacity: 0; }
 }
 
 @keyframes sda-copy-3 {
-  0%, 71.5% { opacity: 0; translate: 0 18px; animation-timing-function: cubic-bezier(0.37, 0, 0.63, 1); }
-  77.5%, 100% { opacity: 1; translate: 0 0px; }
+  0%, 75% { opacity: 0; translate: 0 18px; animation-timing-function: cubic-bezier(0.37, 0, 0.63, 1); }
+  81%, 100% { opacity: 1; translate: 0 0px; }
+}
+
+@keyframes sda-uc1-expand {
+  0%, 24% {
+    transform: scale(0.62);
+    border-radius: 28px;
+    animation-timing-function: cubic-bezier(0.37, 0, 0.63, 1);
+  }
+  40%, 100% {
+    transform: scale(1);
+    border-radius: 16px;
+  }
 }
 
 @keyframes sda-uc-track {
-  0%, 34.8% { translate: 0% 0; }
-  52.2%, 100% { translate: -300% 0; }
-}
-
-@keyframes sda-uc-progress {
-  0%, 34.8% { transform: scaleX(0); }
-  52.2%, 100% { transform: scaleX(1); }
+  0%, 40% { translate: 0% 0; }
+  62%, 100% { translate: -300% 0; }
 }
 
 @media (prefers-reduced-motion: reduce) {

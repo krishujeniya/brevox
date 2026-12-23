@@ -1,7 +1,6 @@
 "use client";
 
 import { useEffect, useRef } from "react";
-import { ChevronLeft, ChevronRight } from "lucide-react";
 import { PROMPT_MODES } from "@/lib/site-data";
 import "./usecase-carousel.css";
 
@@ -25,10 +24,8 @@ type Props = {
   rootRef: React.RefObject<HTMLDivElement | null>;
   viewportRef?: React.RefObject<HTMLDivElement | null>;
   trackRef?: React.RefObject<HTMLDivElement | null>;
-  progressBarRef?: React.RefObject<HTMLElement | null>;
-  controlsRef?: React.RefObject<HTMLDivElement | null>;
+  firstFrameRef?: React.RefObject<HTMLDivElement | null>;
   statusRef?: React.RefObject<HTMLParagraphElement | null>;
-  onDot: (index: number) => void;
   onStep: (dir: 1 | -1) => void;
 };
 
@@ -36,10 +33,8 @@ export function UseCaseCarousel({
   rootRef,
   viewportRef,
   trackRef,
-  progressBarRef,
-  controlsRef,
+  firstFrameRef,
   statusRef,
-  onDot,
   onStep,
 }: Props) {
   const swipeStartRef = useRef<{ x: number; y: number } | null>(null);
@@ -118,7 +113,10 @@ export function UseCaseCarousel({
               aria-roledescription="slide"
               aria-label={`${i + 1} of ${SLIDES.length}`}
             >
-              <div className="uc-shot">
+              <div
+                className="uc-frame"
+                ref={i === 0 ? firstFrameRef : undefined}
+              >
                 <picture>
                   <source srcSet={mode.avifSrcSet} sizes={SLIDE_SIZES} type="image/avif" />
                   <source srcSet={mode.webpSrcSet} sizes={SLIDE_SIZES} type="image/webp" />
@@ -140,39 +138,6 @@ export function UseCaseCarousel({
         </div>
       </div>
       <p className="sr-only" role="status" aria-live="polite" ref={statusRef} />
-      <div className="uc-controls" ref={controlsRef}>
-        <button
-          type="button"
-          className="uc-arrow uc-arrow--prev"
-          onClick={() => onStep(-1)}
-          aria-label="Previous use case"
-        >
-          <ChevronLeft size={16} strokeWidth={2.2} aria-hidden="true" />
-        </button>
-        <div className="uc-dots" role="group" aria-label="Choose a slide">
-          {SLIDES.map((m, i) => (
-            <button
-              key={m.id}
-              type="button"
-              className="uc-dot"
-              aria-label={`Slide ${i + 1}: ${m.title}`}
-              aria-current={i === 0 ? "true" : undefined}
-              onClick={() => onDot(i)}
-            />
-          ))}
-        </div>
-        <div className="uc-progress" aria-hidden="true">
-          <i ref={progressBarRef} />
-        </div>
-        <button
-          type="button"
-          className="uc-arrow uc-arrow--next"
-          onClick={() => onStep(1)}
-          aria-label="Next use case"
-        >
-          <ChevronRight size={16} strokeWidth={2.2} aria-hidden="true" />
-        </button>
-      </div>
     </section>
   );
 }

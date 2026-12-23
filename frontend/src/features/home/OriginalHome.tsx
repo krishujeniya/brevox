@@ -8,15 +8,14 @@ import "@/app/original-stage.css";
 import { copyTextToClipboard } from "@/lib/clipboard";
 import { usePlatformTarget } from "@/lib/platform-download";
 import { LINKS, PROMPT_MODES, VERSION_LABEL } from "@/lib/site-data";
-import { PipelineDiagram } from "./PipelineDiagram";
 import { UC_SLIDE_COUNT, UseCaseCarousel } from "./UseCaseCarousel";
 
 const clamp = (v: number, lo: number, hi: number) =>
   v < lo ? lo : v > hi ? hi : v;
 
-/* Beat-2 carousel scroll window (inside #copy-2 full-opacity plateau 0.345–0.525). */
-const UC_P0 = 0.348;
-const UC_P1 = 0.522;
+/* Beat-2 carousel scroll window (Slide 1 expands 0.24–0.40, then slides scrub 0.40–0.62). */
+const UC_P0 = 0.40;
+const UC_P1 = 0.62;
 const smoothstep = (e0: number, e1: number, x: number) => {
   const t = clamp((x - e0) / (e1 - e0), 0, 1);
   return t * t * (3 - 2 * t);
@@ -55,7 +54,6 @@ export function OriginalHome() {
   const s2EdgeLRef = useRef<HTMLDivElement | null>(null);
   const s2EdgeRRef = useRef<HTMLDivElement | null>(null);
   const s3WallRef = useRef<HTMLDivElement | null>(null);
-  const s3EdgeRRef = useRef<HTMLDivElement | null>(null);
 
   const w1PierRef = useRef<HTMLDivElement | null>(null);
   const w2DoorLRef = useRef<HTMLDivElement | null>(null);
@@ -64,13 +62,9 @@ export function OriginalHome() {
   const ucRootRef = useRef<HTMLDivElement | null>(null);
   const ucViewportRef = useRef<HTMLDivElement | null>(null);
   const ucTrackRef = useRef<HTMLDivElement | null>(null);
-  const ucProgressBarRef = useRef<HTMLElement | null>(null);
-  const ucControlsRef = useRef<HTMLDivElement | null>(null);
+  const ucFirstFrameRef = useRef<HTMLDivElement | null>(null);
   const ucStatusRef = useRef<HTMLParagraphElement | null>(null);
-  const pipelineSvgRef = useRef<SVGSVGElement | null>(null);
-  const fdRef = useRef<HTMLDivElement | null>(null);
   const latestPRef = useRef(0);
-  const motionPausedRef = useRef(false);
   const lastCopyMsgRef = useRef("");
 
   const sceneRefs = useRef<Array<HTMLElement | null>>([null, null, null]);
@@ -84,25 +78,8 @@ export function OriginalHome() {
 
   const [copyState, setCopyState] = useState<"idle" | "copied" | "failed">("idle");
   const [copyAnnouncement, setCopyAnnouncement] = useState("");
-  const [motionPaused, setMotionPaused] = useState(false);
   const copyTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const commandRef = useRef<string>(target.oneLineCommand);
-
-  useEffect(() => {
-    motionPausedRef.current = motionPaused;
-    rootRef.current?.toggleAttribute("data-motion-paused", motionPaused);
-    const svg = pipelineSvgRef.current;
-    if (svg) {
-      try {
-        if (motionPaused) svg.pauseAnimations?.();
-        else if (!document.hidden && copyRefs.current[1]?.classList.contains("is-visible")) {
-          svg.unpauseAnimations?.();
-        }
-      } catch {
-        // Ignore SVG SMIL pause errors in unsupported runtimes.
-      }
-    }
-  }, [motionPaused]);
 
   const reportCopy = (ok: boolean) => {
     setCopyState(ok ? "copied" : "failed");
@@ -216,7 +193,6 @@ export function OriginalHome() {
       const targets: Array<HTMLElement | null> = [
         headerRef.current,
         railRef.current,
-        ucControlsRef.current,
       ];
       for (const el of targets) {
         if (!el) continue;
@@ -228,7 +204,7 @@ export function OriginalHome() {
     // Cache track metrics & ignore small mobile URL-bar height churn mid-fling.
     let lastStableWidth = window.innerWidth;
     let stableViewportH = window.innerHeight;
-    let trackMaxScroll = Math.max(1, stableViewportH * 3.6);
+    let trackMaxScroll = Math.max(1, stableViewportH * 4.4);
     const updateTrackMetrics = (force = false) => {
       const w = window.innerWidth;
       const h = window.innerHeight;
@@ -237,7 +213,7 @@ export function OriginalHome() {
       }
       lastStableWidth = w;
       stableViewportH = h;
-      const trackH = scrollTrackRef.current?.offsetHeight || h * 4.6;
+      const trackH = scrollTrackRef.current?.offsetHeight || h * 5.4;
       trackMaxScroll = Math.max(1, trackH - h);
     };
     updateTrackMetrics(true);
@@ -245,6 +221,7 @@ export function OriginalHome() {
     // Direct inline style helpers with WeakMap dedupe (zero dynamic will-change thrashing).
     const lastTransform = new WeakMap<Element, string>();
     const lastOpacity = new WeakMap<Element, string>();
+    const lastRadius = new WeakMap<Element, string>();
 
     const setTransform = (el: HTMLElement | null, value: string) => {
       if (!el || lastTransform.get(el) === value) return;
@@ -270,15 +247,13 @@ export function OriginalHome() {
         s2EdgeLRef.current,
         s2EdgeRRef.current,
         s3WallRef.current,
-        s3EdgeRRef.current,
         s2ContentRef.current,
         w1PierRef.current,
         w2DoorLRef.current,
         w2DoorRRef.current,
         ucTrackRef.current,
-        ucProgressBarRef.current,
+        ucFirstFrameRef.current,
         ucViewportRef.current,
-        fdRef.current,
         ...sceneRefs.current,
         ...copyRefs.current,
       ];
@@ -289,14 +264,11 @@ export function OriginalHome() {
         lastTransform.delete(el);
         lastOpacity.delete(el);
       }
+      if (ucFirstFrameRef.current) {
+        ucFirstFrameRef.current.style.borderRadius = "";
+        lastRadius.delete(ucFirstFrameRef.current);
+      }
     };
-
-    // Cache carousel DOM nodes once on mount to avoid querySelector calls during scroll.
-    const ucDots = ucRootRef.current
-      ? Array.from(ucRootRef.current.querySelectorAll<HTMLButtonElement>(".uc-dot"))
-      : [];
-    const ucPrevBtn = ucRootRef.current?.querySelector<HTMLButtonElement>(".uc-arrow--prev") ?? null;
-    const ucNextBtn = ucRootRef.current?.querySelector<HTMLButtonElement>(".uc-arrow--next") ?? null;
 
     const getScrollY = () =>
       window.scrollY || document.documentElement.scrollTop || document.body.scrollTop || 0;
@@ -317,22 +289,8 @@ export function OriginalHome() {
     let prevUcDotIdx = -1;
     let pendingUcAnnounce: number | null = null;
     let lastAnnouncedUcIdx = -1;
-    let prevPipelinePaused: boolean | null = null;
     let activePtrX = 0;
     let activePtrY = 0;
-
-    const syncPipelineAnimations = (shouldPause: boolean) => {
-      if (prevPipelinePaused === shouldPause) return;
-      prevPipelinePaused = shouldPause;
-      const svg = pipelineSvgRef.current;
-      if (!svg) return;
-      try {
-        if (shouldPause) svg.pauseAnimations?.();
-        else svg.unpauseAnimations?.();
-      } catch {
-        // Ignore SVG SMIL pause errors in unsupported runtimes.
-      }
-    };
 
     const setSceneActive = (index: number, active: boolean) => {
       const sceneEl = sceneRefs.current[index];
@@ -397,7 +355,7 @@ export function OriginalHome() {
       const dx = activePtrX * 14;
       const dy = activePtrY * 10;
 
-      if (p < 0.278) {
+      if (p < 0.232) {
         setTransform(s1WallRef.current, `translate3d(${(dx * 0.35).toFixed(2)}px,${(dy * 0.25).toFixed(2)}px,0)`);
         setTransform(
           s1TitleRef.current,
@@ -408,17 +366,10 @@ export function OriginalHome() {
           `translate3d(${(dx * 0.65).toFixed(2)}px,${(dy * 0.35).toFixed(2)}px,0)`,
         );
       }
-      if (p < 0.646) {
+      if (p < 0.685) {
         setTransform(s2RoomRef.current, `translate3d(${(dx * 0.35).toFixed(2)}px,${(dy * 0.25).toFixed(2)}px,0)`);
         setTransform(s2EdgeLRef.current, `translate3d(${(-dx).toFixed(2)}px,${(-dy * 0.45).toFixed(2)}px,0)`);
         setTransform(s2EdgeRRef.current, `translate3d(${dx.toFixed(2)}px,${(-dy * 0.45).toFixed(2)}px,0)`);
-      }
-      if (p >= 0.646) {
-        setTransform(s3WallRef.current, `translate3d(${(dx * 0.3).toFixed(2)}px,${(dy * 0.2).toFixed(2)}px,0)`);
-        setTransform(s3EdgeRRef.current, `translate3d(${(-dx).toFixed(2)}px,${(-dy * 0.45).toFixed(2)}px,0)`);
-      }
-      if (prevCopyVisible[1] === true && isLg) {
-        setTransform(fdRef.current, `translate3d(${(dx * 0.22).toFixed(2)}px,${(dy * 0.14).toFixed(2)}px,0)`);
       }
     };
 
@@ -431,7 +382,7 @@ export function OriginalHome() {
         activePtrX = 0;
         activePtrY = 0;
       }
-      const hdrAlpha = smoothstep(0.068, 0.146, p);
+      const hdrAlpha = smoothstep(0.058, 0.124, p);
       if (!useCssSda) {
         setOpacity(headerRef.current, hdrAlpha);
       }
@@ -456,7 +407,7 @@ export function OriginalHome() {
         railRef.current.classList.toggle("is-footer-covered", footerCoversRail);
       }
 
-      const inDarkScene = p >= 0.215 && p < 0.646;
+      const inDarkScene = p >= 0.18 && p < 0.685;
       const hdrDark = inDarkScene || footerAtHeader;
       if (prevHdrDark !== hdrDark) {
         prevHdrDark = hdrDark;
@@ -474,8 +425,8 @@ export function OriginalHome() {
       }
 
       let activeIdx = 0;
-      if (p >= 0.646) activeIdx = 2;
-      else if (p >= 0.215) activeIdx = 1;
+      if (p >= 0.685) activeIdx = 2;
+      else if (p >= 0.18) activeIdx = 1;
       if (prevActiveIdx !== activeIdx) {
         railBtnRefs.current.forEach((btn, idx) => {
           btn?.classList.toggle("is-active", idx === activeIdx);
@@ -483,10 +434,10 @@ export function OriginalHome() {
         prevActiveIdx = activeIdx;
       }
 
-      const s0Active = p < (reducedMotion ? 0.215 : 0.278);
+      const s0Active = p < (reducedMotion ? 0.18 : 0.232);
       setSceneActive(0, s0Active);
 
-      const s1Inert = p >= 0.146;
+      const s1Inert = p >= 0.124;
       if (s1InteractiveRef.current && prevS1Inert !== s1Inert) {
         prevS1Inert = s1Inert;
         s1InteractiveRef.current.classList.toggle("is-inert", s1Inert);
@@ -506,17 +457,17 @@ export function OriginalHome() {
         const motion = reducedMotion ? 0 : 1;
         const vw = lastStableWidth;
 
-        const s1Active = reducedMotion ? p >= 0.215 && p < 0.646 : p < 0.646;
-        const s2Active = p >= 0.646;
+        const s1Active = reducedMotion ? p >= 0.18 && p < 0.685 : p < 0.685;
+        const s2Active = p >= 0.685;
 
-        const w1Active = !reducedMotion && p >= 0.152 && p <= 0.278;
-        const w2Active = !reducedMotion && p >= 0.582 && p <= 0.708;
+        const w1Active = !reducedMotion && p >= 0.128 && p <= 0.232;
+        const w2Active = !reducedMotion && p >= 0.628 && p <= 0.742;
 
         if (s0Active) {
-          const t1 = clamp(p / 0.275, 0, 1);
-          const s1FadeU = clamp((p - 0.078) / 0.074, 0, 1);
+          const t1 = clamp(p / 0.23, 0, 1);
+          const s1FadeU = clamp((p - 0.066) / 0.062, 0, 1);
           const s1Fade = 1 - s1FadeU * s1FadeU * (3 - 2 * s1FadeU);
-          const s1DriftU = clamp(p / 0.152, 0, 1);
+          const s1DriftU = clamp(p / 0.128, 0, 1);
           const s1DriftPct = motion * -10 * (s1DriftU * s1DriftU * (3 - 2 * s1DriftU));
           setTransform(s1WallRef.current, `translate3d(${(dx * 0.35).toFixed(2)}px,${(dy * 0.25).toFixed(2)}px,0)`);
           setOpacity(s1TitleRef.current, s1Fade);
@@ -531,7 +482,7 @@ export function OriginalHome() {
           );
         }
 
-        const wt1u = clamp((p - 0.155) / 0.12, 0, 1);
+        const wt1u = clamp((p - 0.13) / 0.1, 0, 1);
         const wt1ss = wt1u * wt1u * (3 - 2 * wt1u);
         setWipeActive(0, w1Ref.current, w1Active);
         if (w1Active) {
@@ -545,7 +496,7 @@ export function OriginalHome() {
         setSceneActive(1, s1Active);
         if (s1Active) {
           const seamLeft = reducedMotion ? 0 : clamp(112 - 124 * wt1ss, 0, 100);
-          const t2 = clamp((p - 0.155) / 0.491, 0, 1);
+          const t2 = clamp((p - 0.13) / 0.555, 0, 1);
           const s2PartX = motion * 6 * t2;
           setTransform(sceneRefs.current[1], `translate3d(${seamLeft.toFixed(3)}%,0,0)`);
           setTransform(s2ContentRef.current, `translate3d(${(-seamLeft).toFixed(3)}%,0,0)`);
@@ -562,73 +513,45 @@ export function OriginalHome() {
 
         setWipeActive(1, w2Ref.current, w2Active);
         if (w2Active) {
-          const wt2 = clamp((p - 0.585) / 0.121, 0, 1);
-          const w2In = smoothstep(0, 0.4, wt2);
-          const w2Out = smoothstep(0.6, 1, wt2);
+          const wt2 = clamp((p - 0.63) / 0.11, 0, 1);
+          const w2In = smoothstep(0, 0.409, wt2);
+          const w2Out = smoothstep(0.591, 1, wt2);
           const doorOffset = 102 * (1 - w2In + w2Out);
           setTransform(w2DoorLRef.current, `translate3d(${(-doorOffset).toFixed(3)}%,0,0)`);
           setTransform(w2DoorRRef.current, `translate3d(${doorOffset.toFixed(3)}%,0,0)`);
         }
 
         setSceneActive(2, s2Active);
-        if (s2Active) {
-          setTransform(s3WallRef.current, `translate3d(${(dx * 0.3).toFixed(2)}px,${(dy * 0.2).toFixed(2)}px,0)`);
-          setTransform(s3EdgeRRef.current, `translate3d(${(-dx).toFixed(2)}px,${(-dy * 0.45).toFixed(2)}px,0)`);
-        }
       } else if (allowPointerWrite) {
         renderPointerParallax(p, activePtrX, activePtrY);
       }
 
-      applyCopyBeatDiscrete(0, bandFade(p, 0.285, 0.345, 0.525, 0.582));
-      applyCopyBeatDiscrete(1, bandFade(p, 0.715, 0.775, null, null));
-
-      if (!useCssSda && prevCopyVisible[1] === true && isLg) {
-        setTransform(
-          fdRef.current,
-          `translate3d(${(activePtrX * 14 * 0.22).toFixed(2)}px,${(activePtrY * 10 * 0.14).toFixed(2)}px,0)`,
-        );
-      }
-
-      // Pause Beat-3 SVG SMIL only when hidden, reduced motion, user-paused, or off-screen (never per scroll tick).
-      syncPipelineAnimations(
-        document.hidden ||
-          reducedMotion ||
-          motionPausedRef.current ||
-          prevCopyVisible[1] !== true,
-      );
+      applyCopyBeatDiscrete(0, bandFade(p, 0.215, 0.255, 0.61, 0.64));
+      applyCopyBeatDiscrete(1, bandFade(p, 0.75, 0.81, null, null));
 
       latestPRef.current = p;
       if (ucRootRef.current) {
+        if (!useCssSda && ucFirstFrameRef.current) {
+          const z = reducedMotion ? 1 : smoothstep(0.24, 0.40, p);
+          const ucScale = 0.62 + 0.38 * z;
+          const ucRadius = 28 - 12 * z;
+          setTransform(ucFirstFrameRef.current, `scale(${ucScale.toFixed(4)})`);
+          const rStr = `${ucRadius.toFixed(2)}px`;
+          if (lastRadius.get(ucFirstFrameRef.current) !== rStr) {
+            lastRadius.set(ucFirstFrameRef.current, rStr);
+            ucFirstFrameRef.current.style.borderRadius = rStr;
+          }
+        }
         const ucLocal = clamp((p - UC_P0) / (UC_P1 - UC_P0), 0, 1);
         const ucSlide = ucLocal * (UC_SLIDE_COUNT - 1);
-        const ucFrac = ucSlide / (UC_SLIDE_COUNT - 1);
         if (!useCssSda && prevCopyVisible[0] === true) {
           setTransform(ucTrackRef.current, `translate3d(${(-ucSlide * 100).toFixed(3)}%,0,0)`);
-          setTransform(ucProgressBarRef.current, `scaleX(${ucFrac.toFixed(4)})`);
         }
         const ucDotIdx = Math.round(ucSlide);
         if (ucDotIdx !== prevUcDotIdx) {
           const isInitialSync = prevUcDotIdx === -1;
           prevUcDotIdx = ucDotIdx;
           ucRootRef.current.dataset.ucSlide = String(ucDotIdx);
-          ucDots.forEach((dot, idx) => {
-            if (idx === ucDotIdx) dot.setAttribute("aria-current", "true");
-            else dot.removeAttribute("aria-current");
-          });
-          const atStart = ucDotIdx <= 0;
-          const atEnd = ucDotIdx >= UC_SLIDE_COUNT - 1;
-          if (ucPrevBtn) {
-            const hadFocus = document.activeElement === ucPrevBtn;
-            ucPrevBtn.disabled = atStart;
-            ucPrevBtn.setAttribute("aria-disabled", String(atStart));
-            if (atStart && hadFocus && ucNextBtn) ucNextBtn.focus();
-          }
-          if (ucNextBtn) {
-            const hadFocus = document.activeElement === ucNextBtn;
-            ucNextBtn.disabled = atEnd;
-            ucNextBtn.setAttribute("aria-disabled", String(atEnd));
-            if (atEnd && hadFocus && ucPrevBtn) ucPrevBtn.focus();
-          }
           if (!isInitialSync) {
             pendingUcAnnounce = ucDotIdx;
           }
@@ -838,7 +761,6 @@ export function OriginalHome() {
 
     const onBreakpointChange = () => {
       isLg = lgMq.matches;
-      if (!isLg) setTransform(fdRef.current, "");
       render(currentP, latestScrollY, pointerX, pointerY, false);
     };
 
@@ -865,7 +787,6 @@ export function OriginalHome() {
         lastTickMs = 0;
         setScrolling(false);
         rootRef.current?.classList.add("is-doc-hidden");
-        syncPipelineAnimations(true);
       } else {
         rootRef.current?.classList.remove("is-doc-hidden");
         latestScrollY = getScrollY();
@@ -979,10 +900,6 @@ export function OriginalHome() {
   const ucSlideTarget = (i: number) =>
     UC_P0 + (i / (UC_SLIDE_COUNT - 1)) * (UC_P1 - UC_P0);
 
-  const handleUcDot = (i: number) => {
-    jumpToRef.current(ucSlideTarget(i));
-  };
-
   const handleUcStep = (dir: 1 | -1) => {
     const local = clamp((latestPRef.current - UC_P0) / (UC_P1 - UC_P0), 0, 1);
     const cur = local * (UC_SLIDE_COUNT - 1);
@@ -1060,7 +977,7 @@ export function OriginalHome() {
         {[
           { p: 0, label: "01 Overview", aria: "Jump to Overview" },
           { p: UC_P0, label: "02 Use Cases", aria: "Jump to Use Cases" },
-          { p: 0.84, label: "03 Pipeline", aria: "Jump to Pipeline" },
+          { p: 0.86, label: "03 Download", aria: "Jump to Download" },
         ].map((item, idx) => (
           <button
             key={item.label}
@@ -1174,7 +1091,7 @@ export function OriginalHome() {
             </div>
           </section>
 
-          {/* Scene 3: White Pipeline Studio */}
+          {/* Scene 3: Minimalist White Download Room */}
           <section
             className="scene"
             id="scene-3"
@@ -1183,10 +1100,7 @@ export function OriginalHome() {
               sceneRefs.current[2] = el;
             }}
           >
-            <div className="layer z-scene s3-wall" ref={s3WallRef}>
-              <div className="s3-beam" />
-            </div>
-            <div className="edge-bar edge-bar-s3-r z-near" ref={s3EdgeRRef} />
+            <div className="layer z-scene s3-wall" ref={s3WallRef} />
           </section>
 
           {/* 2 Architectural Wipes (z-index: 12) */}
@@ -1202,7 +1116,7 @@ export function OriginalHome() {
 
       {/* Copy Beats Stage (z-index: 25) */}
       <main className="copy-stage" id="main-content" tabIndex={-1}>
-        {/* Beat 2: Full-page Use-Case Screenshot Carousel (Black) */}
+        {/* Beat 2: Full-screen Rounded Use-Case Showcase (Black, no bottom bar) */}
         <article
           className="copy-beat beat-dark"
           id="copy-2"
@@ -1214,32 +1128,47 @@ export function OriginalHome() {
             rootRef={ucRootRef}
             viewportRef={ucViewportRef}
             trackRef={ucTrackRef}
-            progressBarRef={ucProgressBarRef}
-            controlsRef={ucControlsRef}
+            firstFrameRef={ucFirstFrameRef}
             statusRef={ucStatusRef}
-            onDot={handleUcDot}
             onStep={handleUcStep}
           />
         </article>
 
-        {/* Beat 3: Two-Stage Gemini Pipeline (White) — diagram only */}
+        {/* Beat 3: Minimalist White Download Page */}
         <article
-          className="copy-beat copy-split beat-light"
+          className="copy-beat beat-light"
           id="copy-3"
           ref={(el) => {
             copyRefs.current[1] = el;
           }}
         >
-          <PipelineDiagram
-            svgRef={pipelineSvgRef}
-            fdRef={fdRef}
-            motionPaused={motionPaused}
-            onToggleMotion={() => setMotionPaused((prev) => !prev)}
-          />
+          <div className="dl-page">
+            <h2 className="dl-title">Download Brevox</h2>
+            <p className="dl-meta">
+              {target.shortLabel} · {VERSION_LABEL}
+            </p>
+            <a
+              href={target.downloadUrl}
+              rel="noopener noreferrer"
+              target={target.artifactFile ? undefined : "_blank"}
+              className="dl-cta"
+              aria-label={`Download Brevox ${VERSION_LABEL} for ${target.shortLabel}`}
+            >
+              {target.downloadLabel}
+            </a>
+            <a
+              className="dl-sublink"
+              href={LINKS.releases}
+              target="_blank"
+              rel="noopener noreferrer"
+            >
+              All releases ↗
+            </a>
+          </div>
         </article>
       </main>
 
-      {/* Virtual Scroll Spacer (460svh) */}
+      {/* Virtual Scroll Spacer (540svh) */}
       <div id="scroll-track" ref={scrollTrackRef} aria-hidden="true" />
 
       {/* AGYOS Signature Footer */}

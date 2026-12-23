@@ -329,18 +329,8 @@
   .docs-progress {
     background: CanvasText;
   }
-  .uc-dot {
-    border: 1px solid ButtonText;
-  }
-  .uc-dot[aria-current="true"] {
-    background: Highlight;
-    border-color: Highlight;
-  }
   .pill-wave span {
     background: CanvasText;
-  }
-  .fd-node::before {
-    background: Highlight;
   }
   .wipe-pier,
   .wipe-door {
