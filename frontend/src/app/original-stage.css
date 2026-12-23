@@ -270,25 +270,28 @@
   transform: scale(1.25);
 }
 
-#scene-rail.is-light-scene { color: var(--ink-dark); }
-#scene-rail.is-dark-scene { color: var(--ink-light); }
-
-/* Keep full-screen dark showcase screenshots unobstructed and legible:
-   dots stay in the outer black margin; rail label shows as a dark pill on hover/focus. */
-#scene-rail.is-dark-scene .rail-label {
-  padding: 2px 7px;
-  border-radius: 999px;
+#scene-rail.is-light-scene {
+  color: var(--ink-dark);
+  mix-blend-mode: normal;
 }
 
-#scene-rail.is-dark-scene .rail-btn.is-active .rail-label {
-  opacity: 0;
+/* Per-pixel adaptive rail over Beat 2: pure white on #000000 bg,
+   black on bright UC1–UC4 screenshots — even straddling the card edge. */
+#scene-rail.is-dark-scene {
+  color: #ffffff;
+  mix-blend-mode: difference;
 }
 
+#scene-rail.is-dark-scene .rail-btn.is-active .rail-label,
 #scene-rail.is-dark-scene .rail-btn:hover .rail-label,
 #scene-rail.is-dark-scene .rail-btn:focus-visible .rail-label {
   opacity: 0.96;
-  background: rgba(5, 5, 5, 0.86);
-  transform: translateX(0);
+}
+
+@media (forced-colors: active) {
+  #scene-rail.is-dark-scene {
+    mix-blend-mode: normal;
+  }
 }
 
 .original-stage-root .rail-btn:focus-visible {
@@ -826,31 +829,32 @@
   }
 }
 
-/* Full-bleed Use-Case showcase frame (sits directly below fixed header). */
+/* Full-bleed Use-Case showcase frame (true 100dvh while navbar auto-hides). */
 #copy-2 {
-  top: 56px;
+  top: 0;
   right: 0;
   bottom: 0;
   left: 0;
-  height: calc(100dvh - 56px);
+  height: 100dvh;
   max-height: none;
   margin-top: 0;
   padding: 0;
   transform: none;
 }
 
-@media (min-width: 768px) {
-  #copy-2 {
-    top: 64px;
-    height: calc(100dvh - 64px);
-  }
+#copy-3 {
+  max-height: calc(100dvh - 64px);
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  justify-content: flex-start;
+  padding: 16px clamp(16px, 4vw, 56px) 28px;
 }
 
 @media (min-width: 960px) {
   #copy-2 {
-    top: 64px;
+    top: 0;
     bottom: 0;
-    height: calc(100dvh - 64px);
+    height: 100dvh;
     max-height: none;
     margin-top: 0;
     padding: 0;
@@ -860,88 +864,11 @@
   #copy-3 {
     display: flex;
     align-items: center;
-    justify-content: center;
-    padding-left: clamp(20px, 4vw, 56px);
-    padding-right: clamp(20px, 4vw, 56px);
+    justify-content: safe center;
+    max-height: calc(100dvh - 72px);
+    padding-left: clamp(24px, 5vw, 72px);
+    padding-right: clamp(24px, 5vw, 72px);
   }
-}
-
-/* =====================================================================
-   MINIMALIST WHITE DOWNLOAD PAGE (beat 3)
-   ===================================================================== */
-.dl-page {
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  justify-content: center;
-  text-align: center;
-  gap: clamp(12px, 2svh, 18px);
-  max-width: 640px;
-  margin: 0 auto;
-  padding: 24px 16px;
-}
-
-.dl-title {
-  margin: 0;
-  font-family: var(--font-display);
-  font-weight: 600;
-  font-size: clamp(2.1rem, min(7vw, 9svh), 4.5rem);
-  line-height: 0.98;
-  letter-spacing: -0.045em;
-  color: var(--ink-dark);
-}
-
-.dl-meta {
-  margin: 0;
-  font-family: var(--font-mono);
-  font-size: clamp(0.75rem, 1.4vw, 0.875rem);
-  letter-spacing: 0.04em;
-  color: var(--ink-muted-light);
-}
-
-.dl-cta {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  margin-top: 8px;
-  padding: 14px 32px;
-  border-radius: 999px;
-  background: var(--ink-dark);
-  color: var(--ink-pure-white);
-  font-family: var(--font-body);
-  font-size: 0.9375rem;
-  font-weight: 500;
-  white-space: nowrap;
-  pointer-events: auto;
-  transition: transform 180ms var(--ease-out-expo), opacity 180ms ease;
-  transition-timing-function: var(--ease-spring), ease;
-}
-
-.dl-cta:hover {
-  transform: translateY(-2px);
-  opacity: 0.9;
-}
-
-.dl-cta:active {
-  transform: translateY(0) scale(0.97);
-}
-
-.dl-sublink {
-  font-size: 0.8125rem;
-  font-weight: 500;
-  color: var(--ink-muted-light);
-  pointer-events: auto;
-  transition: color 180ms ease;
-}
-
-.dl-sublink:hover {
-  color: var(--ink-dark);
-}
-
-.copy-beat.is-interactive .dl-page,
-.copy-beat.is-interactive .dl-cta,
-.copy-beat.is-interactive .dl-sublink {
-  pointer-events: auto;
 }
 
 /* =====================================================================
@@ -1242,8 +1169,10 @@
 }
 
 @keyframes sda-header {
-  0%, 5.8% { opacity: 0; animation-timing-function: cubic-bezier(0.37, 0, 0.63, 1); }
-  12.4%, 100% { opacity: 1; }
+  0%, 5.8% { opacity: 0; translate: 0 0%; animation-timing-function: cubic-bezier(0.37, 0, 0.63, 1); }
+  12.4%, 24% { opacity: 1; translate: 0 0%; animation-timing-function: cubic-bezier(0.37, 0, 0.63, 1); }
+  31%, 66% { opacity: 0; translate: 0 -100%; animation-timing-function: cubic-bezier(0.37, 0, 0.63, 1); }
+  72%, 100% { opacity: 1; translate: 0 0%; }
 }
 
 @keyframes sda-s1 {

@@ -9,6 +9,7 @@ import { copyTextToClipboard } from "@/lib/clipboard";
 import { usePlatformTarget } from "@/lib/platform-download";
 import { LINKS, PROMPT_MODES, VERSION_LABEL } from "@/lib/site-data";
 import { UC_SLIDE_COUNT, UseCaseCarousel } from "./UseCaseCarousel";
+import { DownloadSection } from "./DownloadSection";
 
 const clamp = (v: number, lo: number, hi: number) =>
   v < lo ? lo : v > hi ? hi : v;
@@ -382,9 +383,22 @@ export function OriginalHome() {
         activePtrX = 0;
         activePtrY = 0;
       }
-      const hdrAlpha = smoothstep(0.058, 0.124, p);
+      let hdrAlpha = 0;
+      let hdrY = 0;
+      if (p < 0.24) {
+        hdrAlpha = smoothstep(0.058, 0.124, p);
+      } else if (p < 0.66) {
+        const hideT = reducedMotion ? 1 : smoothstep(0.24, 0.31, p);
+        hdrAlpha = 1 - hideT;
+        hdrY = -hideT * 100;
+      } else {
+        const showT = reducedMotion ? 1 : smoothstep(0.66, 0.72, p);
+        hdrAlpha = showT;
+        hdrY = (showT - 1) * 100;
+      }
       if (!useCssSda) {
         setOpacity(headerRef.current, hdrAlpha);
+        setTransform(headerRef.current, `translate3d(0,${hdrY.toFixed(2)}%,0)`);
       }
       const hdrVisible = hdrAlpha > 0.05;
       if (headerRef.current && prevHdrVisible !== hdrVisible) {
@@ -1134,7 +1148,7 @@ export function OriginalHome() {
           />
         </article>
 
-        {/* Beat 3: Minimalist White Download Page */}
+        {/* Beat 3: Antigravity-style White Download Page */}
         <article
           className="copy-beat beat-light"
           id="copy-3"
@@ -1142,29 +1156,7 @@ export function OriginalHome() {
             copyRefs.current[1] = el;
           }}
         >
-          <div className="dl-page">
-            <h2 className="dl-title">Download Brevox</h2>
-            <p className="dl-meta">
-              {target.shortLabel} · {VERSION_LABEL}
-            </p>
-            <a
-              href={target.downloadUrl}
-              rel="noopener noreferrer"
-              target={target.artifactFile ? undefined : "_blank"}
-              className="dl-cta"
-              aria-label={`Download Brevox ${VERSION_LABEL} for ${target.shortLabel}`}
-            >
-              {target.downloadLabel}
-            </a>
-            <a
-              className="dl-sublink"
-              href={LINKS.releases}
-              target="_blank"
-              rel="noopener noreferrer"
-            >
-              All releases ↗
-            </a>
-          </div>
+          <DownloadSection detectedOs={target.os} />
         </article>
       </main>
 

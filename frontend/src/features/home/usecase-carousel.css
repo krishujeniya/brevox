@@ -50,7 +50,7 @@
    with zero text cropping on any viewport ratio. */
 .uc-frame {
   position: relative;
-  width: min(100%, calc((100dvh - 84px) * 16 / 9));
+  width: min(100%, calc((100dvh - 20px) * 16 / 9));
   max-width: 100%;
   max-height: 100%;
   aspect-ratio: 16 / 9;
@@ -81,7 +81,7 @@
   }
 
   .uc-frame {
-    width: min(100%, calc((100dvh - 72px) * 16 / 9));
+    width: min(100%, calc((100dvh - 16px) * 16 / 9));
     border-radius: 12px;
   }
 }
