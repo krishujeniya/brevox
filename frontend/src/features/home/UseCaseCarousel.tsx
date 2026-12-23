@@ -17,7 +17,7 @@ const SLIDES = PROMPT_MODES.slice(0, 4).map((mode, i) => {
   };
 });
 
-const SLIDE_SIZES = "(max-width: 767px) 92vw, min(860px, 85vw)";
+const SLIDE_SIZES = "100vw";
 
 export const UC_SLIDE_COUNT = SLIDES.length;
 

@@ -96,7 +96,7 @@
   }
 
   /* Match native horizontal scrollbars inside dark surfaces */
-  pre, #site-footer, #scene-3 {
+  pre, #site-footer, #scene-2 {
     color-scheme: dark;
   }
 

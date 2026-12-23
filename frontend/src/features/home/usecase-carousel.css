@@ -1,73 +1,94 @@
 /* =====================================================================
-   USE-CASE CAROUSEL — scroll-scrubbed real screenshots (beat 3, light)
-   Slide position, viewport fade, and progress bar are written directly
-   via refs by the stage rAF loop (zero CSS custom-property cascade).
+   USE-CASE CAROUSEL — full-page dark screenshot showcase (beat 2, black)
+   Slide position and progress bar are driven on the compositor thread.
    ===================================================================== */
 
 .uc {
   position: relative;
-  width: min(1060px, 100%);
-  height: auto;
-  max-height: 100%;
-  margin: 0 auto;
+  width: 100%;
+  height: 100%;
+  max-height: none;
+  margin: 0;
   display: flex;
   flex-direction: column;
   align-items: center;
   justify-content: center;
-  gap: clamp(10px, 1.8vh, 18px);
-  padding: 10px 0;
+  padding: 0;
+  background: #000000;
 }
 
 .uc-viewport {
-  flex: 0 0 auto;
+  flex: 1 1 100%;
   width: 100%;
+  height: 100%;
   overflow: hidden;
-  padding: 6px 0 42px;
-  margin: -6px 0 -42px;
+  padding: 0;
+  margin: 0;
   touch-action: pan-y;
 }
 
 .uc-track {
   display: flex;
+  width: 100%;
+  height: 100%;
   transform: translate3d(0, 0, 0);
 }
 
 .uc-slide {
   flex: 0 0 100%;
   min-width: 0;
+  height: 100%;
   margin: 0;
   display: flex;
   align-items: center;
   justify-content: center;
-  padding: 0 36px;
+  padding: 0;
 }
 
-/* ---- the screenshot itself: 16:9 captures, rounded, height-capped ----
-   Sizing lives on .uc-shot (a plain div): WebKit mis-resolves percentage-
-   containing min() directly on replaced elements inside the transformed
-   .uc-track, collapsing the img to its borders. The wrapper sizes reliably
-   and the img simply fills it. */
+/* Fill the full frame while preserving screenshot UI text (no crop). */
 .uc-shot {
-  width: min(860px, 100%, calc((100dvh - 200px) * 1.6));
-  max-width: 100%;
+  width: 100%;
+  height: 100%;
+  max-width: none;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.uc-shot picture {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 100%;
+  height: 100%;
 }
 
 .uc-shot-img {
   display: block;
   width: 100%;
-  height: auto;
-  border-radius: 16px;
-  border: 1px solid rgba(10, 14, 26, 0.16);
-  box-shadow: 0 14px 32px -14px rgba(8, 12, 24, 0.34);
+  height: 100%;
+  object-fit: contain;
+  border-radius: 0;
+  border: 0;
+  box-shadow: none;
 }
 
-/* ---- controls ---- */
+/* ---- floating dark controls ---- */
 .uc-controls {
+  position: absolute;
+  bottom: clamp(12px, 2.4svh, 24px);
+  left: 50%;
+  transform: translateX(-50%);
+  z-index: 5;
   display: flex;
   align-items: center;
   justify-content: center;
-  flex-wrap: wrap;
-  gap: 12px 14px;
+  flex-wrap: nowrap;
+  gap: 10px 12px;
+  padding: 6px 12px;
+  border-radius: 999px;
+  background: rgba(5, 5, 5, 0.8);
+  border: 1px solid rgba(255, 255, 255, 0.16);
 }
 
 .uc-arrow {
@@ -77,9 +98,9 @@
   display: grid;
   place-items: center;
   border-radius: 50%;
-  border: 1px solid var(--line-light);
-  background: rgba(255, 255, 255, 0.9);
-  color: var(--ink-dark);
+  border: 1px solid rgba(255, 255, 255, 0.22);
+  background: rgba(255, 255, 255, 0.08);
+  color: #f4f4f5;
   cursor: pointer;
   touch-action: manipulation;
   transition:
@@ -96,8 +117,8 @@
 }
 
 .uc-arrow:hover:not(:disabled) {
-  border-color: rgba(15, 23, 42, 0.35);
-  background: #ffffff;
+  border-color: rgba(255, 255, 255, 0.5);
+  background: rgba(255, 255, 255, 0.18);
   transform: translateY(-1px);
 }
 
@@ -106,12 +127,11 @@
 }
 
 .uc-arrow:focus-visible {
-  outline: 2px solid #050505;
+  outline: 2px solid #ffffff;
   outline-offset: 2px;
 }
 
-/* Active dot + end-arrow dimming — mirrors UC_SLIDE_COUNT = 4 slides;
-   data-uc-slide is written by the stage rAF loop (rounded slide index). */
+/* Active dot + end-arrow dimming — mirrors UC_SLIDE_COUNT = 4 slides. */
 .uc[data-uc-slide="0"] .uc-arrow--prev,
 .uc[data-uc-slide="3"] .uc-arrow--next {
   opacity: 0.35;
@@ -130,7 +150,7 @@
   padding: 8px;
   border: none;
   border-radius: 999px;
-  background: rgba(15, 23, 42, 0.25);
+  background: rgba(255, 255, 255, 0.35);
   background-clip: content-box;
   cursor: pointer;
   touch-action: manipulation;
@@ -148,17 +168,17 @@
 .uc[data-uc-slide="2"] .uc-dot:nth-child(3),
 .uc[data-uc-slide="3"] .uc-dot:nth-child(4) {
   width: 34px;
-  background: var(--ink-dark);
+  background: #ffffff;
   background-clip: content-box;
 }
 
 .uc-dot:hover {
-  background: rgba(15, 23, 42, 0.55);
+  background: rgba(255, 255, 255, 0.7);
   background-clip: content-box;
 }
 
 .uc-dot:focus-visible {
-  outline: 2px solid #050505;
+  outline: 2px solid #ffffff;
   outline-offset: -2px;
 }
 
@@ -166,7 +186,7 @@
   width: 110px;
   height: 2px;
   border-radius: 2px;
-  background: rgba(15, 23, 42, 0.12);
+  background: rgba(255, 255, 255, 0.2);
   overflow: hidden;
 }
 
@@ -178,7 +198,7 @@
 .uc-progress i {
   display: block;
   height: 100%;
-  background: var(--ink-dark);
+  background: #ffffff;
   border-radius: 2px;
   transform: scaleX(0);
   transform-origin: left center;
@@ -188,25 +208,14 @@
    SMALL SCREENS
    ===================================================================== */
 @media (max-width: 767px) {
-  .uc-viewport {
-    padding: 4px 0 28px;
-    margin: -4px 0 -28px;
-  }
-
-  .uc-slide {
-    padding: 0 14px;
-  }
-
-  .uc-shot-img {
-    display: block;
-    width: 100%;
-    height: auto;
-    border-radius: 12px;
-    box-shadow: 0 12px 24px -12px rgba(8, 12, 24, 0.32);
+  .uc-controls {
+    gap: 8px;
+    padding: 5px 10px;
+    max-width: calc(100% - 20px);
   }
 
   .uc-progress {
-    width: 64px;
+    width: 60px;
   }
 }
 

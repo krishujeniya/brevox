@@ -364,7 +364,7 @@ export function OriginalHome() {
         if (isVisible) {
           const motion = reducedMotion ? 0 : 1;
           const yPx = (1 - opacity) * 18 * motion;
-          const prefix = isLg ? "translate(0,-50%) " : "";
+          const prefix = index === 1 && isLg ? "translate(0,-50%) " : "";
           setOpacity(el, opacity);
           setTransform(el, `${prefix}translate3d(0,${yPx.toFixed(2)}px,0)`);
         } else {
@@ -409,13 +409,13 @@ export function OriginalHome() {
         );
       }
       if (p < 0.646) {
-        setTransform(s3WallRef.current, `translate3d(${(dx * 0.3).toFixed(2)}px,${(dy * 0.2).toFixed(2)}px,0)`);
-        setTransform(s3EdgeRRef.current, `translate3d(${(-dx).toFixed(2)}px,${(-dy * 0.45).toFixed(2)}px,0)`);
-      }
-      if (p >= 0.646) {
         setTransform(s2RoomRef.current, `translate3d(${(dx * 0.35).toFixed(2)}px,${(dy * 0.25).toFixed(2)}px,0)`);
         setTransform(s2EdgeLRef.current, `translate3d(${(-dx).toFixed(2)}px,${(-dy * 0.45).toFixed(2)}px,0)`);
         setTransform(s2EdgeRRef.current, `translate3d(${dx.toFixed(2)}px,${(-dy * 0.45).toFixed(2)}px,0)`);
+      }
+      if (p >= 0.646) {
+        setTransform(s3WallRef.current, `translate3d(${(dx * 0.3).toFixed(2)}px,${(dy * 0.2).toFixed(2)}px,0)`);
+        setTransform(s3EdgeRRef.current, `translate3d(${(-dx).toFixed(2)}px,${(-dy * 0.45).toFixed(2)}px,0)`);
       }
       if (prevCopyVisible[1] === true && isLg) {
         setTransform(fdRef.current, `translate3d(${(dx * 0.22).toFixed(2)}px,${(dy * 0.14).toFixed(2)}px,0)`);
@@ -456,7 +456,7 @@ export function OriginalHome() {
         railRef.current.classList.toggle("is-footer-covered", footerCoversRail);
       }
 
-      const inDarkScene = p >= 0.646;
+      const inDarkScene = p >= 0.215 && p < 0.646;
       const hdrDark = inDarkScene || footerAtHeader;
       if (prevHdrDark !== hdrDark) {
         prevHdrDark = hdrDark;
@@ -545,10 +545,19 @@ export function OriginalHome() {
         setSceneActive(1, s1Active);
         if (s1Active) {
           const seamLeft = reducedMotion ? 0 : clamp(112 - 124 * wt1ss, 0, 100);
+          const t2 = clamp((p - 0.155) / 0.491, 0, 1);
+          const s2PartX = motion * 6 * t2;
           setTransform(sceneRefs.current[1], `translate3d(${seamLeft.toFixed(3)}%,0,0)`);
           setTransform(s2ContentRef.current, `translate3d(${(-seamLeft).toFixed(3)}%,0,0)`);
-          setTransform(s3WallRef.current, `translate3d(${(dx * 0.3).toFixed(2)}px,${(dy * 0.2).toFixed(2)}px,0)`);
-          setTransform(s3EdgeRRef.current, `translate3d(${(-dx).toFixed(2)}px,${(-dy * 0.45).toFixed(2)}px,0)`);
+          setTransform(s2RoomRef.current, `translate3d(${(dx * 0.35).toFixed(2)}px,${(dy * 0.25).toFixed(2)}px,0)`);
+          setTransform(
+            s2EdgeLRef.current,
+            `translateX(${(-s2PartX).toFixed(3)}vw) translate3d(${(-dx).toFixed(2)}px,${(-dy * 0.45).toFixed(2)}px,0)`,
+          );
+          setTransform(
+            s2EdgeRRef.current,
+            `translateX(${s2PartX.toFixed(3)}vw) translate3d(${dx.toFixed(2)}px,${(-dy * 0.45).toFixed(2)}px,0)`,
+          );
         }
 
         setWipeActive(1, w2Ref.current, w2Active);
@@ -563,17 +572,8 @@ export function OriginalHome() {
 
         setSceneActive(2, s2Active);
         if (s2Active) {
-          const t3 = clamp((p - 0.646) / 0.354, 0, 1);
-          const s3PartX = motion * 6 * t3;
-          setTransform(s2RoomRef.current, `translate3d(${(dx * 0.35).toFixed(2)}px,${(dy * 0.25).toFixed(2)}px,0)`);
-          setTransform(
-            s2EdgeLRef.current,
-            `translateX(${(-s3PartX).toFixed(3)}vw) translate3d(${(-dx).toFixed(2)}px,${(-dy * 0.45).toFixed(2)}px,0)`,
-          );
-          setTransform(
-            s2EdgeRRef.current,
-            `translateX(${s3PartX.toFixed(3)}vw) translate3d(${dx.toFixed(2)}px,${(-dy * 0.45).toFixed(2)}px,0)`,
-          );
+          setTransform(s3WallRef.current, `translate3d(${(dx * 0.3).toFixed(2)}px,${(dy * 0.2).toFixed(2)}px,0)`);
+          setTransform(s3EdgeRRef.current, `translate3d(${(-dx).toFixed(2)}px,${(-dy * 0.45).toFixed(2)}px,0)`);
         }
       } else if (allowPointerWrite) {
         renderPointerParallax(p, activePtrX, activePtrY);
@@ -1156,7 +1156,7 @@ export function OriginalHome() {
             </div>
           </section>
 
-          {/* Scene 2: Light Use Cases Studio */}
+          {/* Scene 2: Black Full-Page Use Cases Room */}
           <section
             className="scene"
             id="scene-2"
@@ -1166,14 +1166,15 @@ export function OriginalHome() {
             }}
           >
             <div className="scene-content" ref={s2ContentRef}>
-              <div className="layer z-scene s3-wall" ref={s3WallRef}>
-                <div className="s3-beam" />
+              <div className="layer z-scene s2-room" ref={s2RoomRef}>
+                <div className="s2-ring" />
               </div>
-              <div className="edge-bar edge-bar-s3-r z-near" ref={s3EdgeRRef} />
+              <div className="edge-bar edge-bar-s2-l z-near" ref={s2EdgeLRef} />
+              <div className="edge-bar edge-bar-s2-r z-near" ref={s2EdgeRRef} />
             </div>
           </section>
 
-          {/* Scene 3: Dark Acoustic Pipeline Room */}
+          {/* Scene 3: White Pipeline Studio */}
           <section
             className="scene"
             id="scene-3"
@@ -1182,11 +1183,10 @@ export function OriginalHome() {
               sceneRefs.current[2] = el;
             }}
           >
-            <div className="layer z-scene s2-room" ref={s2RoomRef}>
-              <div className="s2-ring" />
+            <div className="layer z-scene s3-wall" ref={s3WallRef}>
+              <div className="s3-beam" />
             </div>
-            <div className="edge-bar edge-bar-s2-l z-near" ref={s2EdgeLRef} />
-            <div className="edge-bar edge-bar-s2-r z-near" ref={s2EdgeRRef} />
+            <div className="edge-bar edge-bar-s3-r z-near" ref={s3EdgeRRef} />
           </section>
 
           {/* 2 Architectural Wipes (z-index: 12) */}
@@ -1202,9 +1202,9 @@ export function OriginalHome() {
 
       {/* Copy Beats Stage (z-index: 25) */}
       <main className="copy-stage" id="main-content" tabIndex={-1}>
-        {/* Beat 2: Real-time Use-Case Screenshot Carousel (Light) */}
+        {/* Beat 2: Full-page Use-Case Screenshot Carousel (Black) */}
         <article
-          className="copy-beat beat-light"
+          className="copy-beat beat-dark"
           id="copy-2"
           ref={(el) => {
             copyRefs.current[0] = el;
@@ -1222,9 +1222,9 @@ export function OriginalHome() {
           />
         </article>
 
-        {/* Beat 3: Two-Stage Gemini Pipeline (Dark) — diagram only */}
+        {/* Beat 3: Two-Stage Gemini Pipeline (White) — diagram only */}
         <article
-          className="copy-beat copy-split beat-dark"
+          className="copy-beat copy-split beat-light"
           id="copy-3"
           ref={(el) => {
             copyRefs.current[1] = el;

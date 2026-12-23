@@ -21,9 +21,9 @@
   min-height: 28px;
   padding: 4px 11px;
   border-radius: 999px;
-  border: 1px solid rgba(255, 255, 255, 0.2);
-  background: rgba(12, 12, 14, 0.85);
-  color: rgba(255, 255, 255, 0.88);
+  border: 1px solid rgba(5, 5, 5, 0.18);
+  background: rgba(255, 255, 255, 0.94);
+  color: #18181b;
   font-family: var(--font-mono);
   font-size: 0.65625rem;
   letter-spacing: 0.04em;
@@ -35,8 +35,8 @@
 }
 
 .fd-motion-toggle:hover {
-  border-color: #ffffff;
-  color: #ffffff;
+  border-color: #050505;
+  color: #050505;
 }
 
 .fd-motion-toggle:active {
@@ -64,8 +64,8 @@
   inset: -12% -18%;
   background: radial-gradient(
     58% 46% at 50% 46%,
-    rgba(96, 140, 255, 0.13),
-    rgba(96, 140, 255, 0.04) 55%,
+    rgba(59, 130, 246, 0.08),
+    rgba(59, 130, 246, 0.02) 55%,
     transparent 78%
   );
   transform: translateZ(-30px);
@@ -79,9 +79,9 @@
   bottom: 0;
   height: 46%;
   background-image:
-    radial-gradient(ellipse 72% 85% at 50% 100%, rgba(148, 178, 255, 0.08) 0%, transparent 72%),
-    linear-gradient(to top, rgba(148, 178, 255, 0.06) 1px, transparent 1px),
-    linear-gradient(to right, rgba(148, 178, 255, 0.05) 1px, transparent 1px);
+    radial-gradient(ellipse 72% 85% at 50% 100%, rgba(15, 23, 42, 0.04) 0%, transparent 72%),
+    linear-gradient(to top, rgba(15, 23, 42, 0.045) 1px, transparent 1px),
+    linear-gradient(to right, rgba(15, 23, 42, 0.035) 1px, transparent 1px);
   background-size: 100% 100%, 100% 34px, 44px 100%;
   pointer-events: none;
 }
@@ -104,7 +104,7 @@
 
 .fd-wire-glow {
   stroke-width: 8;
-  opacity: 0.13;
+  opacity: 0.16;
   stroke-dasharray: none;
   animation: none;
 }
@@ -117,21 +117,21 @@
 }
 
 .fd-wire-alt {
-  stroke: #fbbf24;
+  stroke: #d97706;
   stroke-width: 2;
   stroke-dasharray: 6 10;
   animation: fd-wire-pulse 3.4s ease-in-out infinite 0.5s;
 }
 
 .fd-wire-svc {
-  stroke: #67e8f9;
+  stroke: #0891b2;
   stroke-width: 1.7;
   stroke-dasharray: 2 10;
   animation: fd-wire-pulse 4s ease-in-out infinite 0.9s;
 }
 
 .fd-wire-key {
-  stroke: #e879f9;
+  stroke: #c026d3;
   stroke-width: 1.7;
   stroke-dasharray: 4 12;
   animation: fd-wire-pulse 3.6s ease-in-out infinite 1.2s;
@@ -161,16 +161,15 @@
   height: 19.3548%; /* 120 / 620 */
   padding: 12px 10px 10px;
   border-radius: 14px;
-  border: 1px solid rgba(255, 255, 255, 0.14);
+  border: 1px solid rgba(15, 23, 42, 0.12);
   background: linear-gradient(
     165deg,
-    rgba(255, 255, 255, 0.1),
-    rgba(255, 255, 255, 0.03) 52%,
-    rgba(0, 0, 0, 0.28)
+    rgba(255, 255, 255, 0.98),
+    rgba(248, 250, 252, 0.96)
   );
   box-shadow:
-    0 12px 26px -14px rgba(0, 0, 0, 0.7),
-    inset 0 1px 0 rgba(255, 255, 255, 0.1);
+    0 10px 24px -14px rgba(15, 23, 42, 0.18),
+    0 1px 2px rgba(15, 23, 42, 0.04);
   transform: translateZ(var(--z, 0px));
   transition:
     transform 0.34s var(--ease-out-expo),
@@ -201,12 +200,11 @@
 .fd-node:hover,
 .fd-node:focus-visible,
 .fd-node.is-open {
-  border-color: color-mix(in srgb, var(--acc) 60%, transparent);
+  border-color: color-mix(in srgb, var(--acc) 70%, #0f172a);
   box-shadow:
-    0 30px 60px -18px rgba(0, 0, 0, 0.9),
+    0 16px 32px -16px rgba(15, 23, 42, 0.25),
     0 0 0 1px color-mix(in srgb, var(--acc) 35%, transparent),
-    0 0 42px -8px color-mix(in srgb, var(--acc) 55%, transparent),
-    inset 0 1px 0 rgba(255, 255, 255, 0.14);
+    0 0 28px -10px color-mix(in srgb, var(--acc) 45%, transparent);
   transform: translateZ(var(--z, 0px)) scale(1.05);
 }
 
@@ -269,11 +267,10 @@
 
 /* Endowed progress: the payoff node carries a persistent glow + expanding ring. */
 .fd-node--goal {
-  border-color: color-mix(in srgb, var(--acc) 55%, transparent);
+  border-color: color-mix(in srgb, var(--acc) 65%, #0f172a);
   box-shadow:
-    0 20px 42px -18px rgba(0, 0, 0, 0.85),
-    0 0 26px -6px color-mix(in srgb, var(--acc) 50%, transparent),
-    inset 0 1px 0 rgba(255, 255, 255, 0.12);
+    0 12px 26px -14px rgba(15, 23, 42, 0.22),
+    0 0 22px -8px color-mix(in srgb, var(--acc) 45%, transparent);
 }
 
 .fd-node--goal::after {
@@ -318,19 +315,17 @@
   align-items: center;
   justify-content: center;
   border-radius: 14px;
-  border: 1px solid color-mix(in srgb, var(--acc) 32%, rgba(255, 255, 255, 0.1));
-  background: color-mix(in srgb, var(--acc) 11%, rgba(255, 255, 255, 0.04));
-  box-shadow:
-    inset 0 1px 0 rgba(255, 255, 255, 0.14),
-    0 0 20px -7px color-mix(in srgb, var(--acc) 50%, transparent);
+  border: 1px solid color-mix(in srgb, var(--acc) 36%, rgba(15, 23, 42, 0.08));
+  background: color-mix(in srgb, var(--acc) 10%, #ffffff);
+  box-shadow: none;
 }
 
 .fd-ico {
-  color: var(--acc);
+  color: color-mix(in srgb, var(--acc) 72%, #050505);
 }
 
 .fd-port {
-  stroke: rgba(5, 7, 12, 0.9);
+  stroke: rgba(255, 255, 255, 0.95);
   stroke-width: 1;
 }
 
@@ -339,7 +334,7 @@
   font-weight: 600;
   font-size: 0.8125rem;
   line-height: 1.15;
-  color: #ffffff;
+  color: #050505;
   letter-spacing: -0.01em;
 }
 
@@ -347,7 +342,7 @@
   font-family: var(--font-mono);
   font-size: 0.53125rem;
   line-height: 1.3;
-  color: rgba(255, 255, 255, 0.52);
+  color: #525252;
   overflow-wrap: anywhere;
 }
 
@@ -598,11 +593,10 @@
   .fd-node:focus-visible,
   .fd-node.is-open {
     transform: none;
-    border-color: color-mix(in srgb, var(--acc) 60%, transparent);
+    border-color: color-mix(in srgb, var(--acc) 70%, #0f172a);
     box-shadow:
-      0 12px 26px -14px rgba(0, 0, 0, 0.85),
-      0 0 0 1px color-mix(in srgb, var(--acc) 35%, transparent),
-      0 0 24px -8px color-mix(in srgb, var(--acc) 45%, transparent);
+      0 12px 24px -14px rgba(15, 23, 42, 0.25),
+      0 0 0 1px color-mix(in srgb, var(--acc) 35%, transparent);
   }
 
   .fd-node--sup {
@@ -692,11 +686,10 @@
   }
 
   .fd-node--goal {
-    border-color: color-mix(in srgb, var(--acc) 45%, transparent);
+    border-color: color-mix(in srgb, var(--acc) 60%, #0f172a);
     box-shadow:
-      0 20px 42px -18px rgba(0, 0, 0, 0.85),
-      0 0 22px -8px color-mix(in srgb, var(--acc) 45%, transparent),
-      inset 0 1px 0 rgba(255, 255, 255, 0.1);
+      0 12px 26px -14px rgba(15, 23, 42, 0.22),
+      0 0 18px -8px color-mix(in srgb, var(--acc) 40%, transparent);
   }
 
   .fd-node--goal::after {

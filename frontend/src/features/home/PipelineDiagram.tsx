@@ -247,10 +247,10 @@ const PORTS: readonly { x: number; y: number; c: string }[] = [
 ];
 
 const WIRE_COLOR: Record<Wire["kind"], string> = {
-  main: "#9db4ff",
-  alt: "#fbbf24",
-  svc: "#67e8f9",
-  key: "#e879f9",
+  main: "#3b5bdb",
+  alt: "#d97706",
+  svc: "#0891b2",
+  key: "#c026d3",
 };
 
 type PipelineDiagramProps = {
@@ -339,8 +339,8 @@ export function PipelineDiagram({
           >
             <defs>
               <linearGradient id="fdg-main" x1="0" y1="0" x2="1" y2="0">
-                <stop offset="0" stopColor="#e8efff" stopOpacity="0.95" />
-                <stop offset="1" stopColor="#8ea2ff" stopOpacity="0.95" />
+                <stop offset="0" stopColor="#0f172a" stopOpacity="0.92" />
+                <stop offset="1" stopColor="#3b5bdb" stopOpacity="0.95" />
               </linearGradient>
             </defs>
             {WIRES.map((w) => (
@@ -370,14 +370,14 @@ export function PipelineDiagram({
             {!reducedMotion && (
               <g aria-hidden="true">
                 <g>
-                  <circle r="7" fill="#bed2ff" opacity="0.22" />
-                  <circle r="3.4" fill="#e8efff" opacity="0.95" />
+                  <circle r="7" fill="#3b5bdb" opacity="0.2" />
+                  <circle r="3.4" fill="#1d4ed8" opacity="0.95" />
                   <animateMotion dur="9.5s" repeatCount="indefinite" path={SPINE_PATH} />
                 </g>
                 <g opacity="0">
                   <set attributeName="opacity" to="1" begin="2.2s" fill="freeze" />
-                  <circle r="5.5" fill="#fcd34d" opacity="0.2" />
-                  <circle r="2.4" fill="#fcd34d" opacity="0.92" />
+                  <circle r="5.5" fill="#d97706" opacity="0.22" />
+                  <circle r="2.4" fill="#b45309" opacity="0.95" />
                   <animateMotion
                     dur="5.5s"
                     begin="2.2s"
