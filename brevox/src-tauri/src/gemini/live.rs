@@ -62,6 +62,71 @@ impl Default for LiveConfig {
 
 // ---------- Wire protocol (pure, unit-tested) ----------
 
+/// Core developer terms seeded after user vocabulary (kept under the docs'
+/// ~100-term sweet spot) so common CLI/code dictation isn't misheard out of the box.
+pub const DEFAULT_TECH_VOCABULARY: &[&str] = &[
+    "git",
+    "git status",
+    "cargo",
+    "cargo test",
+    "clippy",
+    "src-tauri",
+    "rustc",
+    "rustfmt",
+    "Rust",
+    "Tauri",
+    "TypeScript",
+    "JavaScript",
+    "Python",
+    "pytest",
+    "uv",
+    "npm",
+    "pnpm",
+    "Docker",
+    "Kubernetes",
+    "WebSocket",
+    "HTTP",
+    "JSON",
+    "SQL",
+    "OAuth",
+    "JWT",
+    "API",
+    "CLI",
+    "localhost",
+    "brevox",
+    "daemon.rs",
+    "architect.rs",
+    "live.rs",
+];
+
+/// Merge user custom vocabulary (prioritized first, up to 1,000) with built-in
+/// developer terms up to 100 total entries, deduplicating case-insensitively.
+pub fn effective_custom_vocabulary(user_vocab: &[String]) -> Vec<String> {
+    let mut seen = std::collections::HashSet::new();
+    let mut out = Vec::new();
+    for term in user_vocab
+        .iter()
+        .map(|s| s.trim())
+        .filter(|s| !s.is_empty())
+    {
+        if out.len() >= 1000 {
+            break;
+        }
+        if seen.insert(term.to_ascii_lowercase()) {
+            out.push(term.to_string());
+        }
+    }
+    for &term in DEFAULT_TECH_VOCABULARY {
+        if out.len() >= 100 {
+            break;
+        }
+        if seen.insert(term.to_ascii_lowercase()) {
+            out.push(term.to_string());
+        }
+    }
+    out
+}
+
 /// Build the BidiGenerateContent setup message.
 pub fn build_setup_message(cfg: &LiveConfig) -> serde_json::Value {
     let model = cfg.model.as_deref().unwrap_or(MODEL_TRANSCRIBE_LIVE);
@@ -69,13 +134,7 @@ pub fn build_setup_message(cfg: &LiveConfig) -> serde_json::Value {
     let mut transcription = serde_json::json!({
         "mode": if cfg.smart { "smart" } else { "verbatim" },
     });
-    // Docs recommend ~100 prioritized terms; API accepts up to 1,000.
-    let vocab: Vec<&str> = cfg
-        .custom_vocabulary
-        .iter()
-        .take(1000)
-        .map(String::as_str)
-        .collect();
+    let vocab = effective_custom_vocabulary(&cfg.custom_vocabulary);
     if !vocab.is_empty() {
         transcription["customVocabulary"] = serde_json::json!(vocab);
     }
@@ -739,6 +798,24 @@ mod tests {
             v["setup"]["realtimeInputConfig"]["automaticActivityDetection"]["silenceDurationMs"],
             750
         );
+    }
+
+    #[test]
+    fn effective_vocabulary_puts_user_terms_first_and_deduplicates() {
+        let user = vec!["tokio".into(), "  reqwest ".into(), "GIT".into(), "".into()];
+        let merged = effective_custom_vocabulary(&user);
+        assert_eq!(merged[0], "tokio");
+        assert_eq!(merged[1], "reqwest");
+        assert_eq!(merged[2], "GIT");
+        assert_eq!(
+            merged
+                .iter()
+                .filter(|t| t.eq_ignore_ascii_case("git"))
+                .count(),
+            1
+        );
+        assert!(merged.iter().any(|t| t == "src-tauri"));
+        assert!(merged.len() <= 100);
     }
 
     #[test]

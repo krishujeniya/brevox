@@ -33,6 +33,7 @@ import websockets
 
 ROOT = Path(__file__).resolve().parent.parent
 ARCHITECT_RS = ROOT / "src-tauri" / "src" / "gemini" / "architect.rs"
+LIVE_RS = ROOT / "src-tauri" / "src" / "gemini" / "live.rs"
 MODES_RS = ROOT / "src-tauri" / "src" / "modes" / "mod.rs"
 
 
@@ -151,7 +152,7 @@ def build_cases() -> list[EvalCase]:
             name="architect_preserves_identifiers_and_no_invented_db",
             mode="architect",
             transcript="Add rate limiting to POST /v1/auth/login using token_bucket in middleware.py with a 429 response",
-            app_name="code",
+            app_name="qterminal",
             window_title=None,
             check=lambda o: (
                 ("`/v1/auth/login`" in o or "`POST /v1/auth/login`" in o)
@@ -159,7 +160,7 @@ def build_cases() -> list[EvalCase]:
                 and "`middleware.py`" in o
                 and "429" in o
                 and "Objective" in o
-                and "code" not in o.lower().split()
+                and "qterminal" not in o.lower()
                 and no_preamble(o),
                 f"missing backticks/structure or app bleed: {o!r}",
             ),
@@ -286,15 +287,28 @@ def build_cases() -> list[EvalCase]:
     ]
 
 
+def load_default_tech_vocab() -> list[str]:
+    src = LIVE_RS.read_text()
+    m = re.search(
+        r"pub const DEFAULT_TECH_VOCABULARY:\s*&\[&str\]\s*=\s*&\[(.*?)\];",
+        src,
+        re.DOTALL,
+    )
+    if not m:
+        return []
+    return re.findall(r'"([^"]+)"', m.group(1))
+
+
 async def eval_stage1_live(
     client: httpx.AsyncClient, key: str, system_prefix: str, suffixes: dict[str, str], verbose: bool
 ) -> tuple[int, int]:
     """End-to-end audio eval: TTS -> 16 kHz PCM -> Stage 1 Live WS -> Stage 2."""
     phrase = "Check git status and run cargo test with --release in src-tauri."
-    tts = await client.post(
+    tts = await post_with_429_retry(
+        client,
         "https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash-preview-tts:generateContent",
-        headers={"x-goog-api-key": key},
-        json={
+        key,
+        {
             "contents": [{"parts": [{"text": f"Say clearly: {phrase}"}]}],
             "generationConfig": {
                 "responseModalities": ["AUDIO"],
@@ -320,11 +334,16 @@ async def eval_stage1_live(
     pcm16 = struct.pack(f"<{len(s16)}h", *s16)
 
     ws_url = f"wss://generativelanguage.googleapis.com/ws/google.ai.generativelanguage.v1beta.GenerativeService.BidiGenerateContent?key={key}"
+    vocab = load_default_tech_vocab()
     setup_msg = {
         "setup": {
             "model": "models/gemini-3.5-transcribe-live",
             "generationConfig": {"responseModalities": ["TEXT"]},
-            "inputAudioTranscription": {"mode": "smart", "languageCodes": ["en"]},
+            "inputAudioTranscription": {
+                "mode": "smart",
+                "languageCodes": ["en"],
+                "customVocabulary": vocab,
+            },
             "realtimeInputConfig": {
                 "activityHandling": "START_OF_ACTIVITY_INTERRUPTS",
                 "automaticActivityDetection": {
@@ -380,10 +399,11 @@ async def eval_stage1_live(
         "Active app: qterminal (paste destination UI only; never mention or blame unless Transcript names it)\n\n"
         f"Mode instructions: {suffixes['cli-agent']}"
     )
-    resp = await client.post(
+    resp = await post_with_429_retry(
+        client,
         "https://generativelanguage.googleapis.com/v1beta/models/gemini-3.5-flash-lite:generateContent",
-        headers={"x-goog-api-key": key},
-        json={
+        key,
+        {
             "contents": [{"role": "user", "parts": [{"text": user_text}]}],
             "systemInstruction": {"parts": [{"text": system_prefix}]},
             "generationConfig": {
@@ -392,6 +412,9 @@ async def eval_stage1_live(
             },
         },
     )
+    if resp.status_code != 200:
+        print(f"FAIL stage1_to_stage2_e2e: HTTP {resp.status_code} {resp.text[:160]}")
+        return (1 if s1_ok else 0), 2
     out = "".join(
         p.get("text", "") for p in resp.json()["candidates"][0]["content"]["parts"]
     ).strip()
