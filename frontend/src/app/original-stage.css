@@ -843,11 +843,13 @@
 }
 
 #copy-3 {
-  max-height: calc(100dvh - 64px);
+  top: 60px;
+  bottom: 0;
+  max-height: calc(100dvh - 60px);
   overflow-y: auto;
   overscroll-behavior: contain;
   justify-content: flex-start;
-  padding: 16px clamp(16px, 4vw, 56px) 28px;
+  padding: 20px clamp(16px, 4vw, 56px) 28px;
 }
 
 @media (min-width: 960px) {
@@ -862,10 +864,12 @@
   }
 
   #copy-3 {
+    top: 50%;
+    bottom: auto;
     display: flex;
     align-items: center;
     justify-content: safe center;
-    max-height: calc(100dvh - 72px);
+    max-height: calc(100dvh - 76px);
     padding-left: clamp(24px, 5vw, 72px);
     padding-right: clamp(24px, 5vw, 72px);
   }

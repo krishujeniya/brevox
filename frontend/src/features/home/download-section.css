@@ -233,7 +233,7 @@
 /* Native collapsible install command disclosure */
 .dl-disclosure {
   width: 100%;
-  max-width: 560px;
+  max-width: 680px;
   margin-top: 2px;
   border: 1px solid #e4e4e7;
   border-radius: 10px;
@@ -258,22 +258,19 @@
   display: none;
 }
 
-.dl-disclosure-summary::before {
-  content: "";
-  inline-size: 0.85em;
-  block-size: 0.85em;
+.dl-disclosure-chevron {
+  width: 15px;
+  height: 15px;
   flex-shrink: 0;
-  border-right: 1.6px solid currentColor;
-  border-bottom: 1.6px solid currentColor;
-  transform: scale(0.75) rotate(-45deg);
+  transform: rotate(-90deg);
 }
 
-.dl-disclosure[open] > .dl-disclosure-summary::before {
-  transform: scale(0.75) rotate(45deg);
+.dl-disclosure[open] > .dl-disclosure-summary > .dl-disclosure-chevron {
+  transform: rotate(0deg);
 }
 
 @media (prefers-reduced-motion: no-preference) {
-  .dl-disclosure-summary::before {
+  .dl-disclosure-chevron {
     transition: transform 180ms ease;
   }
 

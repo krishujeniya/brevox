@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
-import { Check, Copy } from "lucide-react";
+import { Check, ChevronDown, Copy } from "lucide-react";
 import { copyTextToClipboard } from "@/lib/clipboard";
 import { BREVOX_TAG, BREVOX_VERSION } from "@/lib/generated-meta";
 import type { PlatformOs } from "@/lib/platform-download";
@@ -192,7 +192,10 @@ function CommandDisclosure({
 
   return (
     <details className="dl-disclosure">
-      <summary className="dl-disclosure-summary">{label}</summary>
+      <summary className="dl-disclosure-summary">
+        <ChevronDown className="dl-disclosure-chevron" aria-hidden="true" />
+        <span>{label}</span>
+      </summary>
       <div className="dl-disclosure-body">
         <code className="dl-disclosure-cmd">{command}</code>
         <button
