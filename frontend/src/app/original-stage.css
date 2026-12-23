@@ -839,6 +839,8 @@
   max-height: none;
   margin-top: 0;
   padding: 0;
+  overflow: clip;
+  contain: layout style paint;
   transform: none;
 }
 
@@ -1276,30 +1278,26 @@
 @keyframes sda-uc1-expand {
   0%, 24% {
     transform: scale(0.62);
-    border-radius: 28px;
     animation-timing-function: cubic-bezier(0.37, 0, 0.63, 1);
   }
   40%, 100% {
     transform: scale(1);
-    border-radius: 16px;
   }
 }
 
 @keyframes sda-uc4-shrink {
   0%, 60% {
     transform: scale(1);
-    border-radius: 16px;
     animation-timing-function: cubic-bezier(0.37, 0, 0.63, 1);
   }
   72%, 100% {
     transform: scale(0.62);
-    border-radius: 28px;
   }
 }
 
 @keyframes sda-uc-track {
-  0%, 40% { translate: 0% 0; }
-  60%, 100% { translate: -300% 0; }
+  0%, 40% { transform: translate3d(0%, 0, 0); }
+  60%, 100% { transform: translate3d(-300%, 0, 0); }
 }
 
 @media (prefers-reduced-motion: reduce) {

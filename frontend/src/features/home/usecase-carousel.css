@@ -23,6 +23,7 @@
   width: 100%;
   height: 100%;
   overflow: hidden;
+  overflow: clip;
   padding: 0;
   margin: 0;
   touch-action: pan-y;
@@ -32,7 +33,8 @@
   display: flex;
   width: 100%;
   height: 100%;
-  transform: translate3d(0, 0, 0);
+  transform: translate3d(0%, 0, 0);
+  backface-visibility: hidden;
 }
 
 .uc-slide {
@@ -44,10 +46,11 @@
   align-items: center;
   justify-content: center;
   padding: 10px;
+  contain: layout style paint;
 }
 
-/* Aspect-locked 16:9 wrapper so border-radius always hugs actual image edges
-   with zero text cropping on any viewport ratio. */
+/* Aspect-locked 16:9 wrapper so constant border-radius hugs actual image edges.
+   Never animate border-radius — scaling on GPU compositor runs at 60/120fps. */
 .uc-frame {
   position: relative;
   width: min(100%, calc((100dvh - 20px) * 16 / 9));
@@ -56,8 +59,19 @@
   aspect-ratio: 16 / 9;
   border-radius: 16px;
   overflow: hidden;
+  overflow: clip;
   transform-origin: center center;
+  backface-visibility: hidden;
+  contain: layout style paint;
   background: #0a0a0a;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .uc-track,
+  .uc-slide:first-child .uc-frame,
+  .uc-slide:last-child .uc-frame {
+    will-change: transform;
+  }
 }
 
 .uc-frame picture {
@@ -87,9 +101,10 @@
 }
 
 @media (prefers-reduced-motion: reduce) {
+  .uc-track,
   .uc-viewport,
   .uc-frame {
     transform: none !important;
-    border-radius: 16px !important;
+    will-change: auto !important;
   }
 }

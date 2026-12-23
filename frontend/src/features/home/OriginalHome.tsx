@@ -224,7 +224,6 @@ export function OriginalHome() {
     // Direct inline style helpers with WeakMap dedupe (zero dynamic will-change thrashing).
     const lastTransform = new WeakMap<Element, string>();
     const lastOpacity = new WeakMap<Element, string>();
-    const lastRadius = new WeakMap<Element, string>();
 
     const setTransform = (el: HTMLElement | null, value: string) => {
       if (!el || lastTransform.get(el) === value) return;
@@ -267,14 +266,6 @@ export function OriginalHome() {
         el.style.opacity = "";
         lastTransform.delete(el);
         lastOpacity.delete(el);
-      }
-      if (ucFirstFrameRef.current) {
-        ucFirstFrameRef.current.style.borderRadius = "";
-        lastRadius.delete(ucFirstFrameRef.current);
-      }
-      if (ucLastFrameRef.current) {
-        ucLastFrameRef.current.style.borderRadius = "";
-        lastRadius.delete(ucLastFrameRef.current);
       }
     };
 
@@ -555,24 +546,12 @@ export function OriginalHome() {
         if (!useCssSda && ucFirstFrameRef.current) {
           const z = reducedMotion ? 1 : smoothstep(0.24, 0.40, p);
           const ucScale = 0.62 + 0.38 * z;
-          const ucRadius = 28 - 12 * z;
           setTransform(ucFirstFrameRef.current, `scale(${ucScale.toFixed(4)})`);
-          const rStr = `${ucRadius.toFixed(2)}px`;
-          if (lastRadius.get(ucFirstFrameRef.current) !== rStr) {
-            lastRadius.set(ucFirstFrameRef.current, rStr);
-            ucFirstFrameRef.current.style.borderRadius = rStr;
-          }
         }
         if (!useCssSda && ucLastFrameRef.current) {
           const zOut = reducedMotion ? 0 : smoothstep(0.60, 0.72, p);
           const uc4Scale = 1 - 0.38 * zOut;
-          const uc4Radius = 16 + 12 * zOut;
           setTransform(ucLastFrameRef.current, `scale(${uc4Scale.toFixed(4)})`);
-          const rStr4 = `${uc4Radius.toFixed(2)}px`;
-          if (lastRadius.get(ucLastFrameRef.current) !== rStr4) {
-            lastRadius.set(ucLastFrameRef.current, rStr4);
-            ucLastFrameRef.current.style.borderRadius = rStr4;
-          }
         }
         const ucLocal = clamp((p - UC_P0) / (UC_P1 - UC_P0), 0, 1);
         const ucSlide = ucLocal * (UC_SLIDE_COUNT - 1);
