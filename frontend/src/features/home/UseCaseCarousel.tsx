@@ -11,12 +11,15 @@ const SLIDES = PROMPT_MODES.slice(0, 4).map((mode, i) => {
   return {
     ...mode,
     img: `/images/usecases/usecase-${n}.png`,
-    webpSrcSet: `/images/usecases/usecase-${n}-640.webp 640w, /images/usecases/usecase-${n}-1280.webp 1280w, /images/usecases/usecase-${n}.webp 1920w`,
-    avifSrcSet: `/images/usecases/usecase-${n}-640.avif 640w, /images/usecases/usecase-${n}-1280.avif 1280w, /images/usecases/usecase-${n}.avif 1920w`,
+    webpSrcSet: `/images/usecases/usecase-${n}-640.webp 640w, /images/usecases/usecase-${n}-960.webp 960w, /images/usecases/usecase-${n}-1280.webp 1280w, /images/usecases/usecase-${n}.webp 1920w`,
+    avifSrcSet: `/images/usecases/usecase-${n}-640.avif 640w, /images/usecases/usecase-${n}-960.avif 960w, /images/usecases/usecase-${n}-1280.avif 1280w, /images/usecases/usecase-${n}.avif 1920w`,
   };
 });
 
-const SLIDE_SIZES = "100vw";
+/* Mirrors .uc-frame: min(100% of slide, viewport-height-derived 16:9 width)
+   minus slide padding (10px desktop / 8px mobile per side). */
+const SLIDE_SIZES =
+  "(min-width: 768px) min(calc(100vw - 20px), calc((100dvh - 20px) * 16 / 9)), min(calc(100vw - 16px), calc((100dvh - 16px) * 16 / 9))";
 
 export const UC_SLIDE_COUNT = SLIDES.length;
 
@@ -128,7 +131,6 @@ export function UseCaseCarousel({
                 <picture>
                   <source srcSet={mode.avifSrcSet} sizes={SLIDE_SIZES} type="image/avif" />
                   <source srcSet={mode.webpSrcSet} sizes={SLIDE_SIZES} type="image/webp" />
-                  {/* eslint-disable-next-line @next/next/no-img-element */}
                   <img
                     className="uc-shot-img"
                     src={mode.img}

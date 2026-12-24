@@ -236,7 +236,8 @@ const headersFile = `/*
   X-Frame-Options: DENY
   Referrer-Policy: strict-origin-when-cross-origin
   Permissions-Policy: camera=(), microphone=(), geolocation=(), payment=()
-  Strict-Transport-Security: max-age=31536000; includeSubDomains
+  Cross-Origin-Opener-Policy: same-origin
+  Strict-Transport-Security: max-age=31536000; includeSubDomains; preload
   Content-Security-Policy: ${defaultCsp}
 ${overridesSection}${cacheSection}/*.html
   Cache-Control: public, max-age=0, must-revalidate

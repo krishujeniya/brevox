@@ -352,6 +352,13 @@
   visibility: visible;
 }
 
+/* In JS mode only one scene is visible at a time; skip style/layout/paint of
+   inactive scene subtrees entirely. DOM and state are preserved, and the
+   no-JS scroll-driven fallback ([data-sda] != "js") is unaffected. */
+.original-stage-root[data-sda="js"] .scene:not(.is-active) {
+  content-visibility: hidden;
+}
+
 .scene-content {
   position: absolute;
   inset: 0;

@@ -1064,7 +1064,13 @@ export function OriginalHome() {
                         type="button"
                         className="s1-bar-cmd-btn"
                         onClick={handleCopyCommand}
-                        aria-label={`Copy ${target.commandLabel} install command`}
+                        aria-label={
+                          copyState === "copied"
+                            ? "Copied to clipboard!"
+                            : copyState === "failed"
+                              ? "Copy failed — select and copy manually"
+                              : `Copy install command: ${target.oneLineCommand}`
+                        }
                       >
                         <code className="s1-bar-cmd">
                           {copyState === "copied"

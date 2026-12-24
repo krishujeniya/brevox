@@ -47,6 +47,8 @@
   justify-content: center;
   padding: 10px;
   contain: layout style paint;
+  /* Slides translated outside the viewport skip rendering until near view. */
+  content-visibility: auto;
 }
 
 /* Aspect-locked 16:9 wrapper so constant border-radius hugs actual image edges.
