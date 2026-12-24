@@ -4,7 +4,7 @@ import { useEffect, useRef, useState } from "react";
 import { Check, ChevronDown, Copy } from "../../components/icons";
 import { copyTextToClipboard } from "@/lib/clipboard";
 import { BREVOX_VERSION } from "@/lib/generated-meta";
-import type { PlatformOs } from "@/lib/platform-download";
+import { usePlatformTarget } from "@/lib/platform-download";
 import { INSTALL_TABS, artifactDownloadUrl } from "@/lib/site-data";
 import "./download-section.css";
 
@@ -228,11 +228,8 @@ function CommandDisclosure({
   );
 }
 
-type Props = {
-  detectedOs: PlatformOs;
-};
-
-export function DownloadSection({ detectedOs }: Props) {
+export function DownloadSection() {
+  const { os: detectedOs } = usePlatformTarget();
   const [selectedOs, setSelectedOs] = useState<DownloadOs>("linux");
   const userPickedRef = useRef(false);
   const tabRefs = useRef<Array<HTMLButtonElement | null>>([]);
