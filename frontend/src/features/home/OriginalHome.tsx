@@ -2,14 +2,22 @@
 
 import Link from "next/link";
 import Image from "next/image";
+import dynamic from "next/dynamic";
 import { useEffect, useRef, useState } from "react";
 import { Check, Copy } from "../../components/icons";
 import "@/app/original-stage.css";
 import { copyTextToClipboard } from "@/lib/clipboard";
 import { usePlatformTarget } from "@/lib/platform-download";
 import { LINKS, PROMPT_MODES, VERSION_LABEL } from "@/lib/site-data";
-import { UC_SLIDE_COUNT, UseCaseCarousel } from "./UseCaseCarousel";
-import { DownloadSection } from "./DownloadSection";
+
+/* Below-fold beats are code-split so their JS hydrates in a later task
+   instead of inflating the initial hydration long task. */
+const UseCaseCarousel = dynamic(() =>
+  import("./UseCaseCarousel").then((m) => m.UseCaseCarousel),
+);
+const DownloadSection = dynamic(() =>
+  import("./DownloadSection").then((m) => m.DownloadSection),
+);
 
 const clamp = (v: number, lo: number, hi: number) =>
   v < lo ? lo : v > hi ? hi : v;
@@ -18,6 +26,7 @@ const clamp = (v: number, lo: number, hi: number) =>
    Slide 1 expands 0.24–0.40, slides scrub 0.40–0.60, Slide 4 shrinks 0.60–0.72. */
 const UC_P0 = 0.40;
 const UC_P1 = 0.60;
+const UC_SLIDE_COUNT = Math.min(PROMPT_MODES.length, 4);
 const smoothstep = (e0: number, e1: number, x: number) => {
   const t = clamp((x - e0) / (e1 - e0), 0, 1);
   return t * t * (3 - 2 * t);
@@ -948,7 +957,7 @@ export function OriginalHome() {
 
       {/* Adaptive Sticky Header (z-index: 40) */}
       <header id="corner-header" ref={headerRef} className="is-light-scene">
-        <Link href="/" className="hdr-brand" onClick={scrollToTop}>
+        <Link href="/" className="hdr-brand" onClick={scrollToTop} prefetch={false}>
           <Image
             className="hdr-pill-badge-img"
             src="/images/brevox-icon.svg"
@@ -959,7 +968,7 @@ export function OriginalHome() {
           <span>BREVOX</span>
         </Link>
         <nav className="hdr-nav" aria-label="Primary">
-          <Link className="hdr-link hdr-docs" href={LINKS.docs}>
+          <Link className="hdr-link hdr-docs" href={LINKS.docs} prefetch={false}>
             Docs
           </Link>
           <a

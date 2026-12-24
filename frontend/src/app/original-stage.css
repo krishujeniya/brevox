@@ -757,6 +757,13 @@
   visibility: visible;
 }
 
+/* JS toggles .is-visible on beats; skip layout/paint of hidden beat
+   subtrees entirely (data-sda is only set when the script runs, so the
+   no-JS scroll-driven fallback is unaffected). */
+.original-stage-root[data-sda] .copy-beat:not(.is-visible) {
+  content-visibility: hidden;
+}
+
 @media (max-height: 500px) {
   .copy-beat {
     overflow-y: auto;
