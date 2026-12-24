@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { useEffect, useRef } from "react";
-import { ArrowUp } from "lucide-react";
+import { ArrowUp } from "./icons";
 import { LINKS } from "@/lib/site-data";
 
 export function SiteFooter() {

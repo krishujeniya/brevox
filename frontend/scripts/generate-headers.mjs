@@ -262,13 +262,13 @@ ${overridesSection}${cacheSection}/*.html
   Cache-Control: public, max-age=31536000, immutable
 
 /images/*
-  Cache-Control: public, max-age=604800, immutable
+  Cache-Control: public, max-age=2592000, immutable
 
 /favicon.png
-  Cache-Control: public, max-age=604800, immutable
+  Cache-Control: public, max-age=2592000, immutable
 
 /og-image.png
-  Cache-Control: public, max-age=604800, immutable
+  Cache-Control: public, max-age=2592000, immutable
 `;
 
 writeFileSync(path.join(outDir, "_headers"), headersFile, "utf8");

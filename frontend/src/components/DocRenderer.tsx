@@ -1,5 +1,5 @@
 import Link from "next/link";
-import { ArrowLeft, ArrowRight } from "lucide-react";
+import { ArrowLeft, ArrowRight } from "./icons";
 import { CopyButton } from "@/components/CopyButton";
 import { DocsShell } from "@/components/DocsShell";
 import type { DocContent, InlineNode } from "@/lib/doc-types";

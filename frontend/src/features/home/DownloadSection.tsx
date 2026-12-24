@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
-import { Check, ChevronDown, Copy } from "lucide-react";
+import { Check, ChevronDown, Copy } from "../../components/icons";
 import { copyTextToClipboard } from "@/lib/clipboard";
 import { BREVOX_VERSION } from "@/lib/generated-meta";
 import type { PlatformOs } from "@/lib/platform-download";

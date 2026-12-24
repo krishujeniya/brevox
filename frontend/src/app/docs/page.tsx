@@ -1,6 +1,6 @@
 import type { Metadata } from "next";
 import Link from "next/link";
-import { ArrowRight } from "lucide-react";
+import { ArrowRight } from "../../components/icons";
 import { CopyButton } from "@/components/CopyButton";
 import { DocsShell } from "@/components/DocsShell";
 import { DOC_NAV_ITEMS, INSTALL_TABS, SITE_URL, VERSION_LABEL } from "@/lib/site-data";

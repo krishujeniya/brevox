@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
-import { AlertCircle, Check, Copy } from "lucide-react";
+import { AlertCircle, Check, Copy } from "./icons";
 import { copyTextToClipboard } from "@/lib/clipboard";
 
 let lastAnnouncement = "";
