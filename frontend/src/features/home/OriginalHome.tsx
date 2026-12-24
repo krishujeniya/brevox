@@ -1,12 +1,10 @@
 "use client";
 
-import Link from "next/link";
-import Image from "next/image";
 import dynamic from "next/dynamic";
-import { useEffect, useRef } from "react";
+import { useEffect, useRef, type ReactNode } from "react";
 import "@/app/original-stage.css";
-import { LINKS, PROMPT_MODES } from "@/lib/site-data";
-import { HeaderDownloadCta, InstallCommandBar } from "./InstallCommandBar";
+import { PROMPT_MODES } from "@/lib/site-data";
+import { InstallCommandBar } from "./InstallCommandBar";
 
 /* Below-fold beats are code-split so their JS hydrates in a later task
    instead of inflating the initial hydration long task. */
@@ -44,13 +42,16 @@ const bandFade = (
   return 0;
 };
 
-export function OriginalHome() {
+export function OriginalHome({
+  header,
+  footer,
+}: {
+  header: ReactNode;
+  footer: ReactNode;
+}) {
   const rootRef = useRef<HTMLDivElement | null>(null);
-  const headerRef = useRef<HTMLElement | null>(null);
   const railRef = useRef<HTMLElement | null>(null);
   const scrollTrackRef = useRef<HTMLDivElement | null>(null);
-  const footerRef = useRef<HTMLElement | null>(null);
-  const footerWordmarkRef = useRef<HTMLDivElement | null>(null);
   const s1InteractiveRef = useRef<HTMLDivElement | null>(null);
   const s1WallRef = useRef<HTMLDivElement | null>(null);
   const s1TitleRef = useRef<HTMLHeadingElement | null>(null);
@@ -85,6 +86,10 @@ export function OriginalHome() {
   useEffect(() => {
     const prevScrollBehavior = document.documentElement.style.scrollBehavior;
     document.documentElement.style.scrollBehavior = "auto";
+
+    // Header/footer chrome is server-rendered (passed in as props), so the
+    // engine reaches it by id instead of React refs.
+    const headerEl = document.getElementById("corner-header");
 
     const reducedMotionMq = window.matchMedia("(prefers-reduced-motion: reduce)");
     let reducedMotion = reducedMotionMq.matches;
@@ -140,7 +145,7 @@ export function OriginalHome() {
       if (isScrolling === next) return;
       isScrolling = next;
       const targets: Array<HTMLElement | null> = [
-        headerRef.current,
+        headerEl,
         railRef.current,
       ];
       for (const el of targets) {
@@ -187,7 +192,7 @@ export function OriginalHome() {
 
     const clearInlineMotionStyles = () => {
       const els: Array<HTMLElement | null> = [
-        headerRef.current,
+        headerEl,
         s1WallRef.current,
         s1TitleRef.current,
         s1MidRef.current,
@@ -341,19 +346,19 @@ export function OriginalHome() {
         hdrY = (showT - 1) * 100;
       }
       if (!useCssSda) {
-        setOpacity(headerRef.current, hdrAlpha);
-        setTransform(headerRef.current, `translate3d(0,${hdrY.toFixed(2)}%,0)`);
+        setOpacity(headerEl, hdrAlpha);
+        setTransform(headerEl, `translate3d(0,${hdrY.toFixed(2)}%,0)`);
       }
       const hdrVisible = hdrAlpha > 0.05;
-      if (headerRef.current && prevHdrVisible !== hdrVisible) {
+      if (headerEl && prevHdrVisible !== hdrVisible) {
         prevHdrVisible = hdrVisible;
-        headerRef.current.classList.toggle("is-visible", hdrVisible);
+        headerEl.classList.toggle("is-visible", hdrVisible);
         if (hdrVisible) {
-          headerRef.current.removeAttribute("inert");
-          headerRef.current.removeAttribute("aria-hidden");
+          headerEl.removeAttribute("inert");
+          headerEl.removeAttribute("aria-hidden");
         } else {
-          headerRef.current.setAttribute("inert", "");
-          headerRef.current.setAttribute("aria-hidden", "true");
+          headerEl.setAttribute("inert", "");
+          headerEl.setAttribute("aria-hidden", "true");
         }
       }
 
@@ -369,9 +374,9 @@ export function OriginalHome() {
       const hdrDark = inDarkScene || footerAtHeader;
       if (prevHdrDark !== hdrDark) {
         prevHdrDark = hdrDark;
-        if (headerRef.current) {
-          headerRef.current.classList.toggle("is-dark-scene", hdrDark);
-          headerRef.current.classList.toggle("is-light-scene", !hdrDark);
+        if (headerEl) {
+          headerEl.classList.toggle("is-dark-scene", hdrDark);
+          headerEl.classList.toggle("is-light-scene", !hdrDark);
         }
       }
       if (prevInDarkScene !== inDarkScene) {
@@ -758,20 +763,21 @@ export function OriginalHome() {
     const mountFooterWordmarkObserver = () => {
       io?.disconnect();
       io = null;
-      if (footerWordmarkRef.current && "IntersectionObserver" in window && !reducedMotion) {
+      const wordmarkEl = document.getElementById("footer-wordmark");
+      if (wordmarkEl && "IntersectionObserver" in window && !reducedMotion) {
         document.documentElement.classList.add("has-motion");
         io = new IntersectionObserver(
           (entries) => {
             for (const entry of entries) {
-              footerWordmarkRef.current?.classList.toggle("in-view", entry.isIntersecting);
+              wordmarkEl.classList.toggle("in-view", entry.isIntersecting);
             }
           },
           { threshold: 0.25 },
         );
-        io.observe(footerWordmarkRef.current);
+        io.observe(wordmarkEl);
       } else {
         document.documentElement.classList.remove("has-motion");
-        footerWordmarkRef.current?.classList.add("in-view");
+        wordmarkEl?.classList.add("in-view");
       }
     };
 
@@ -802,7 +808,13 @@ export function OriginalHome() {
     if (hasScrollEnd) {
       window.addEventListener("scrollend", onScrollEnd, { passive: true });
     }
+    const onSceneJump = (ev: Event) => {
+      const p = (ev as CustomEvent<number>).detail;
+      if (typeof p === "number") jumpToRef.current(p);
+    };
+
     window.addEventListener("wheel", onUserScrollIntent, { passive: true });
+    window.addEventListener("brevox:scene-jump", onSceneJump);
     window.addEventListener("touchstart", onUserScrollIntent, { passive: true });
     window.addEventListener("keydown", onNavKeyDown);
     window.addEventListener("resize", onResize, { passive: true });
@@ -845,6 +857,7 @@ export function OriginalHome() {
         window.removeEventListener("scrollend", onScrollEnd);
       }
       window.removeEventListener("wheel", onUserScrollIntent);
+      window.removeEventListener("brevox:scene-jump", onSceneJump);
       window.removeEventListener("touchstart", onUserScrollIntent);
       window.removeEventListener("keydown", onNavKeyDown);
       window.removeEventListener("resize", onResize);
@@ -862,11 +875,6 @@ export function OriginalHome() {
     const cur = local * (UC_SLIDE_COUNT - 1);
     const next = clamp(Math.round(cur) + dir, 0, UC_SLIDE_COUNT - 1);
     jumpToRef.current(ucSlideTarget(next));
-  };
-
-  const scrollToTop = (ev: React.MouseEvent) => {
-    ev.preventDefault();
-    jumpToRef.current(0);
   };
 
   return (
@@ -892,33 +900,8 @@ export function OriginalHome() {
         </div>
       </noscript>
 
-      {/* Adaptive Sticky Header (z-index: 40) */}
-      <header id="corner-header" ref={headerRef} className="is-light-scene">
-        <Link href="/" className="hdr-brand" onClick={scrollToTop} prefetch={false}>
-          <Image
-            className="hdr-pill-badge-img"
-            src="/images/brevox-icon.svg"
-            alt=""
-            width={22}
-            height={22}
-          />
-          <span>BREVOX</span>
-        </Link>
-        <nav className="hdr-nav" aria-label="Primary">
-          <Link className="hdr-link hdr-docs" href={LINKS.docs} prefetch={false}>
-            Docs
-          </Link>
-          <a
-            className="hdr-link"
-            href={LINKS.repo}
-            target="_blank"
-            rel="noopener noreferrer"
-          >
-            GitHub
-          </a>
-          <HeaderDownloadCta />
-        </nav>
-      </header>
+      {/* Adaptive Sticky Header (z-index: 40) — server-rendered chrome */}
+      {header}
 
       {/* Minimalist Scene Scrubber Rail (z-index: 45) */}
       <nav id="scene-rail" ref={railRef} className="is-light-scene" aria-label="Scenes">
@@ -1055,77 +1038,8 @@ export function OriginalHome() {
       {/* Virtual Scroll Spacer (540svh) */}
       <div id="scroll-track" ref={scrollTrackRef} aria-hidden="true" />
 
-      {/* AGYOS Signature Footer */}
-      <footer className="site-footer" id="site-footer" ref={footerRef}>
-        <div className="footer-shell">
-          <div className="footer-top">
-            <div className="footer-tagline">
-              © 2026 Brevox — Speak once. Get a perfect prompt.
-            </div>
-            <nav className="footer-links" aria-label="Footer">
-              <Link href={LINKS.docs}>Docs</Link>
-              <Link href={LINKS.gettingStarted}>Getting Started</Link>
-              <Link href={LINKS.usage}>Usage</Link>
-              <Link href={LINKS.changelog}>Changelog</Link>
-              <Link href={LINKS.about}>About</Link>
-              <Link href={LINKS.faq}>FAQ</Link>
-              <Link href={LINKS.terms}>Terms</Link>
-              <Link href={LINKS.troubleshooting}>Troubleshooting</Link>
-              <a href={LINKS.agyos} target="_blank" rel="noopener noreferrer">
-                AGYOS
-              </a>
-              <a href={LINKS.sponsor} target="_blank" rel="noopener noreferrer">
-                Sponsor
-              </a>
-              <a href={LINKS.repo} target="_blank" rel="noopener noreferrer">
-                GitHub
-              </a>
-            </nav>
-          </div>
-
-          <div className="footer-banner" aria-hidden="true">
-            <div className="footer-wordmark" id="footer-wordmark" ref={footerWordmarkRef}>
-              <span className="footer-part footer-left">
-                <span className="footer-letter">B</span>
-                <span className="footer-letter">R</span>
-                <span className="footer-letter">E</span>
-              </span>
-              <span className="footer-part footer-right">
-                <span className="footer-letter footer-float-1">V</span>
-                <span className="footer-letter footer-float-2">O</span>
-                <span className="footer-letter footer-float-3">X</span>
-              </span>
-            </div>
-          </div>
-
-          <div className="footer-bottom">
-            <div className="footer-meta">
-              <span>Brevox</span>
-              <span className="footer-sep">/</span>
-              <a href={LINKS.author} target="_blank" rel="author noopener noreferrer">
-                Built by Krish Ujeniya
-              </a>
-            </div>
-            <button type="button" className="back-top" onClick={scrollToTop}>
-              <span>Back to top</span>
-              <svg
-                width="14"
-                height="14"
-                viewBox="0 0 24 24"
-                fill="none"
-                stroke="currentColor"
-                strokeWidth="2"
-                strokeLinecap="round"
-                strokeLinejoin="round"
-                aria-hidden="true"
-              >
-                <path d="M12 19V5" />
-                <path d="M5 12l7-7 7 7" />
-              </svg>
-            </button>
-          </div>
-        </div>
-      </footer>
+      {/* AGYOS Signature Footer — server-rendered chrome */}
+      {footer}
     </div>
   );
 }
