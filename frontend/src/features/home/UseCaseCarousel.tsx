@@ -137,7 +137,7 @@ export function UseCaseCarousel({
                     alt={`${mode.title} — Brevox live dictation screenshot`}
                     width={1920}
                     height={1080}
-                    loading="eager"
+                    loading={i === 0 ? "eager" : "lazy"}
                     fetchPriority="low"
                     decoding="async"
                   />
