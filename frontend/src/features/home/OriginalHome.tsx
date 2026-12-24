@@ -4,7 +4,6 @@ import dynamic from "next/dynamic";
 import { useEffect, useRef, type ReactNode } from "react";
 import "@/app/original-stage.css";
 import { PROMPT_MODES } from "@/lib/site-data";
-import { InstallCommandBar } from "./InstallCommandBar";
 
 /* Below-fold beats are code-split so their JS hydrates in a later task
    instead of inflating the initial hydration long task. */
@@ -44,27 +43,15 @@ const bandFade = (
 
 export function OriginalHome({
   header,
+  stage,
   footer,
 }: {
   header: ReactNode;
+  stage: ReactNode;
   footer: ReactNode;
 }) {
   const rootRef = useRef<HTMLDivElement | null>(null);
-  const railRef = useRef<HTMLElement | null>(null);
   const scrollTrackRef = useRef<HTMLDivElement | null>(null);
-  const s1InteractiveRef = useRef<HTMLDivElement | null>(null);
-  const s1WallRef = useRef<HTMLDivElement | null>(null);
-  const s1TitleRef = useRef<HTMLHeadingElement | null>(null);
-  const s1MidRef = useRef<HTMLDivElement | null>(null);
-  const s2ContentRef = useRef<HTMLDivElement | null>(null);
-  const s2RoomRef = useRef<HTMLDivElement | null>(null);
-  const s2EdgeLRef = useRef<HTMLDivElement | null>(null);
-  const s2EdgeRRef = useRef<HTMLDivElement | null>(null);
-  const s3WallRef = useRef<HTMLDivElement | null>(null);
-
-  const w1PierRef = useRef<HTMLDivElement | null>(null);
-  const w2DoorLRef = useRef<HTMLDivElement | null>(null);
-  const w2DoorRRef = useRef<HTMLDivElement | null>(null);
 
   const ucRootRef = useRef<HTMLDivElement | null>(null);
   const ucViewportRef = useRef<HTMLDivElement | null>(null);
@@ -74,12 +61,7 @@ export function OriginalHome({
   const ucStatusRef = useRef<HTMLParagraphElement | null>(null);
   const latestPRef = useRef(0);
 
-  const sceneRefs = useRef<Array<HTMLElement | null>>([null, null, null]);
   const copyRefs = useRef<Array<HTMLElement | null>>([null, null]);
-  const railBtnRefs = useRef<Array<HTMLButtonElement | null>>([]);
-
-  const w1Ref = useRef<HTMLDivElement | null>(null);
-  const w2Ref = useRef<HTMLDivElement | null>(null);
 
   const jumpToRef = useRef<(pVal: number) => void>(() => {});
 
@@ -90,6 +72,32 @@ export function OriginalHome({
     // Header/footer chrome is server-rendered (passed in as props), so the
     // engine reaches it by id instead of React refs.
     const headerEl = document.getElementById("corner-header");
+
+    // Stage markup is server-rendered (passed in as the `stage` prop), so the
+    // engine reaches it by id instead of React refs.
+    const s1WallEl = document.getElementById("s1-wall");
+    const s1TitleEl = document.getElementById("cover-title");
+    const s1MidEl = document.getElementById("s1-mid");
+    const s1InteractiveEl = document.getElementById("s1-interactive");
+    const s2ContentEl = document.getElementById("s2-content");
+    const s2RoomEl = document.getElementById("s2-room");
+    const s2EdgeLEl = document.getElementById("s2-edge-l");
+    const s2EdgeREl = document.getElementById("s2-edge-r");
+    const s3WallEl = document.getElementById("s3-wall");
+    const w1El = document.getElementById("wipe-1");
+    const w1PierEl = document.getElementById("wipe-1-pier");
+    const w2El = document.getElementById("wipe-2");
+    const w2DoorLEl = document.getElementById("wipe-2-door-l");
+    const w2DoorREl = document.getElementById("wipe-2-door-r");
+    const sceneEls: Array<HTMLElement | null> = [
+      document.getElementById("scene-1"),
+      document.getElementById("scene-2"),
+      document.getElementById("scene-3"),
+    ];
+    const railEl = document.getElementById("scene-rail");
+    const railBtns = Array.from(
+      document.querySelectorAll<HTMLElement>("#scene-rail .rail-btn"),
+    );
 
     const reducedMotionMq = window.matchMedia("(prefers-reduced-motion: reduce)");
     let reducedMotion = reducedMotionMq.matches;
@@ -146,7 +154,7 @@ export function OriginalHome({
       isScrolling = next;
       const targets: Array<HTMLElement | null> = [
         headerEl,
-        railRef.current,
+        railEl,
       ];
       for (const el of targets) {
         if (!el) continue;
@@ -193,22 +201,22 @@ export function OriginalHome({
     const clearInlineMotionStyles = () => {
       const els: Array<HTMLElement | null> = [
         headerEl,
-        s1WallRef.current,
-        s1TitleRef.current,
-        s1MidRef.current,
-        s2RoomRef.current,
-        s2EdgeLRef.current,
-        s2EdgeRRef.current,
-        s3WallRef.current,
-        s2ContentRef.current,
-        w1PierRef.current,
-        w2DoorLRef.current,
-        w2DoorRRef.current,
+        s1WallEl,
+        s1TitleEl,
+        s1MidEl,
+        s2RoomEl,
+        s2EdgeLEl,
+        s2EdgeREl,
+        s3WallEl,
+        s2ContentEl,
+        w1PierEl,
+        w2DoorLEl,
+        w2DoorREl,
         ucTrackRef.current,
         ucFirstFrameRef.current,
         ucLastFrameRef.current,
         ucViewportRef.current,
-        ...sceneRefs.current,
+        ...sceneEls,
         ...copyRefs.current,
       ];
       for (const el of els) {
@@ -243,7 +251,7 @@ export function OriginalHome({
     let activePtrY = 0;
 
     const setSceneActive = (index: number, active: boolean) => {
-      const sceneEl = sceneRefs.current[index];
+      const sceneEl = sceneEls[index];
       if (!sceneEl || prevSceneActive[index] === active) return;
       prevSceneActive[index] = active;
       sceneEl.classList.toggle("is-active", active);
@@ -306,20 +314,20 @@ export function OriginalHome({
       const dy = activePtrY * 10;
 
       if (p < 0.232) {
-        setTransform(s1WallRef.current, `translate3d(${(dx * 0.35).toFixed(2)}px,${(dy * 0.25).toFixed(2)}px,0)`);
+        setTransform(s1WallEl, `translate3d(${(dx * 0.35).toFixed(2)}px,${(dy * 0.25).toFixed(2)}px,0)`);
         setTransform(
-          s1TitleRef.current,
+          s1TitleEl,
           `translate(-50%,-50%) translate3d(${(dx * 0.5).toFixed(2)}px,${(dy * 0.32).toFixed(2)}px,0)`,
         );
         setTransform(
-          s1MidRef.current,
+          s1MidEl,
           `translate3d(${(dx * 0.65).toFixed(2)}px,${(dy * 0.35).toFixed(2)}px,0)`,
         );
       }
       if (p < 0.785) {
-        setTransform(s2RoomRef.current, `translate3d(${(dx * 0.35).toFixed(2)}px,${(dy * 0.25).toFixed(2)}px,0)`);
-        setTransform(s2EdgeLRef.current, `translate3d(${(-dx).toFixed(2)}px,${(-dy * 0.45).toFixed(2)}px,0)`);
-        setTransform(s2EdgeRRef.current, `translate3d(${dx.toFixed(2)}px,${(-dy * 0.45).toFixed(2)}px,0)`);
+        setTransform(s2RoomEl, `translate3d(${(dx * 0.35).toFixed(2)}px,${(dy * 0.25).toFixed(2)}px,0)`);
+        setTransform(s2EdgeLEl, `translate3d(${(-dx).toFixed(2)}px,${(-dy * 0.45).toFixed(2)}px,0)`);
+        setTransform(s2EdgeREl, `translate3d(${dx.toFixed(2)}px,${(-dy * 0.45).toFixed(2)}px,0)`);
       }
     };
 
@@ -365,9 +373,9 @@ export function OriginalHome({
       const footerPastY = scrollY - trackMaxScroll;
       const footerCoversRail = footerPastY >= stableViewportH * 0.35;
       const footerAtHeader = footerPastY >= stableViewportH - 72;
-      if (railRef.current && prevRailCovered !== footerCoversRail) {
+      if (railEl && prevRailCovered !== footerCoversRail) {
         prevRailCovered = footerCoversRail;
-        railRef.current.classList.toggle("is-footer-covered", footerCoversRail);
+        railEl.classList.toggle("is-footer-covered", footerCoversRail);
       }
 
       const inDarkScene = p >= 0.18 && p < 0.785;
@@ -381,9 +389,9 @@ export function OriginalHome({
       }
       if (prevInDarkScene !== inDarkScene) {
         prevInDarkScene = inDarkScene;
-        if (railRef.current) {
-          railRef.current.classList.toggle("is-dark-scene", inDarkScene);
-          railRef.current.classList.toggle("is-light-scene", !inDarkScene);
+        if (railEl) {
+          railEl.classList.toggle("is-dark-scene", inDarkScene);
+          railEl.classList.toggle("is-light-scene", !inDarkScene);
         }
       }
 
@@ -391,7 +399,7 @@ export function OriginalHome({
       if (p >= 0.785) activeIdx = 2;
       else if (p >= 0.18) activeIdx = 1;
       if (prevActiveIdx !== activeIdx) {
-        railBtnRefs.current.forEach((btn, idx) => {
+        railBtns.forEach((btn, idx) => {
           btn?.classList.toggle("is-active", idx === activeIdx);
         });
         prevActiveIdx = activeIdx;
@@ -401,15 +409,15 @@ export function OriginalHome({
       setSceneActive(0, s0Active);
 
       const s1Inert = p >= 0.124;
-      if (s1InteractiveRef.current && prevS1Inert !== s1Inert) {
+      if (s1InteractiveEl && prevS1Inert !== s1Inert) {
         prevS1Inert = s1Inert;
-        s1InteractiveRef.current.classList.toggle("is-inert", s1Inert);
+        s1InteractiveEl.classList.toggle("is-inert", s1Inert);
         if (s1Inert) {
-          s1InteractiveRef.current.setAttribute("inert", "");
-          s1InteractiveRef.current.setAttribute("aria-hidden", "true");
+          s1InteractiveEl.setAttribute("inert", "");
+          s1InteractiveEl.setAttribute("aria-hidden", "true");
         } else {
-          s1InteractiveRef.current.removeAttribute("inert");
-          s1InteractiveRef.current.removeAttribute("aria-hidden");
+          s1InteractiveEl.removeAttribute("inert");
+          s1InteractiveEl.removeAttribute("aria-hidden");
         }
       }
 
@@ -432,26 +440,26 @@ export function OriginalHome({
           const s1Fade = 1 - s1FadeU * s1FadeU * (3 - 2 * s1FadeU);
           const s1DriftU = clamp(p / 0.128, 0, 1);
           const s1DriftPct = motion * -10 * (s1DriftU * s1DriftU * (3 - 2 * s1DriftU));
-          setTransform(s1WallRef.current, `translate3d(${(dx * 0.35).toFixed(2)}px,${(dy * 0.25).toFixed(2)}px,0)`);
-          setOpacity(s1TitleRef.current, s1Fade);
+          setTransform(s1WallEl, `translate3d(${(dx * 0.35).toFixed(2)}px,${(dy * 0.25).toFixed(2)}px,0)`);
+          setOpacity(s1TitleEl, s1Fade);
           setTransform(
-            s1TitleRef.current,
+            s1TitleEl,
             `translate(-50%,-50%) translate3d(${(dx * 0.5).toFixed(2)}px,${(dy * 0.32).toFixed(2)}px,0) translateY(${s1DriftPct.toFixed(3)}%)`,
           );
-          setOpacity(s1MidRef.current, s1Fade);
+          setOpacity(s1MidEl, s1Fade);
           setTransform(
-            s1MidRef.current,
+            s1MidEl,
             `translate3d(${(dx * 0.65).toFixed(2)}px,${(dy * 0.35 - motion * t1 * 14).toFixed(2)}px,0)`,
           );
         }
 
         const wt1u = clamp((p - 0.13) / 0.1, 0, 1);
         const wt1ss = wt1u * wt1u * (3 - 2 * wt1u);
-        setWipeActive(0, w1Ref.current, w1Active);
+        setWipeActive(0, w1El, w1Active);
         if (w1Active) {
           const w1Reach = vw * 0.5 + Math.max(vw * 0.12, 90) + 52;
           setTransform(
-            w1PierRef.current,
+            w1PierEl,
             `translateX(-50%) translate3d(${(w1Reach * (1 - 2 * wt1ss)).toFixed(2)}px,0,0)`,
           );
         }
@@ -461,27 +469,27 @@ export function OriginalHome({
           const seamLeft = reducedMotion ? 0 : clamp(112 - 124 * wt1ss, 0, 100);
           const t2 = clamp((p - 0.13) / 0.655, 0, 1);
           const s2PartX = motion * 6 * t2;
-          setTransform(sceneRefs.current[1], `translate3d(${seamLeft.toFixed(3)}%,0,0)`);
-          setTransform(s2ContentRef.current, `translate3d(${(-seamLeft).toFixed(3)}%,0,0)`);
-          setTransform(s2RoomRef.current, `translate3d(${(dx * 0.35).toFixed(2)}px,${(dy * 0.25).toFixed(2)}px,0)`);
+          setTransform(sceneEls[1], `translate3d(${seamLeft.toFixed(3)}%,0,0)`);
+          setTransform(s2ContentEl, `translate3d(${(-seamLeft).toFixed(3)}%,0,0)`);
+          setTransform(s2RoomEl, `translate3d(${(dx * 0.35).toFixed(2)}px,${(dy * 0.25).toFixed(2)}px,0)`);
           setTransform(
-            s2EdgeLRef.current,
+            s2EdgeLEl,
             `translateX(${(-s2PartX).toFixed(3)}vw) translate3d(${(-dx).toFixed(2)}px,${(-dy * 0.45).toFixed(2)}px,0)`,
           );
           setTransform(
-            s2EdgeRRef.current,
+            s2EdgeREl,
             `translateX(${s2PartX.toFixed(3)}vw) translate3d(${dx.toFixed(2)}px,${(-dy * 0.45).toFixed(2)}px,0)`,
           );
         }
 
-        setWipeActive(1, w2Ref.current, w2Active);
+        setWipeActive(1, w2El, w2Active);
         if (w2Active) {
           const wt2 = clamp((p - 0.73) / 0.11, 0, 1);
           const w2In = smoothstep(0, 0.409, wt2);
           const w2Out = smoothstep(0.591, 1, wt2);
           const doorOffset = 102 * (1 - w2In + w2Out);
-          setTransform(w2DoorLRef.current, `translate3d(${(-doorOffset).toFixed(3)}%,0,0)`);
-          setTransform(w2DoorRRef.current, `translate3d(${doorOffset.toFixed(3)}%,0,0)`);
+          setTransform(w2DoorLEl, `translate3d(${(-doorOffset).toFixed(3)}%,0,0)`);
+          setTransform(w2DoorREl, `translate3d(${doorOffset.toFixed(3)}%,0,0)`);
         }
 
         setSceneActive(2, s2Active);
@@ -815,6 +823,14 @@ export function OriginalHome({
 
     window.addEventListener("wheel", onUserScrollIntent, { passive: true });
     window.addEventListener("brevox:scene-jump", onSceneJump);
+    const onRailClick = (ev: MouseEvent) => {
+      const btn = (ev.target as HTMLElement | null)?.closest<HTMLElement>(
+        ".rail-btn",
+      );
+      const p = btn?.dataset.jump;
+      if (p != null) jumpToRef.current(parseFloat(p));
+    };
+    railEl?.addEventListener("click", onRailClick);
     window.addEventListener("touchstart", onUserScrollIntent, { passive: true });
     window.addEventListener("keydown", onNavKeyDown);
     window.addEventListener("resize", onResize, { passive: true });
@@ -858,6 +874,7 @@ export function OriginalHome({
       }
       window.removeEventListener("wheel", onUserScrollIntent);
       window.removeEventListener("brevox:scene-jump", onSceneJump);
+      railEl?.removeEventListener("click", onRailClick);
       window.removeEventListener("touchstart", onUserScrollIntent);
       window.removeEventListener("keydown", onNavKeyDown);
       window.removeEventListener("resize", onResize);
@@ -903,104 +920,8 @@ export function OriginalHome({
       {/* Adaptive Sticky Header (z-index: 40) — server-rendered chrome */}
       {header}
 
-      {/* Minimalist Scene Scrubber Rail (z-index: 45) */}
-      <nav id="scene-rail" ref={railRef} className="is-light-scene" aria-label="Scenes">
-        {[
-          { p: 0, label: "01 Overview", aria: "Jump to Overview" },
-          { p: UC_P0, label: "02 Use Cases", aria: "Jump to Use Cases" },
-          { p: 0.92, label: "03 Download", aria: "Jump to Download" },
-        ].map((item, idx) => (
-          <button
-            key={item.label}
-            ref={(el) => {
-              railBtnRefs.current[idx] = el;
-            }}
-            type="button"
-            className={`rail-btn${idx === 0 ? " is-active" : ""}`}
-            aria-label={item.aria}
-            onClick={() => jumpToRef.current(item.p)}
-          >
-            <span className="rail-label">{item.label}</span>
-            <span className="rail-dot" />
-          </button>
-        ))}
-      </nav>
-
-      {/* Fixed Architectural Stage (z-index: 10) */}
-      <div id="stage">
-        <div className="stage-canvas">
-          {/* Scene 1: Light Studio */}
-          <section
-            className="scene is-active"
-            id="scene-1"
-            ref={(el) => {
-              sceneRefs.current[0] = el;
-            }}
-          >
-            <div className="layer z-scene s1-wall" ref={s1WallRef} aria-hidden="true">
-              <div className="s1-beam" />
-              <div className="s1-floor" />
-            </div>
-
-            <h1 id="cover-title" ref={s1TitleRef}>
-              BREVOX
-            </h1>
-
-            <div className="layer z-mid" ref={s1MidRef}>
-              <div className="s1-console-wrap">
-                <p className="s1-tagline">
-                  Voice-to-prompt dictation — speak once, get a perfect prompt.
-                  RAM-only audio, your Gemini key, zero telemetry.
-                </p>
-                <div className="s1-desk-object">
-                  <div ref={s1InteractiveRef} className="s1-interactive">
-                    <InstallCommandBar />
-                  </div>
-                </div>
-              </div>
-            </div>
-          </section>
-
-          {/* Scene 2: Black Full-Page Use Cases Room */}
-          <section
-            className="scene"
-            id="scene-2"
-            aria-hidden="true"
-            ref={(el) => {
-              sceneRefs.current[1] = el;
-            }}
-          >
-            <div className="scene-content" ref={s2ContentRef}>
-              <div className="layer z-scene s2-room" ref={s2RoomRef}>
-                <div className="s2-ring" />
-              </div>
-              <div className="edge-bar edge-bar-s2-l z-near" ref={s2EdgeLRef} />
-              <div className="edge-bar edge-bar-s2-r z-near" ref={s2EdgeRRef} />
-            </div>
-          </section>
-
-          {/* Scene 3: Minimalist White Download Room */}
-          <section
-            className="scene"
-            id="scene-3"
-            aria-hidden="true"
-            ref={(el) => {
-              sceneRefs.current[2] = el;
-            }}
-          >
-            <div className="layer z-scene s3-wall" ref={s3WallRef} />
-          </section>
-
-          {/* 2 Architectural Wipes (z-index: 12) */}
-          <div className="z-wipe" id="wipe-1" ref={w1Ref} aria-hidden="true">
-            <div className="wipe-pier" ref={w1PierRef} />
-          </div>
-          <div className="z-wipe" id="wipe-2" ref={w2Ref} aria-hidden="true">
-            <div className="wipe-door wipe-door-left" ref={w2DoorLRef} />
-            <div className="wipe-door wipe-door-right" ref={w2DoorRRef} />
-          </div>
-        </div>
-      </div>
+      {/* Scrubber rail + fixed architectural stage — server-rendered */}
+      {stage}
 
       {/* Copy Beats Stage (z-index: 25) */}
       <main className="copy-stage" id="main-content" tabIndex={-1}>
