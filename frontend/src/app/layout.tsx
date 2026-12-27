@@ -45,6 +45,7 @@ export const metadata: Metadata = {
   },
   openGraph: {
     type: "website",
+    locale: "en_US",
     url: SITE_URL,
     siteName: "Brevox",
     title: TITLE,
@@ -52,17 +53,25 @@ export const metadata: Metadata = {
     images: [
       {
         url: "/og-image.png",
-        width: 1280,
-        height: 640,
-        alt: "Brevox — Speak once. Get a perfect prompt.",
+        width: 1200,
+        height: 630,
+        type: "image/png",
+        alt: "Brevox by Krish Ujeniya — Voice-to-Prompt Dictation",
       },
     ],
   },
   twitter: {
     card: "summary_large_image",
+    site: "@krishujeniya",
+    creator: "@krishujeniya",
     title: TITLE,
     description: DESCRIPTION,
-    images: ["/og-image.png"],
+    images: [
+      {
+        url: "/og-image.png",
+        alt: "Brevox by Krish Ujeniya — Voice-to-Prompt Dictation",
+      },
+    ],
   },
   keywords: [
     "Brevox",
@@ -94,6 +103,7 @@ const jsonLd = {
   license: "https://opensource.org/licenses/MIT",
   url: SITE_URL,
   downloadUrl: LINKS.latestRelease,
+  screenshot: `${SITE_URL}/og-image.png`,
   description: DESCRIPTION,
   offers: {
     "@type": "Offer",

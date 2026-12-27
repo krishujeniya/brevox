@@ -17,7 +17,15 @@ export const metadata: Metadata = {
     title: "Getting Started — Brevox Docs",
     description:
       "From zero to your first voice-to-prompt dictation on Linux, macOS, or Windows.",
-    images: [{ url: "/og-image.png", width: 1280, height: 640, alt: "Brevox" }],
+    images: [
+      {
+        url: "/og-image.png",
+        width: 1200,
+        height: 630,
+        type: "image/png",
+        alt: "Brevox by Krish Ujeniya — Voice-to-Prompt Dictation",
+      },
+    ],
   },
 };
 

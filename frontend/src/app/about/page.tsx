@@ -18,7 +18,15 @@ export const metadata: Metadata = {
     title: "About — Brevox",
     description:
       "Local-first voice-to-prompt dictation: speak once, get a structured prompt. RAM-only audio, your Gemini key, zero telemetry.",
-    images: [{ url: "/og-image.png", width: 1280, height: 640, alt: "Brevox" }],
+    images: [
+      {
+        url: "/og-image.png",
+        width: 1200,
+        height: 630,
+        type: "image/png",
+        alt: "Brevox by Krish Ujeniya — Voice-to-Prompt Dictation",
+      },
+    ],
   },
 };
 

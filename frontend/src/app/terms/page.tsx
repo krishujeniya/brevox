@@ -16,7 +16,15 @@ export const metadata: Metadata = {
     siteName: "Brevox",
     title: "Terms of Service — Brevox",
     description: "Terms of service for Brevox.",
-    images: [{ url: "/og-image.png", width: 1280, height: 640, alt: "Brevox" }],
+    images: [
+      {
+        url: "/og-image.png",
+        width: 1200,
+        height: 630,
+        type: "image/png",
+        alt: "Brevox by Krish Ujeniya — Voice-to-Prompt Dictation",
+      },
+    ],
   },
 };
 

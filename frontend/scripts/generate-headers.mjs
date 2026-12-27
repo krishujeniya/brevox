@@ -152,10 +152,106 @@ if (htmlFiles.length === 0) {
   throw new Error(`No HTML files found in ${outDir}`);
 }
 
+function isNextFlightScript(attrs, body) {
+  if (attrs.trim() !== "") return false;
+  return (
+    body.startsWith("(self.__next_f=") ||
+    body.startsWith("self.__next_f.push(")
+  );
+}
+
+/**
+ * Coalesces immediately adjacent Next.js RSC flight payload `<script>` blocks
+ * into a single `<script>` block so pages with many content blocks stay well
+ * below Cloudflare Pages' 2000-byte CSP header limit while keeping strict
+ * SHA-256 script hashing intact.
+ */
+function coalesceNextFlightScripts(html) {
+  const lower = html.toLowerCase();
+  const spans = [];
+  let cursor = 0;
+
+  while (cursor < html.length) {
+    const open = lower.indexOf("<script", cursor);
+    if (open === -1) break;
+    const nextChar = lower[open + 7] ?? "";
+    if (!isWordBoundaryChar(nextChar)) {
+      cursor = open + 7;
+      continue;
+    }
+
+    const openEnd = html.indexOf(">", open + 7);
+    if (openEnd === -1) break;
+    const attrs = html.slice(open + 7, openEnd);
+
+    let search = openEnd + 1;
+    let closeStart = -1;
+    let closeEnd = -1;
+    while (search < html.length) {
+      const candidate = lower.indexOf("</script", search);
+      if (candidate === -1) break;
+      const tailChar = lower[candidate + 8] ?? "";
+      if (!isWordBoundaryChar(tailChar)) {
+        search = candidate + 8;
+        continue;
+      }
+      const endGt = html.indexOf(">", candidate + 8);
+      if (endGt === -1) break;
+      closeStart = candidate;
+      closeEnd = endGt + 1;
+      break;
+    }
+
+    if (closeStart === -1) break;
+    cursor = closeEnd;
+
+    const body = html.slice(openEnd + 1, closeStart);
+    if (isNextFlightScript(attrs, body)) {
+      spans.push({ start: open, end: closeEnd, body });
+    }
+  }
+
+  if (spans.length <= 1) return html;
+
+  const groups = [];
+  let current = [spans[0]];
+  for (let i = 1; i < spans.length; i++) {
+    const prev = spans[i - 1];
+    const curr = spans[i];
+    if (html.slice(prev.end, curr.start).trim() === "") {
+      current.push(curr);
+    } else {
+      groups.push(current);
+      current = [curr];
+    }
+  }
+  groups.push(current);
+
+  let out = "";
+  let pos = 0;
+  let changed = false;
+  for (const group of groups) {
+    if (group.length <= 1) continue;
+    changed = true;
+    const first = group[0];
+    const last = group[group.length - 1];
+    out += html.slice(pos, first.start);
+    out += `<script>${group.map((s) => s.body).join(";")}</script>`;
+    pos = last.end;
+  }
+  if (!changed) return html;
+  out += html.slice(pos);
+  return out;
+}
+
 const routeHashes = new Map();
 for (const file of htmlFiles) {
   const rel = path.relative(outDir, file).split(path.sep).join("/");
-  const html = readFileSync(file, "utf8");
+  const original = readFileSync(file, "utf8");
+  const html = coalesceNextFlightScripts(original);
+  if (html !== original) {
+    writeFileSync(file, html, "utf8");
+  }
   const hashes = new Set();
   for (const body of extractInlineScripts(html)) {
     const digest = createHash("sha256").update(body, "utf8").digest("base64");
@@ -268,7 +364,7 @@ ${overridesSection}${cacheSection}/*.html
   Cache-Control: public, max-age=2592000, immutable
 
 /og-image.png
-  Cache-Control: public, max-age=2592000, immutable
+  Cache-Control: public, max-age=86400, must-revalidate
 `;
 
 writeFileSync(path.join(outDir, "_headers"), headersFile, "utf8");

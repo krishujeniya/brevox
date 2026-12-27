@@ -17,7 +17,15 @@ export const metadata: Metadata = {
     title: "Usage Guide — Brevox Docs",
     description:
       "Pill states, hotkeys, prompt modes, settings reference, and CLI commands for Brevox.",
-    images: [{ url: "/og-image.png", width: 1280, height: 640, alt: "Brevox" }],
+    images: [
+      {
+        url: "/og-image.png",
+        width: 1200,
+        height: 630,
+        type: "image/png",
+        alt: "Brevox by Krish Ujeniya — Voice-to-Prompt Dictation",
+      },
+    ],
   },
 };
 
